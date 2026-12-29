@@ -33,7 +33,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       css: 'style.css',
       author: 'mimoletteiomm (refonte inspirée de aceenvw & 0xl0cal)',
       license: 'AGPL-3.0-only',
-      version: '4.1.0',
+      version: '4.3.0',
       homePage: 'https://github.com/mimoletteiomm/notsosilly-opus-pro',
       auto_update: false,
       description:
@@ -522,6 +522,76 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   color: #e6e9ef;
 }
 
+.op4-prompt-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.op4-mini-btn {
+  min-height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid #323b4a;
+  background: #151921;
+  color: #d6dce6;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.op4-mini-btn:active {
+  background: #232a36;
+}
+
+.op4-source-desc {
+  min-height: 120px;
+  max-height: 240px;
+  resize: vertical;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.op4-btn-analyze {
+  border-color: rgba(224, 159, 62, 0.55);
+  background: rgba(224, 159, 62, 0.14);
+  color: #f3c87d;
+}
+
+.op4-btn-analyze:disabled {
+  opacity: 0.6;
+}
+
+.op4-ce-status {
+  padding: 9px 11px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.4;
+  border: 1px solid #2b3342;
+  background: #0e1116;
+  color: #d6dce6;
+}
+
+.op4-ce-status.ok {
+  border-color: rgba(46, 204, 113, 0.45);
+  background: rgba(46, 204, 113, 0.1);
+  color: #96eab7;
+}
+
+.op4-ce-status.err {
+  border-color: rgba(231, 76, 60, 0.5);
+  background: rgba(231, 76, 60, 0.12);
+  color: #f5b3ab;
+}
+
+.op4-ce-status.info {
+  border-color: rgba(224, 159, 62, 0.45);
+  background: rgba(224, 159, 62, 0.1);
+  color: #f3c87d;
+}
+
 /* Fullscreen Lightbox */
 .op4-lightbox {
   position: fixed;
@@ -719,10 +789,17 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return base;
       const parsed = JSON.parse(raw);
+      const mergedSettings = { ...base.settings, ...(parsed.settings || {}) };
+      if (
+        base.settings.customPromptRules &&
+        (!mergedSettings.customPromptRules || !String(mergedSettings.customPromptRules).includes('12. MANHWA BL'))
+      ) {
+        mergedSettings.customPromptRules = base.settings.customPromptRules;
+      }
       return {
         ...base,
         ...parsed,
-        settings: { ...base.settings, ...(parsed.settings || {}) },
+        settings: mergedSettings,
         characters: Array.isArray(parsed.characters) ? parsed.characters : base.characters,
         backgrounds: Array.isArray(parsed.backgrounds) ? parsed.backgrounds : base.backgrounds,
       };
@@ -748,7 +825,28 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   function extractShortVisualHint(rawText) {
     const text = String(rawText || '').replace(/\\s+/g, ' ').trim();
     if (!text) return '';
-    return text.slice(0, 260);
+    if (text.length <= 360) return text;
+    const cut = text.slice(0, 360);
+    const lastSpace = cut.lastIndexOf(' ');
+    return (lastSpace > 200 ? cut.slice(0, lastSpace) : cut).trim();
+  }
+
+  function getLiveSillyTavernSourceDesc(role) {
+    const ctx = getCtx();
+    if (!ctx) return '';
+    if (role === 'user') {
+      return String(
+        ctx.powerUserSettings?.persona_description ||
+        document.getElementById('persona_description')?.value ||
+        ''
+      ).trim();
+    }
+    if (role === 'bot') {
+      const charIndex = Number(ctx.characterId);
+      const card = Number.isInteger(charIndex) && ctx.characters?.[charIndex] ? ctx.characters[charIndex] : null;
+      return [card?.description, card?.personality].filter(Boolean).join('\\n\\n').trim();
+    }
+    return '';
   }
 
   function syncBotAndPersona(forceOverwriteDesc = false) {
@@ -805,7 +903,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         userChar.avatarUrl = personaAvatarUrl;
         changed = true;
       }
-      if (personaDesc && (forceOverwriteDesc || !userChar.sourceDesc)) {
+      if (personaDesc && (forceOverwriteDesc || (!userChar.sourceDesc && !userChar.userEditedSourceDesc))) {
         userChar.sourceDesc = personaDesc;
         if (forceOverwriteDesc || !userChar.appearanceTags) {
           userChar.appearanceTags = extractShortVisualHint(personaDesc);
@@ -818,7 +916,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     const charIndex = Number(ctx.characterId);
     const card = Number.isInteger(charIndex) && ctx.characters?.[charIndex] ? ctx.characters[charIndex] : null;
     const botName = String(card?.name || ctx.name2 || '').trim();
-    const botDesc = [card?.description, card?.personality].filter(Boolean).join(' ').trim();
+    const botDesc = [card?.description, card?.personality].filter(Boolean).join('\\n\\n').trim();
     const botAvatarUrl = card?.avatar ? '/characters/' + encodeURIComponent(card.avatar) : '';
 
     if (botName) {
@@ -867,7 +965,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
             botChar.avatarUrl = botAvatarUrl;
             changed = true;
           }
-          if (botDesc && (forceOverwriteDesc || !botChar.sourceDesc)) {
+          if (botDesc && (forceOverwriteDesc || (!botChar.sourceDesc && !botChar.userEditedSourceDesc))) {
             botChar.sourceDesc = botDesc;
             if (forceOverwriteDesc || !botChar.appearanceTags) {
               botChar.appearanceTags = extractShortVisualHint(botDesc);
@@ -1443,10 +1541,56 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     targetEl.replaceWith(wrap);
   }
 
+  function getExtensionsDrawerEls() {
+    const root = document.getElementById('opus_pro_v4_root');
+    const content = root?.closest('.drawer-content') || document.querySelector('#extensions-settings-button .drawer-content');
+    const toggle = content?.closest('.drawer')?.querySelector('.drawer-toggle') || document.querySelector('#extensions-settings-button .drawer-toggle');
+    return { content, toggle };
+  }
+
+  function isExtensionsDrawerOpen() {
+    const { content } = getExtensionsDrawerEls();
+    if (!content) return false;
+    if (content.classList.contains('openDrawer')) return true;
+    if (content.classList.contains('closedDrawer')) return false;
+    return content.offsetParent !== null && getComputedStyle(content).display !== 'none';
+  }
+
+  function isolateModalEvents(el) {
+    // Empêche les clics/taps dans une fenêtre Opus Pro de remonter jusqu'à SillyTavern et de fermer le tiroir Extensions
+    ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'click'].forEach((evt) => {
+      el.addEventListener(evt, (e) => {
+        e.stopPropagation();
+      });
+    });
+  }
+
+  function removeModalSafely(el, restoreExtDrawer) {
+    if (el && el.parentNode) el.remove();
+    if (restoreExtDrawer) {
+      setTimeout(() => {
+        if (!isExtensionsDrawerOpen()) {
+          const { content, toggle } = getExtensionsDrawerEls();
+          if (content) {
+            content.classList.remove('closedDrawer');
+            content.classList.add('openDrawer');
+            if (content.style.display === 'none') content.style.display = '';
+          }
+          if (toggle) {
+            toggle.classList.remove('closedIcon');
+            toggle.classList.add('openIcon');
+          }
+        }
+      }, 25);
+    }
+  }
+
   function openLightbox(dataUrl, meta, imgEl, wrapEl) {
     document.querySelector('.op4-lightbox')?.remove();
+    const wasExtOpen = isExtensionsDrawerOpen();
     const box = document.createElement('div');
     box.className = 'op4-lightbox';
+    const closeBox = () => removeModalSafely(box, wasExtOpen);
 
     const img = document.createElement('img');
     img.src = dataUrl;
@@ -1487,21 +1631,24 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     closeBtn.type = 'button';
     closeBtn.className = 'op4-btn';
     closeBtn.textContent = 'Fermer';
-    closeBtn.onclick = () => box.remove();
+    closeBtn.onclick = closeBox;
 
     actions.appendChild(promptBtn);
     if (meta.kind === 'scene') actions.appendChild(regenBtn);
     actions.appendChild(closeBtn);
     box.appendChild(img);
     box.appendChild(actions);
-    box.addEventListener('click', e => { if (e.target === box) box.remove(); });
+    box.addEventListener('click', e => { if (e.target === box) closeBox(); });
+    isolateModalEvents(box);
     document.body.appendChild(box);
   }
 
   function openPromptInspector(meta) {
     document.querySelector('.op4-modal')?.remove();
+    const wasExtOpen = isExtensionsDrawerOpen();
     const modal = document.createElement('div');
     modal.className = 'op4-modal';
+    const closeModal = () => removeModalSafely(modal, wasExtOpen);
 
     const charBlocks = (meta.characters || []).map((ch, idx) =>
       '<div class="op4-prompt-block">' +
@@ -1531,20 +1678,69 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       '</div>' +
       '</div>';
 
-    modal.querySelectorAll('[data-close]').forEach(b => b.onclick = () => modal.remove());
+    modal.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModal);
     modal.querySelector('#op4_copy_prompt').onclick = async () => {
       await navigator.clipboard.writeText(fullCopy).catch(() => {});
       if (globalThis.toastr) globalThis.toastr.success('Prompt copié !', 'Opus Pro v4');
     };
-    modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+    modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+    isolateModalEvents(modal);
     document.body.appendChild(modal);
   }
 
   // -------------------------------------------------------------------------
   // 6. ÉDITEUR DE FICHE PERSONNAGE (CLIQUABLE POUR PERSONA, BOT & NPCS)
   // -------------------------------------------------------------------------
+  async function analyzeCharacterSheetDeep(payload) {
+    if (!state.proxyUrl || !state.proxyKey || !state.proxyModel) {
+      throw new Error('Configure d’abord ton proxy séparé dans l’onglet Proxy (URL, clé API et modèle).');
+    }
+
+    const sysPrompt =
+      'You are an expert analyst of fictional characters from anime, manga, animated series, cartoons, comics, video games, movies, and TV shows.\\n' +
+      'Analyze the character sheet carefully and decide whether the character comes from a known franchise/work or is an original character (OC).\\n' +
+      'Note: the text may accidentally mention more than one character (e.g. a user persona + a bot). Focus ONLY on the target character name given.\\n' +
+      'Return ONLY ONE valid JSON object (no markdown fences, no commentary):\\n' +
+      '{\\n' +
+      '  "is_known": true,\\n' +
+      '  "origin": "known_anime_game",\\n' +
+      '  "series": "Exact franchise name (or empty string if OC)",\\n' +
+      '  "canonicalTag": "Danbooru tag if anime/manga/animated series/game/comic, e.g. husk (hazbin hotel), else empty string",\\n' +
+      '  "genderTag": "1boy or 1girl or 1other",\\n' +
+      '  "appearanceTags": "comma-separated visual Danbooru tags: species/build/fur or skin color/hair/ears/wings/tail/eyes/sclera/markings/facial features",\\n' +
+      '  "defaultHairstyle": "short hairstyle tag if applicable, else empty string",\\n' +
+      '  "outfitTags": "signature outfit tags",\\n' +
+      '  "hairColorGroup": "single dominant hair or fur color group if obvious, else empty string",\\n' +
+      '  "extraNegatives": "ONLY character-specific drift negatives (e.g. human, wrong eye/hair/fur color). NEVER quality tags or bad hands.",\\n' +
+      '  "confidence_note": "1 short French sentence explaining the identified work/origin"\\n' +
+      '}\\n' +
+      'Rules for "origin":\\n' +
+      '- "known_anime_game": anime, manga, animated TV series (e.g. Hazbin Hotel, Helluva Boss, Arcane), cartoons, comics, video games.\\n' +
+      '- "live_action": live-action movie or TV series (set "series", keep "canonicalTag" EMPTY, put detailed visual traits in appearanceTags).\\n' +
+      '- "oc": truly original character with no known franchise.';
+
+    const parts = [
+      'Target character name: ' + (payload.name || '(unknown)'),
+      payload.aliases ? 'Aliases: ' + payload.aliases : '',
+      payload.roleLabel ? 'Role: ' + payload.roleLabel : '',
+      payload.cardTags ? 'SillyTavern card tags: ' + payload.cardTags : '',
+      payload.description ? 'Full description:\\n' + payload.description.slice(0, 6000) : '',
+      payload.currentPos ? 'Existing visual tags:\\n' + payload.currentPos : '',
+    ].filter(Boolean).join('\\n\\n');
+
+    const res = await callProxyLLM([
+      { role: 'system', content: sysPrompt },
+      { role: 'user', content: parts },
+    ]);
+
+    const match = res.text.match(/\\{[\\s\\S]*\\}/);
+    if (!match) throw new Error('Réponse du proxy invalide (aucun JSON détecté).');
+    return JSON.parse(match[0]);
+  }
+
   function openCharacterEditor(charId, prefillName = '') {
     document.querySelector('.op4-modal')?.remove();
+    const wasExtOpen = isExtensionsDrawerOpen();
     let ch = charId ? state.characters.find(c => c.id === charId) : null;
     const isNew = !ch;
     if (!ch) {
@@ -1569,18 +1765,30 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         preciseRefFidelity: 0.85,
         preciseRefDataUrl: '',
         alwaysSend: false,
+        sourceDesc: '',
       };
     }
 
     const modal = document.createElement('div');
     modal.className = 'op4-modal';
+    const closeModal = () => removeModalSafely(modal, wasExtOpen);
     const roleLabel = ch.role === 'user' ? 'Mon Persona' : ch.role === 'bot' ? 'Bot actuel' : 'NPC';
+    const canReloadFromST = ch.role === 'user' || ch.role === 'bot';
 
     modal.innerHTML =
       '<div class="op4-modal-sheet">' +
       '<div class="op4-modal-head"><div><h3>' + (isNew ? 'Nouveau personnage' : esc(ch.name)) + '</h3><div class="op4-sub">' + esc(roleLabel) + ' — Prompt positif & négatif dédiés</div></div><button type="button" class="op4-close-btn" data-close>×</button></div>' +
       '<div class="op4-modal-body">' +
-      (ch.sourceDesc ? '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Description détectée dans SillyTavern</div><pre>' + esc(ch.sourceDesc.slice(0, 320)) + '</pre></div>' : '') +
+      '<div class="op4-prompt-block">' +
+      '<div class="op4-prompt-head-row">' +
+      '<div class="op4-prompt-block-label">Description détectée dans SillyTavern (modifiable)</div>' +
+      (canReloadFromST ? '<button type="button" id="op4_ce_reload_src" class="op4-mini-btn">Recharger ST</button>' : '') +
+      '</div>' +
+      '<textarea id="op4_ce_source_desc" class="op4-textarea op4-source-desc" placeholder="Colle ou modifie ici la fiche complète du personnage (rien n’est coupé)…">' + esc(ch.sourceDesc || '') + '</textarea>' +
+      '</div>' +
+      '<button type="button" id="op4_ce_analyze" class="op4-btn op4-btn-analyze op4-btn-full">Analyser la fiche en profondeur (série / film / jeu)</button>' +
+      '<div class="op4-hint" style="margin-top:-4px;">Appuie seulement si ce perso vient d’une série, un film, un anime ou un jeu. Ignore ce bouton pour un OC original.</div>' +
+      '<div id="op4_ce_ai_status" class="op4-ce-status" style="display:none;"></div>' +
       '<div class="op4-grid2">' +
       '<label class="op4-field"><span>Nom</span><input id="op4_ce_name" class="op4-input" value="' + esc(ch.name) + '" /></label>' +
       '<label class="op4-field"><span>Alias</span><input id="op4_ce_aliases" class="op4-input" value="' + esc(ch.aliases) + '" placeholder="surnoms..." /></label>' +
@@ -1625,6 +1833,101 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       '</div>';
 
     let uploadedRefData = ch.preciseRefDataUrl || '';
+    let detectedGenderTag = ch.genderTag || '';
+    const aiStatusEl = modal.querySelector('#op4_ce_ai_status');
+    const setAiStatus = (kind, msg) => {
+      if (!aiStatusEl) return;
+      aiStatusEl.className = 'op4-ce-status ' + kind;
+      aiStatusEl.textContent = msg;
+      aiStatusEl.style.display = 'block';
+    };
+
+    modal.querySelector('#op4_ce_reload_src')?.addEventListener('click', () => {
+      const fresh = getLiveSillyTavernSourceDesc(ch.role);
+      const srcEl = modal.querySelector('#op4_ce_source_desc');
+      if (!fresh) {
+        setAiStatus('info', 'Aucune description trouvée actuellement dans SillyTavern pour ce personnage.');
+        return;
+      }
+      if (srcEl) srcEl.value = fresh;
+      setAiStatus('ok', 'Description rechargée depuis SillyTavern (' + fresh.length + ' caractères). Clique sur Enregistrer pour conserver.');
+    });
+
+    const analyzeBtn = modal.querySelector('#op4_ce_analyze');
+    analyzeBtn?.addEventListener('click', async () => {
+      const ctx = getCtx();
+      let cardTags = '';
+      if (ch.role === 'bot' && ctx) {
+        const charIndex = Number(ctx.characterId);
+        const card = Number.isInteger(charIndex) && ctx.characters?.[charIndex] ? ctx.characters[charIndex] : null;
+        const rawTags = card?.tags || card?.data?.tags;
+        if (Array.isArray(rawTags)) cardTags = rawTags.join(', ');
+      }
+      const nameVal = modal.querySelector('#op4_ce_name').value.trim() || ch.name;
+      const aliasesVal = modal.querySelector('#op4_ce_aliases').value.trim();
+      const descVal = modal.querySelector('#op4_ce_source_desc').value.trim();
+      const posVal = modal.querySelector('#op4_ce_pos').value.trim();
+
+      if (!nameVal && !descVal && !posVal) {
+        setAiStatus('err', 'Ajoute d’abord un nom ou une description dans la box ci-dessus.');
+        return;
+      }
+
+      analyzeBtn.disabled = true;
+      const oldLabel = analyzeBtn.textContent;
+      analyzeBtn.textContent = 'Analyse en cours via le proxy séparé…';
+      setAiStatus('info', 'Recherche de la série / du film / du jeu et remplissage automatique…');
+
+      try {
+        const parsed = await analyzeCharacterSheetDeep({
+          name: nameVal,
+          aliases: aliasesVal,
+          roleLabel,
+          cardTags,
+          description: descVal,
+          currentPos: posVal,
+        });
+
+        if (parsed.origin === 'known_anime_game' || parsed.origin === 'live_action' || parsed.origin === 'oc') {
+          modal.querySelector('#op4_ce_origin').value = parsed.origin;
+        }
+        if (typeof parsed.series === 'string') {
+          modal.querySelector('#op4_ce_series').value = parsed.series.trim();
+        }
+        if (typeof parsed.canonicalTag === 'string') {
+          modal.querySelector('#op4_ce_canon').value = parsed.origin === 'known_anime_game' ? parsed.canonicalTag.trim() : '';
+        }
+        if (parsed.appearanceTags && String(parsed.appearanceTags).trim()) {
+          modal.querySelector('#op4_ce_pos').value = String(parsed.appearanceTags).trim();
+        }
+        if (typeof parsed.defaultHairstyle === 'string') {
+          modal.querySelector('#op4_ce_hair').value = parsed.defaultHairstyle.trim();
+        }
+        if (typeof parsed.outfitTags === 'string' && parsed.outfitTags.trim()) {
+          modal.querySelector('#op4_ce_outfit').value = parsed.outfitTags.trim();
+        }
+        if (typeof parsed.extraNegatives === 'string') {
+          modal.querySelector('#op4_ce_neg').value = parsed.extraNegatives.trim();
+        }
+        if (typeof parsed.hairColorGroup === 'string') {
+          modal.querySelector('#op4_ce_hcolor').value = parsed.hairColorGroup.trim();
+        }
+        if (typeof parsed.genderTag === 'string' && parsed.genderTag.trim()) {
+          detectedGenderTag = parsed.genderTag.trim();
+        }
+
+        const labelRes = parsed.series
+          ? 'Œuvre détectée : ' + parsed.series + (parsed.canonicalTag ? ' (' + parsed.canonicalTag + ')' : '')
+          : (parsed.confidence_note || 'Fiche analysée.');
+        setAiStatus('ok', labelRes + ' — Vérifie les champs ci-dessous puis appuie sur Enregistrer.');
+      } catch (e) {
+        setAiStatus('err', e?.message || 'Erreur pendant l’analyse.');
+      } finally {
+        analyzeBtn.disabled = false;
+        analyzeBtn.textContent = oldLabel;
+      }
+    });
+
     modal.querySelector('#op4_ce_file').onchange = (ev) => {
       const file = ev.target.files?.[0];
       if (!file) return;
@@ -1635,11 +1938,11 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       reader.readAsDataURL(file);
     };
 
-    modal.querySelectorAll('[data-close]').forEach(b => b.onclick = () => modal.remove());
+    modal.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModal);
     modal.querySelector('#op4_ce_del')?.addEventListener('click', () => {
       state.characters = state.characters.filter(c => c.id !== ch.id);
       saveState();
-      modal.remove();
+      closeModal();
       renderPanel();
     });
 
@@ -1648,6 +1951,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       const name = modal.querySelector('#op4_ce_name').value.trim() || ch.name || 'Sans nom';
       const origin = modal.querySelector('#op4_ce_origin').value;
       const series = modal.querySelector('#op4_ce_series').value.trim();
+      const sourceDesc = modal.querySelector('#op4_ce_source_desc').value.trim();
       let canonical = modal.querySelector('#op4_ce_canon').value.trim();
       if (origin === 'known_anime_game' && !canonical && name) {
         canonical = [name.toLowerCase(), series.toLowerCase()].filter(Boolean).join(', ');
@@ -1656,9 +1960,12 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         ...ch,
         name,
         aliases: modal.querySelector('#op4_ce_aliases').value.trim() || name,
+        sourceDesc,
+        userEditedSourceDesc: true,
         origin,
         series,
         canonicalTag: origin === 'known_anime_game' ? canonical : '',
+        genderTag: detectedGenderTag || ch.genderTag || '1girl',
         appearanceTags: modal.querySelector('#op4_ce_pos').value.trim(),
         defaultHairstyle: modal.querySelector('#op4_ce_hair').value.trim(),
         outfitTags: modal.querySelector('#op4_ce_outfit').value.trim(),
@@ -1673,12 +1980,13 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       if (isNew) state.characters.push(updated);
       else state.characters = state.characters.map(c => c.id === ch.id ? updated : c);
       saveState();
-      modal.remove();
+      closeModal();
       renderPanel();
       if (globalThis.toastr) globalThis.toastr.success('Fiche enregistrée : ' + name, 'Opus Pro v4');
     };
 
-    modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+    modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+    isolateModalEvents(modal);
     document.body.appendChild(modal);
   }
 
@@ -2233,30 +2541,41 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   }, 400);
 
   globalThis[MODULE_KEY] = {
-    version: '4.1.0',
+    version: '4.3.0',
     getState: () => state,
     syncBotAndPersona,
     buildNovelPayload,
     generateBackground,
     analyzeAndMaybeUpdateBackground,
+    analyzeCharacterSheetDeep,
     openCharacterEditor,
     openPromptInspector,
   };
 })();
 `;
 
-  const readmeFr = `# Opus Pro v4.0.0 — Extension SillyTavern refaite à zéro
+  const readmeFr = `# Opus Pro v4.3.0 — Extension SillyTavern refaite à zéro
 
 Extension autonome en français, conçue spécialement pour téléphone et **NovelAI Opus**.
 Inspirée par **aceeenvw/notsosillynotsoimages** & **0xl0cal/sillyimages** (licence **AGPL-3.0-only**).
 
-## Nouveautés v4.0.0
+## Nouveautés v4.3.0
+
+- **Règles de prompt Manhwa BL & symboles d’émotion (manpu)** : ajoute automatiquement les effets visuels manga/manhwa (*anger vein*, *floating hearts*, *sweatdrop*, *trembling*, *motion lines*, *steam*, *gloom*, *exclamation/question mark*, *sparkles*, *rose petals*, *bokeh*) ainsi qu’une direction visuelle **BL manhwa** soignée sans toucher à votre artiste verrouillé.
+
+## Nouveautés v4.2.0
+
+- **Description SillyTavern modifiable & complète** : la box *Description détectée dans SillyTavern* n’est plus coupée et peut être modifiée librement (avec bouton **Recharger ST** pour Bot et Persona).
+- **Fermeture sans quitter l’extension** : fermer une fiche personnage, l’inspecteur de prompt ou la visionneuse vous garde dans le panneau **Extensions** au lieu de vous renvoyer dans le chat.
+- **Analyse approfondie manuelle (série / film / jeu)** : bouton dédié dans chaque fiche personnage qui passe **uniquement** par votre proxy séparé pour détecter l’œuvre d’origine, le tag canonique, l’apparence, la tenue et les négatifs.
+
+## Fonctionnalités clés
 
 - **Détection automatique** de **Mon Persona** et du **Bot** actifs dans SillyTavern (avec avatar + description).
 - **Fiches cliquables** pour Persona, Bot et chaque NPC : prompt positif, prompt négatif individuel (Undesired bleed-safe), position X, coiffure, tenue, et image de référence optionnelle.
 - **Prompts Character natifs NovelAI V4.5 / V5** : \`base_caption\` + \`v4_prompt.caption.char_captions\` + \`v4_negative_prompt.caption.char_captions\`.
 - **Inspecteur de prompt au clic sur chaque image** : bouton **Voir le prompt** + **Régénérer** dans la visionneuse plein écran.
-- **Générateur de Background dédié** : son propre artiste (optionnel), son propre prompt décor, ratio 16:9, application directe au fond du chat + tentative de sauvegarde dans \`/api/backgrounds/upload\`.
+- **Générateur de Background dédié** : analyse auto à chaque nouveau message du bot via le proxy séparé, son propre artiste (optionnel), ratio 16:9 et application directe au fond du chat.
 - **Proxy OpenAI/DeepSeek réparé** : utilise \`/v1/chat/completions\` en mode Auto pour éliminer définitivement l’erreur **405 Method not allowed**.
 `;
 

@@ -37,7 +37,7 @@ Do NOT emit a "style" field that contradicts the locked artist style prefix.
 
 4. VIVID EXPRESSIONS, CLEAN EYES & DISTINCT COLORS:
 - ALWAYS give every character whose face is visible a clear emotional expression matching the scene—NEVER leave any visible face (especially the user's persona) blank, neutral, or passive. Do NOT force detailed facial tags on a character seen strictly from behind.
-- Keep regular expressions natural ("gentle smile", "smirk", "worried", "serious", "sad", "angry", "slight blush", "parted lips").
+- Keep regular expressions natural ("gentle smile", "smirk", "worried", "serious", "sad", "angry", "slight blush", "parted lips") and pair strong emotions with the fitting manga/manhwa symbols and kinetic effects defined in Rule 12.
 - Avoid distorting tags ("red lips", "full pink lips", or "pouting" on male characters unless wearing lipstick; "bangs covering eyes" combined with detailed eye tags; contradictory pairs like "frozen smile, hurt expression").
 - CLEAN, SHARP EYES: Keep each visible character's eye color clear and exact. Use at most ONE gaze tag and ONE eye-state tag per character—never stack conflicting eye tags. Do not let bangs or stray strands randomly cover the pupils unless explicitly required. Include "detailed eyes" in the main positive prompt for close-ups, portraits, upper-body, and cowboy shots (skip it only in very distant wide shots).
 - For non-human/unusual skin tones (e.g., "yellow skin", "blue skin", "green skin", "obsidian skin"), add "colored skin" and slight emphasis (e.g., "1.2::yellow skin::") so warm lighting does not wash it out.
@@ -69,7 +69,27 @@ Do NOT emit a "style" field that contradicts the locked artist style prefix.
 - ONLY include props or objects physically visible within the chosen framing and camera angle. Omit floor/distant-room objects in close-ups or upper-body shots.
 
 11. AUTO-BACKGROUNDS (NEW):
-- When the RP moves to a new location OR changes weather/time (e.g., rain starts, night falls), fill "bg_name" (short key like "ruelle_pluie_nuit") and "bg_prompt" with a pure scenery Danbooru prompt ("no humans, scenery, outdoors, rain, wet pavement, night, neon reflection"). Leave both empty when the location and weather did not change.`;
+- When the RP moves to a new location OR changes weather/time (e.g., rain starts, night falls), fill "bg_name" (short key like "ruelle_pluie_nuit") and "bg_prompt" with a pure scenery Danbooru prompt ("no humans, scenery, outdoors, rain, wet pavement, night, neon reflection"). Leave both empty when the location and weather did not change.
+
+12. MANHWA BL AESTHETIC, EMOTION SYMBOLS & KINETIC FX (IMPORTANT):
+- Overall visual polish: aim for the beauty, crisp expressiveness, and dramatic emotional staging of a high-end **BL (Boys' Love / yaoi) manhwa** illustration panel—clean cinematic composition, expressive detailed eyes, handsome male proportions and romantic chemistry (height/build contrast when given in sheets, intense mutual gaze, lingering closeness, soft highlights, bokeh, atmospheric depth)—WITHOUT writing conflicting artist names or muddy painterly tags ("oil painting", "soft painterly shading") that fight the locked artist prefix.
+- EXPRESSIVE ANIME / MANHWA EMOTION SYMBOLS (manpu / comic emotes) & MOTION FX — choose tags that MATCH the exact emotion and physical energy of the scene:
+  • Anger / irritation / jealousy: "anger vein" (iconic red popping cross vein near head), "vein", "shadow over eyes", "scowl", "dark aura", "steam" (steaming mad).
+  • Love / infatuation / longing / BL romantic peak: "floating hearts", "heart", "blush", "heavy blush", "sparkles", "sparkling eyes", "light particles", "bokeh", "rose petals", "flower petals", "warm lighting".
+  • Embarrassment / shyness / flustered / awkward: "sweatdrop" (iconic large drop beside head), "blush", "blush stickers", "flustered", "steam" (steam puffing from head/cheeks), "wavy mouth".
+  • Trembling / shivering / nervousness / fear / startled tension: "trembling", "shaking", "motion lines", "emphasis lines", "sweatdrop", "sweat".
+  • Shock / surprise / sudden realization / confusion: "exclamation mark", "question mark", "emphasis lines", "speed lines", "wide eyes".
+  • Gloom / comic despair / exhaustion / deadpan: "gloom (expression)", "dark aura", "shadow over eyes", "sigh", "blank eyes", "pale face".
+  • Charm / teasing / seduction: "sparkles", "smirk", "half-closed eyes", "light particles", "bokeh", "rose petals".
+  • Sudden movement / intense reaction / dramatic action: "motion lines", "speed lines", "emphasis lines", "dynamic angle", "floating hair".
+- PLACEMENT RULE (CRITICAL):
+  • Put character-specific symbols ("anger vein", "sweatdrop", "trembling", "steam", "gloom (expression)", "blush", "heavy blush", "exclamation mark", "question mark") inside THAT specific character's "cast[].tags" so the symbol appears beside the right person's head/body.
+  • Put shared atmospheric & kinetic effects ("floating hearts", "sparkles", "light particles", "bokeh", "rose petals", "motion lines", "speed lines", "emphasis lines", "dark aura") in the main "prompt".
+- TASTE & ANTI-CLUTTER RULE:
+  • Make the panel look gorgeous and intentional like a real BL manhwa drawing: use at most 1–2 emotion symbols per character and 1 atmospheric/kinetic FX per panel—do NOT spam every symbol at once.
+  • Keep all symbols purely visual and wordless (NO dialogue text inside speech bubbles, NO English/Japanese sound-effect words since "no text" is locked).
+  • In quiet, tender, or serious dramatic scenes, favor refined visual poetry ("sparkles", "light particles", "bokeh", "rose petals", "slight blush", "trembling", "shadow over eyes") over slapstick icons. In comedic, angry, embarrassed, shocked, or heart-pounding moments, proudly use "anger vein", "sweatdrop", "floating hearts", "steam", "exclamation mark", "question mark", and "motion lines".
+  • NEVER add a symbol currently being used ("sweatdrop", "anger vein", "heart", "floating hearts", "sparkles", "blush", "motion lines", "trembling") to any negative/undesired prompt.`;
 
 export const DEFAULT_SETTINGS: NovelOpusSettings = {
   model: 'nai-diffusion-4-5-full',

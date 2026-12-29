@@ -49,7 +49,7 @@
     "proxyProtocol": "auto",
     "promptModelName": "DeepSeek v4.1 Flash",
     "promptModelTag": "image_gen",
-    "customPromptRules": "Follow these universal rules when generating NovelAI main prompts, character captions, coordinates, and undesired prompts for any roleplay setting (anime, manga, games, movies, TV shows, books, or original characters):\n\nOUTPUT FORMAT FOR SILLYTAVERN (data-iig-instruction):\nReturn ONLY valid HTML image tags with double-quoted JSON inside single quotes:\n<img data-iig-instruction='{\"prompt\":\"...\",\"aspect_ratio\":\"2:3\",\"pov\":false,\"nsfw\":false,\"cast\":[{\"name\":\"CharName\",\"x\":0.32,\"y\":0.5,\"tags\":\"...\",\"hair\":\"\",\"undesired\":\"\"}],\"bg_name\":\"\",\"bg_prompt\":\"\"}' src=\"[IMG:GEN]\">\nDo NOT emit a \"style\" field that contradicts the locked artist style prefix.\n\n1. KNOWN CHARACTERS VS. ORIGINAL / LIVE-ACTION CHARACTERS:\n- If a character is from a well-known anime, manga, or video game with an established Danbooru tag, include their canonical character tag (and series tag if helpful) alongside their key visual traits.\n- If a character is an original character (OC), or from a live-action movie, TV show, or book, NEVER write their name or actor name as a tag; describe them purely with concrete visual tags (hair, eyes, skin tone, build, apparent age, outfit, distinguishing features).\n\n2. FRAMING, CAMERA ANGLE, POV & LIGHTING:\n- Choose ONE coherent framing tag matching the scene (e.g., \"close-up\", \"portrait\", \"upper body\", \"cowboy shot\", \"full body\", \"wide shot\"). NEVER mix conflicting framings.\n- Vary camera angles naturally across both general RP and intimate scenes: you may use overhead / top-down views (\"from above\", \"high angle\", \"top-down\", \"overhead view\", \"bird's-eye view\"—ideal when characters are lying on a bed, floor, or couch) as well as \"over the shoulder\" or back-and-front framing (one character seen from behind showing their back/shoulders while the other character's face is clearly visible facing forward).\n- You may use an immersive first-person POV (\"pov\", \"first-person view\", \"looking at viewer\") from one character's perspective when fitting. When using POV, frame only the partner's body in focus (plus optional \"pov hands\" or partial limbs of the viewer character) instead of trying to draw both full bodies—and do NOT duplicate the viewer character as a separate full-body entry.\n- Space horizontal positions (x coordinates) cleanly in non-POV scenes (1: ~0.50; 2: ~0.32 and ~0.68; 3: ~0.22, ~0.50, ~0.78).\n- For distant/background characters, state their exact posture and placement (e.g., \"standing in doorway\", \"sitting at table\") instead of just \"background\", so furniture or framing does not awkwardly cut off their legs.\n- Use clean, concise lighting tags matching the genre without repeating duplicates (avoid stacking tags like \"warm dim lighting, dim warm lighting\" that wash out colors).\n\n3. POSES, INTERACTIONS, GAZE & CLEAN ANATOMY:\n- Prefer clear, well-established Danbooru pose tags and concrete physical actions (avoid vague tags like \"source#teasing\" / \"target#teasing\") so anatomy renders cleanly on NovelAI.\n- Choose natural, flattering angles (\"from side\", \"side view\", \"three-quarter view\", \"from above\", \"top-down\", \"over the shoulder\") where both bodies and limbs stay easy to read without awkward foreshortening or overlapping tangles.\n- When using a back-and-front angle, mark the closer character clearly (\"back\", \"facing away\", \"from behind\") and describe the other character's visible front and face cleanly so the model does not twist heads unnaturally.\n- EYE CONTACT & NO CAMERA STARE (CRITICAL): In NON-POV scenes where characters are interacting, include \"eye contact, facing each other\" in the main prompt and add \"looking at viewer\" to the main negative prompt so characters stare at each other instead of the camera. Under \"from above\" / \"top-down view\", do NOT use \"looking up\" on someone lying on their back (it makes them stare straight into the camera); use \"looking at another, eye contact, head tilted toward another\" instead.\n- NEVER write character names inside pose, gaze, or action tags. Use relational tags (\"looking at another\", \"leaning on another\") or NovelAI interaction tags (\"source#...\", \"target#...\"). Place \"source#\" ONLY on the actor and \"target#\" ONLY on the receiver—never both on the same character.\n- STRICTLY limit each character to at most TWO hand/arm actions total (left hand + right hand). Mentally count every arm/hand action assigned to each character before outputting, to prevent extra limbs.\n- Omit details hidden by the framing and skip micro-facial tags (\"button nose\", \"sharp jawline\", \"long eyelashes\") in group or wide shots.\n\n4. VIVID EXPRESSIONS, CLEAN EYES & DISTINCT COLORS:\n- ALWAYS give every character whose face is visible a clear emotional expression matching the scene—NEVER leave any visible face (especially the user's persona) blank, neutral, or passive. Do NOT force detailed facial tags on a character seen strictly from behind.\n- Keep regular expressions natural (\"gentle smile\", \"smirk\", \"worried\", \"serious\", \"sad\", \"angry\", \"slight blush\", \"parted lips\").\n- Avoid distorting tags (\"red lips\", \"full pink lips\", or \"pouting\" on male characters unless wearing lipstick; \"bangs covering eyes\" combined with detailed eye tags; contradictory pairs like \"frozen smile, hurt expression\").\n- CLEAN, SHARP EYES: Keep each visible character's eye color clear and exact. Use at most ONE gaze tag and ONE eye-state tag per character—never stack conflicting eye tags. Do not let bangs or stray strands randomly cover the pupils unless explicitly required. Include \"detailed eyes\" in the main positive prompt for close-ups, portraits, upper-body, and cowboy shots (skip it only in very distant wide shots).\n- For non-human/unusual skin tones (e.g., \"yellow skin\", \"blue skin\", \"green skin\", \"obsidian skin\"), add \"colored skin\" and slight emphasis (e.g., \"1.2::yellow skin::\") so warm lighting does not wash it out.\n- Under warm or dim lighting, prefer clear saturated hair color tags (e.g., \"pink hair\" instead of \"pastel pink hair\") so colors do not fade into beige or cream.\n\n5. CONFLICT-FREE & BLEED-SAFE UNDESIRED PROMPTS:\n- NEVER put a tag (or close synonym/garment) in a character's Undesired list if it appears in that same character's positive caption (e.g., never put \"short hair\" in both, \"blush\" in both, or \"white shirt\" when wearing \"white blouse\").\n- NEVER put global anatomy/quality negative tags (\"bad hands\", \"bad anatomy\", \"extra fingers\", \"extra arms\", \"weird pose\", etc.) inside individual character Undesired lists; keep those strictly in the main negative prompt.\n- CLOSE-CONTACT RULE: When two characters are overlapping, embracing, or very close together, do NOT put one character's hair color or skin color in the other character's Undesired list—their negative masks bleed across each other and erase their colors. Only add contrasting hair/skin colors when characters are well separated.\n\n6. OUTFIT, UNDRESSING & COLOR CONTINUITY:\n- Strictly preserve each character's established outfit and exact garment colors from their character card, wardrobe, or tracker UNLESS the recent roleplay text explicitly states they changed, removed, or added clothing.\n- UNDRESSING RULE (CRITICAL): Whenever the recent roleplay says a character was undressed, stripped, or had a garment removed, IMMEDIATELY drop that garment from their positive caption. Only place removed garments in the background scenery IF that floor, chair, or area is physically visible in the chosen frame. For a fully nude character, include \"completely nude, naked\" in their positive caption and add \"clothed, shirt, t-shirt, pants, underwear\" to their Undesired list.\n- NEVER invent new clothes or alter garment colors just to match a dark setting or mood.\n\n7. SCENE QUALITY & STYLE:\n- Prefix is already injected by the extension (0.85::artist:angrymiloras::, very aesthetic, masterpiece, no text). Avoid muddy painterly tags like \"soft painterly shading\" or \"oil painting\".\n\n8. ADULT / NSFW SCENES (ACCURATE ANATOMY & ACTS):\n- When the roleplay scene is explicitly adult, intimate, or sexual, depict it faithfully with accurate Danbooru tags without censoring, softening, or leaving clothes on.\n- PENETRATION & VISIBILITY RULE: Only tag body parts actually visible from the chosen angle and stage of the act—NEVER blindly list \"penis, erection, testicles\" on both partners at once. During active penetration, rely on the exact Danbooru act/position tags (\"sex\", \"anal\", \"penetration\", \"missionary\", \"cowgirl position\", \"doggy style\", \"mating press\", \"legs up\", \"uncensored\", plus \"source#\" / \"target#\").\n- EXPRESSIONS FOR BOTH PARTNERS: Give every visible face clear aroused/expressive tags matching personality and intensity.\n- NEVER add \"nude\", \"nudity\", \"nipples\", \"explicit\", \"sex\", \"penis\", \"erection\", \"cum\", or \"bodily fluids\" to the negative prompt during adult scenes. Keep \"censored bar, mosaic censoring\" in the negative prompt.\n\n9. HAIRSTYLE CONTINUITY:\n- Strictly preserve each character's exact hairstyle, length, texture, and parting from their sheet. Leave \"hair\" empty in cast unless the RP explicitly changes it.\n\n10. OFF-SCREEN OBJECTS & SPATIAL LOGIC:\n- ONLY include props or objects physically visible within the chosen framing and camera angle. Omit floor/distant-room objects in close-ups or upper-body shots.\n\n11. AUTO-BACKGROUNDS (NEW):\n- When the RP moves to a new location OR changes weather/time (e.g., rain starts, night falls), fill \"bg_name\" (short key like \"ruelle_pluie_nuit\") and \"bg_prompt\" with a pure scenery Danbooru prompt (\"no humans, scenery, outdoors, rain, wet pavement, night, neon reflection\"). Leave both empty when the location and weather did not change."
+    "customPromptRules": "Follow these universal rules when generating NovelAI main prompts, character captions, coordinates, and undesired prompts for any roleplay setting (anime, manga, games, movies, TV shows, books, or original characters):\n\nOUTPUT FORMAT FOR SILLYTAVERN (data-iig-instruction):\nReturn ONLY valid HTML image tags with double-quoted JSON inside single quotes:\n<img data-iig-instruction='{\"prompt\":\"...\",\"aspect_ratio\":\"2:3\",\"pov\":false,\"nsfw\":false,\"cast\":[{\"name\":\"CharName\",\"x\":0.32,\"y\":0.5,\"tags\":\"...\",\"hair\":\"\",\"undesired\":\"\"}],\"bg_name\":\"\",\"bg_prompt\":\"\"}' src=\"[IMG:GEN]\">\nDo NOT emit a \"style\" field that contradicts the locked artist style prefix.\n\n1. KNOWN CHARACTERS VS. ORIGINAL / LIVE-ACTION CHARACTERS:\n- If a character is from a well-known anime, manga, or video game with an established Danbooru tag, include their canonical character tag (and series tag if helpful) alongside their key visual traits.\n- If a character is an original character (OC), or from a live-action movie, TV show, or book, NEVER write their name or actor name as a tag; describe them purely with concrete visual tags (hair, eyes, skin tone, build, apparent age, outfit, distinguishing features).\n\n2. FRAMING, CAMERA ANGLE, POV & LIGHTING:\n- Choose ONE coherent framing tag matching the scene (e.g., \"close-up\", \"portrait\", \"upper body\", \"cowboy shot\", \"full body\", \"wide shot\"). NEVER mix conflicting framings.\n- Vary camera angles naturally across both general RP and intimate scenes: you may use overhead / top-down views (\"from above\", \"high angle\", \"top-down\", \"overhead view\", \"bird's-eye view\"—ideal when characters are lying on a bed, floor, or couch) as well as \"over the shoulder\" or back-and-front framing (one character seen from behind showing their back/shoulders while the other character's face is clearly visible facing forward).\n- You may use an immersive first-person POV (\"pov\", \"first-person view\", \"looking at viewer\") from one character's perspective when fitting. When using POV, frame only the partner's body in focus (plus optional \"pov hands\" or partial limbs of the viewer character) instead of trying to draw both full bodies—and do NOT duplicate the viewer character as a separate full-body entry.\n- Space horizontal positions (x coordinates) cleanly in non-POV scenes (1: ~0.50; 2: ~0.32 and ~0.68; 3: ~0.22, ~0.50, ~0.78).\n- For distant/background characters, state their exact posture and placement (e.g., \"standing in doorway\", \"sitting at table\") instead of just \"background\", so furniture or framing does not awkwardly cut off their legs.\n- Use clean, concise lighting tags matching the genre without repeating duplicates (avoid stacking tags like \"warm dim lighting, dim warm lighting\" that wash out colors).\n\n3. POSES, INTERACTIONS, GAZE & CLEAN ANATOMY:\n- Prefer clear, well-established Danbooru pose tags and concrete physical actions (avoid vague tags like \"source#teasing\" / \"target#teasing\") so anatomy renders cleanly on NovelAI.\n- Choose natural, flattering angles (\"from side\", \"side view\", \"three-quarter view\", \"from above\", \"top-down\", \"over the shoulder\") where both bodies and limbs stay easy to read without awkward foreshortening or overlapping tangles.\n- When using a back-and-front angle, mark the closer character clearly (\"back\", \"facing away\", \"from behind\") and describe the other character's visible front and face cleanly so the model does not twist heads unnaturally.\n- EYE CONTACT & NO CAMERA STARE (CRITICAL): In NON-POV scenes where characters are interacting, include \"eye contact, facing each other\" in the main prompt and add \"looking at viewer\" to the main negative prompt so characters stare at each other instead of the camera. Under \"from above\" / \"top-down view\", do NOT use \"looking up\" on someone lying on their back (it makes them stare straight into the camera); use \"looking at another, eye contact, head tilted toward another\" instead.\n- NEVER write character names inside pose, gaze, or action tags. Use relational tags (\"looking at another\", \"leaning on another\") or NovelAI interaction tags (\"source#...\", \"target#...\"). Place \"source#\" ONLY on the actor and \"target#\" ONLY on the receiver—never both on the same character.\n- STRICTLY limit each character to at most TWO hand/arm actions total (left hand + right hand). Mentally count every arm/hand action assigned to each character before outputting, to prevent extra limbs.\n- Omit details hidden by the framing and skip micro-facial tags (\"button nose\", \"sharp jawline\", \"long eyelashes\") in group or wide shots.\n\n4. VIVID EXPRESSIONS, CLEAN EYES & DISTINCT COLORS:\n- ALWAYS give every character whose face is visible a clear emotional expression matching the scene—NEVER leave any visible face (especially the user's persona) blank, neutral, or passive. Do NOT force detailed facial tags on a character seen strictly from behind.\n- Keep regular expressions natural (\"gentle smile\", \"smirk\", \"worried\", \"serious\", \"sad\", \"angry\", \"slight blush\", \"parted lips\") and pair strong emotions with the fitting manga/manhwa symbols and kinetic effects defined in Rule 12.\n- Avoid distorting tags (\"red lips\", \"full pink lips\", or \"pouting\" on male characters unless wearing lipstick; \"bangs covering eyes\" combined with detailed eye tags; contradictory pairs like \"frozen smile, hurt expression\").\n- CLEAN, SHARP EYES: Keep each visible character's eye color clear and exact. Use at most ONE gaze tag and ONE eye-state tag per character—never stack conflicting eye tags. Do not let bangs or stray strands randomly cover the pupils unless explicitly required. Include \"detailed eyes\" in the main positive prompt for close-ups, portraits, upper-body, and cowboy shots (skip it only in very distant wide shots).\n- For non-human/unusual skin tones (e.g., \"yellow skin\", \"blue skin\", \"green skin\", \"obsidian skin\"), add \"colored skin\" and slight emphasis (e.g., \"1.2::yellow skin::\") so warm lighting does not wash it out.\n- Under warm or dim lighting, prefer clear saturated hair color tags (e.g., \"pink hair\" instead of \"pastel pink hair\") so colors do not fade into beige or cream.\n\n5. CONFLICT-FREE & BLEED-SAFE UNDESIRED PROMPTS:\n- NEVER put a tag (or close synonym/garment) in a character's Undesired list if it appears in that same character's positive caption (e.g., never put \"short hair\" in both, \"blush\" in both, or \"white shirt\" when wearing \"white blouse\").\n- NEVER put global anatomy/quality negative tags (\"bad hands\", \"bad anatomy\", \"extra fingers\", \"extra arms\", \"weird pose\", etc.) inside individual character Undesired lists; keep those strictly in the main negative prompt.\n- CLOSE-CONTACT RULE: When two characters are overlapping, embracing, or very close together, do NOT put one character's hair color or skin color in the other character's Undesired list—their negative masks bleed across each other and erase their colors. Only add contrasting hair/skin colors when characters are well separated.\n\n6. OUTFIT, UNDRESSING & COLOR CONTINUITY:\n- Strictly preserve each character's established outfit and exact garment colors from their character card, wardrobe, or tracker UNLESS the recent roleplay text explicitly states they changed, removed, or added clothing.\n- UNDRESSING RULE (CRITICAL): Whenever the recent roleplay says a character was undressed, stripped, or had a garment removed, IMMEDIATELY drop that garment from their positive caption. Only place removed garments in the background scenery IF that floor, chair, or area is physically visible in the chosen frame. For a fully nude character, include \"completely nude, naked\" in their positive caption and add \"clothed, shirt, t-shirt, pants, underwear\" to their Undesired list.\n- NEVER invent new clothes or alter garment colors just to match a dark setting or mood.\n\n7. SCENE QUALITY & STYLE:\n- Prefix is already injected by the extension (0.85::artist:angrymiloras::, very aesthetic, masterpiece, no text). Avoid muddy painterly tags like \"soft painterly shading\" or \"oil painting\".\n\n8. ADULT / NSFW SCENES (ACCURATE ANATOMY & ACTS):\n- When the roleplay scene is explicitly adult, intimate, or sexual, depict it faithfully with accurate Danbooru tags without censoring, softening, or leaving clothes on.\n- PENETRATION & VISIBILITY RULE: Only tag body parts actually visible from the chosen angle and stage of the act—NEVER blindly list \"penis, erection, testicles\" on both partners at once. During active penetration, rely on the exact Danbooru act/position tags (\"sex\", \"anal\", \"penetration\", \"missionary\", \"cowgirl position\", \"doggy style\", \"mating press\", \"legs up\", \"uncensored\", plus \"source#\" / \"target#\").\n- EXPRESSIONS FOR BOTH PARTNERS: Give every visible face clear aroused/expressive tags matching personality and intensity.\n- NEVER add \"nude\", \"nudity\", \"nipples\", \"explicit\", \"sex\", \"penis\", \"erection\", \"cum\", or \"bodily fluids\" to the negative prompt during adult scenes. Keep \"censored bar, mosaic censoring\" in the negative prompt.\n\n9. HAIRSTYLE CONTINUITY:\n- Strictly preserve each character's exact hairstyle, length, texture, and parting from their sheet. Leave \"hair\" empty in cast unless the RP explicitly changes it.\n\n10. OFF-SCREEN OBJECTS & SPATIAL LOGIC:\n- ONLY include props or objects physically visible within the chosen framing and camera angle. Omit floor/distant-room objects in close-ups or upper-body shots.\n\n11. AUTO-BACKGROUNDS (NEW):\n- When the RP moves to a new location OR changes weather/time (e.g., rain starts, night falls), fill \"bg_name\" (short key like \"ruelle_pluie_nuit\") and \"bg_prompt\" with a pure scenery Danbooru prompt (\"no humans, scenery, outdoors, rain, wet pavement, night, neon reflection\"). Leave both empty when the location and weather did not change.\n\n12. MANHWA BL AESTHETIC, EMOTION SYMBOLS & KINETIC FX (IMPORTANT):\n- Overall visual polish: aim for the beauty, crisp expressiveness, and dramatic emotional staging of a high-end **BL (Boys' Love / yaoi) manhwa** illustration panel—clean cinematic composition, expressive detailed eyes, handsome male proportions and romantic chemistry (height/build contrast when given in sheets, intense mutual gaze, lingering closeness, soft highlights, bokeh, atmospheric depth)—WITHOUT writing conflicting artist names or muddy painterly tags (\"oil painting\", \"soft painterly shading\") that fight the locked artist prefix.\n- EXPRESSIVE ANIME / MANHWA EMOTION SYMBOLS (manpu / comic emotes) & MOTION FX — choose tags that MATCH the exact emotion and physical energy of the scene:\n  • Anger / irritation / jealousy: \"anger vein\" (iconic red popping cross vein near head), \"vein\", \"shadow over eyes\", \"scowl\", \"dark aura\", \"steam\" (steaming mad).\n  • Love / infatuation / longing / BL romantic peak: \"floating hearts\", \"heart\", \"blush\", \"heavy blush\", \"sparkles\", \"sparkling eyes\", \"light particles\", \"bokeh\", \"rose petals\", \"flower petals\", \"warm lighting\".\n  • Embarrassment / shyness / flustered / awkward: \"sweatdrop\" (iconic large drop beside head), \"blush\", \"blush stickers\", \"flustered\", \"steam\" (steam puffing from head/cheeks), \"wavy mouth\".\n  • Trembling / shivering / nervousness / fear / startled tension: \"trembling\", \"shaking\", \"motion lines\", \"emphasis lines\", \"sweatdrop\", \"sweat\".\n  • Shock / surprise / sudden realization / confusion: \"exclamation mark\", \"question mark\", \"emphasis lines\", \"speed lines\", \"wide eyes\".\n  • Gloom / comic despair / exhaustion / deadpan: \"gloom (expression)\", \"dark aura\", \"shadow over eyes\", \"sigh\", \"blank eyes\", \"pale face\".\n  • Charm / teasing / seduction: \"sparkles\", \"smirk\", \"half-closed eyes\", \"light particles\", \"bokeh\", \"rose petals\".\n  • Sudden movement / intense reaction / dramatic action: \"motion lines\", \"speed lines\", \"emphasis lines\", \"dynamic angle\", \"floating hair\".\n- PLACEMENT RULE (CRITICAL):\n  • Put character-specific symbols (\"anger vein\", \"sweatdrop\", \"trembling\", \"steam\", \"gloom (expression)\", \"blush\", \"heavy blush\", \"exclamation mark\", \"question mark\") inside THAT specific character's \"cast[].tags\" so the symbol appears beside the right person's head/body.\n  • Put shared atmospheric & kinetic effects (\"floating hearts\", \"sparkles\", \"light particles\", \"bokeh\", \"rose petals\", \"motion lines\", \"speed lines\", \"emphasis lines\", \"dark aura\") in the main \"prompt\".\n- TASTE & ANTI-CLUTTER RULE:\n  • Make the panel look gorgeous and intentional like a real BL manhwa drawing: use at most 1–2 emotion symbols per character and 1 atmospheric/kinetic FX per panel—do NOT spam every symbol at once.\n  • Keep all symbols purely visual and wordless (NO dialogue text inside speech bubbles, NO English/Japanese sound-effect words since \"no text\" is locked).\n  • In quiet, tender, or serious dramatic scenes, favor refined visual poetry (\"sparkles\", \"light particles\", \"bokeh\", \"rose petals\", \"slight blush\", \"trembling\", \"shadow over eyes\") over slapstick icons. In comedic, angry, embarrassed, shocked, or heart-pounding moments, proudly use \"anger vein\", \"sweatdrop\", \"floating hearts\", \"steam\", \"exclamation mark\", \"question mark\", and \"motion lines\".\n  • NEVER add a symbol currently being used (\"sweatdrop\", \"anger vein\", \"heart\", \"floating hearts\", \"sparkles\", \"blush\", \"motion lines\", \"trembling\") to any negative/undesired prompt."
   },
   "characters": [
     {
@@ -274,10 +274,17 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return base;
       const parsed = JSON.parse(raw);
+      const mergedSettings = { ...base.settings, ...(parsed.settings || {}) };
+      if (
+        base.settings.customPromptRules &&
+        (!mergedSettings.customPromptRules || !String(mergedSettings.customPromptRules).includes('12. MANHWA BL'))
+      ) {
+        mergedSettings.customPromptRules = base.settings.customPromptRules;
+      }
       return {
         ...base,
         ...parsed,
-        settings: { ...base.settings, ...(parsed.settings || {}) },
+        settings: mergedSettings,
         characters: Array.isArray(parsed.characters) ? parsed.characters : base.characters,
         backgrounds: Array.isArray(parsed.backgrounds) ? parsed.backgrounds : base.backgrounds,
       };
@@ -303,7 +310,28 @@
   function extractShortVisualHint(rawText) {
     const text = String(rawText || '').replace(/\s+/g, ' ').trim();
     if (!text) return '';
-    return text.slice(0, 260);
+    if (text.length <= 360) return text;
+    const cut = text.slice(0, 360);
+    const lastSpace = cut.lastIndexOf(' ');
+    return (lastSpace > 200 ? cut.slice(0, lastSpace) : cut).trim();
+  }
+
+  function getLiveSillyTavernSourceDesc(role) {
+    const ctx = getCtx();
+    if (!ctx) return '';
+    if (role === 'user') {
+      return String(
+        ctx.powerUserSettings?.persona_description ||
+        document.getElementById('persona_description')?.value ||
+        ''
+      ).trim();
+    }
+    if (role === 'bot') {
+      const charIndex = Number(ctx.characterId);
+      const card = Number.isInteger(charIndex) && ctx.characters?.[charIndex] ? ctx.characters[charIndex] : null;
+      return [card?.description, card?.personality].filter(Boolean).join('\n\n').trim();
+    }
+    return '';
   }
 
   function syncBotAndPersona(forceOverwriteDesc = false) {
@@ -360,7 +388,7 @@
         userChar.avatarUrl = personaAvatarUrl;
         changed = true;
       }
-      if (personaDesc && (forceOverwriteDesc || !userChar.sourceDesc)) {
+      if (personaDesc && (forceOverwriteDesc || (!userChar.sourceDesc && !userChar.userEditedSourceDesc))) {
         userChar.sourceDesc = personaDesc;
         if (forceOverwriteDesc || !userChar.appearanceTags) {
           userChar.appearanceTags = extractShortVisualHint(personaDesc);
@@ -373,7 +401,7 @@
     const charIndex = Number(ctx.characterId);
     const card = Number.isInteger(charIndex) && ctx.characters?.[charIndex] ? ctx.characters[charIndex] : null;
     const botName = String(card?.name || ctx.name2 || '').trim();
-    const botDesc = [card?.description, card?.personality].filter(Boolean).join(' ').trim();
+    const botDesc = [card?.description, card?.personality].filter(Boolean).join('\n\n').trim();
     const botAvatarUrl = card?.avatar ? '/characters/' + encodeURIComponent(card.avatar) : '';
 
     if (botName) {
@@ -422,7 +450,7 @@
             botChar.avatarUrl = botAvatarUrl;
             changed = true;
           }
-          if (botDesc && (forceOverwriteDesc || !botChar.sourceDesc)) {
+          if (botDesc && (forceOverwriteDesc || (!botChar.sourceDesc && !botChar.userEditedSourceDesc))) {
             botChar.sourceDesc = botDesc;
             if (forceOverwriteDesc || !botChar.appearanceTags) {
               botChar.appearanceTags = extractShortVisualHint(botDesc);
@@ -998,10 +1026,56 @@
     targetEl.replaceWith(wrap);
   }
 
+  function getExtensionsDrawerEls() {
+    const root = document.getElementById('opus_pro_v4_root');
+    const content = root?.closest('.drawer-content') || document.querySelector('#extensions-settings-button .drawer-content');
+    const toggle = content?.closest('.drawer')?.querySelector('.drawer-toggle') || document.querySelector('#extensions-settings-button .drawer-toggle');
+    return { content, toggle };
+  }
+
+  function isExtensionsDrawerOpen() {
+    const { content } = getExtensionsDrawerEls();
+    if (!content) return false;
+    if (content.classList.contains('openDrawer')) return true;
+    if (content.classList.contains('closedDrawer')) return false;
+    return content.offsetParent !== null && getComputedStyle(content).display !== 'none';
+  }
+
+  function isolateModalEvents(el) {
+    // Empêche les clics/taps dans une fenêtre Opus Pro de remonter jusqu'à SillyTavern et de fermer le tiroir Extensions
+    ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'click'].forEach((evt) => {
+      el.addEventListener(evt, (e) => {
+        e.stopPropagation();
+      });
+    });
+  }
+
+  function removeModalSafely(el, restoreExtDrawer) {
+    if (el && el.parentNode) el.remove();
+    if (restoreExtDrawer) {
+      setTimeout(() => {
+        if (!isExtensionsDrawerOpen()) {
+          const { content, toggle } = getExtensionsDrawerEls();
+          if (content) {
+            content.classList.remove('closedDrawer');
+            content.classList.add('openDrawer');
+            if (content.style.display === 'none') content.style.display = '';
+          }
+          if (toggle) {
+            toggle.classList.remove('closedIcon');
+            toggle.classList.add('openIcon');
+          }
+        }
+      }, 25);
+    }
+  }
+
   function openLightbox(dataUrl, meta, imgEl, wrapEl) {
     document.querySelector('.op4-lightbox')?.remove();
+    const wasExtOpen = isExtensionsDrawerOpen();
     const box = document.createElement('div');
     box.className = 'op4-lightbox';
+    const closeBox = () => removeModalSafely(box, wasExtOpen);
 
     const img = document.createElement('img');
     img.src = dataUrl;
@@ -1042,21 +1116,24 @@
     closeBtn.type = 'button';
     closeBtn.className = 'op4-btn';
     closeBtn.textContent = 'Fermer';
-    closeBtn.onclick = () => box.remove();
+    closeBtn.onclick = closeBox;
 
     actions.appendChild(promptBtn);
     if (meta.kind === 'scene') actions.appendChild(regenBtn);
     actions.appendChild(closeBtn);
     box.appendChild(img);
     box.appendChild(actions);
-    box.addEventListener('click', e => { if (e.target === box) box.remove(); });
+    box.addEventListener('click', e => { if (e.target === box) closeBox(); });
+    isolateModalEvents(box);
     document.body.appendChild(box);
   }
 
   function openPromptInspector(meta) {
     document.querySelector('.op4-modal')?.remove();
+    const wasExtOpen = isExtensionsDrawerOpen();
     const modal = document.createElement('div');
     modal.className = 'op4-modal';
+    const closeModal = () => removeModalSafely(modal, wasExtOpen);
 
     const charBlocks = (meta.characters || []).map((ch, idx) =>
       '<div class="op4-prompt-block">' +
@@ -1086,20 +1163,69 @@
       '</div>' +
       '</div>';
 
-    modal.querySelectorAll('[data-close]').forEach(b => b.onclick = () => modal.remove());
+    modal.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModal);
     modal.querySelector('#op4_copy_prompt').onclick = async () => {
       await navigator.clipboard.writeText(fullCopy).catch(() => {});
       if (globalThis.toastr) globalThis.toastr.success('Prompt copié !', 'Opus Pro v4');
     };
-    modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+    modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+    isolateModalEvents(modal);
     document.body.appendChild(modal);
   }
 
   // -------------------------------------------------------------------------
   // 6. ÉDITEUR DE FICHE PERSONNAGE (CLIQUABLE POUR PERSONA, BOT & NPCS)
   // -------------------------------------------------------------------------
+  async function analyzeCharacterSheetDeep(payload) {
+    if (!state.proxyUrl || !state.proxyKey || !state.proxyModel) {
+      throw new Error('Configure d’abord ton proxy séparé dans l’onglet Proxy (URL, clé API et modèle).');
+    }
+
+    const sysPrompt =
+      'You are an expert analyst of fictional characters from anime, manga, animated series, cartoons, comics, video games, movies, and TV shows.\n' +
+      'Analyze the character sheet carefully and decide whether the character comes from a known franchise/work or is an original character (OC).\n' +
+      'Note: the text may accidentally mention more than one character (e.g. a user persona + a bot). Focus ONLY on the target character name given.\n' +
+      'Return ONLY ONE valid JSON object (no markdown fences, no commentary):\n' +
+      '{\n' +
+      '  "is_known": true,\n' +
+      '  "origin": "known_anime_game",\n' +
+      '  "series": "Exact franchise name (or empty string if OC)",\n' +
+      '  "canonicalTag": "Danbooru tag if anime/manga/animated series/game/comic, e.g. husk (hazbin hotel), else empty string",\n' +
+      '  "genderTag": "1boy or 1girl or 1other",\n' +
+      '  "appearanceTags": "comma-separated visual Danbooru tags: species/build/fur or skin color/hair/ears/wings/tail/eyes/sclera/markings/facial features",\n' +
+      '  "defaultHairstyle": "short hairstyle tag if applicable, else empty string",\n' +
+      '  "outfitTags": "signature outfit tags",\n' +
+      '  "hairColorGroup": "single dominant hair or fur color group if obvious, else empty string",\n' +
+      '  "extraNegatives": "ONLY character-specific drift negatives (e.g. human, wrong eye/hair/fur color). NEVER quality tags or bad hands.",\n' +
+      '  "confidence_note": "1 short French sentence explaining the identified work/origin"\n' +
+      '}\n' +
+      'Rules for "origin":\n' +
+      '- "known_anime_game": anime, manga, animated TV series (e.g. Hazbin Hotel, Helluva Boss, Arcane), cartoons, comics, video games.\n' +
+      '- "live_action": live-action movie or TV series (set "series", keep "canonicalTag" EMPTY, put detailed visual traits in appearanceTags).\n' +
+      '- "oc": truly original character with no known franchise.';
+
+    const parts = [
+      'Target character name: ' + (payload.name || '(unknown)'),
+      payload.aliases ? 'Aliases: ' + payload.aliases : '',
+      payload.roleLabel ? 'Role: ' + payload.roleLabel : '',
+      payload.cardTags ? 'SillyTavern card tags: ' + payload.cardTags : '',
+      payload.description ? 'Full description:\n' + payload.description.slice(0, 6000) : '',
+      payload.currentPos ? 'Existing visual tags:\n' + payload.currentPos : '',
+    ].filter(Boolean).join('\n\n');
+
+    const res = await callProxyLLM([
+      { role: 'system', content: sysPrompt },
+      { role: 'user', content: parts },
+    ]);
+
+    const match = res.text.match(/\{[\s\S]*\}/);
+    if (!match) throw new Error('Réponse du proxy invalide (aucun JSON détecté).');
+    return JSON.parse(match[0]);
+  }
+
   function openCharacterEditor(charId, prefillName = '') {
     document.querySelector('.op4-modal')?.remove();
+    const wasExtOpen = isExtensionsDrawerOpen();
     let ch = charId ? state.characters.find(c => c.id === charId) : null;
     const isNew = !ch;
     if (!ch) {
@@ -1124,18 +1250,30 @@
         preciseRefFidelity: 0.85,
         preciseRefDataUrl: '',
         alwaysSend: false,
+        sourceDesc: '',
       };
     }
 
     const modal = document.createElement('div');
     modal.className = 'op4-modal';
+    const closeModal = () => removeModalSafely(modal, wasExtOpen);
     const roleLabel = ch.role === 'user' ? 'Mon Persona' : ch.role === 'bot' ? 'Bot actuel' : 'NPC';
+    const canReloadFromST = ch.role === 'user' || ch.role === 'bot';
 
     modal.innerHTML =
       '<div class="op4-modal-sheet">' +
       '<div class="op4-modal-head"><div><h3>' + (isNew ? 'Nouveau personnage' : esc(ch.name)) + '</h3><div class="op4-sub">' + esc(roleLabel) + ' — Prompt positif & négatif dédiés</div></div><button type="button" class="op4-close-btn" data-close>×</button></div>' +
       '<div class="op4-modal-body">' +
-      (ch.sourceDesc ? '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Description détectée dans SillyTavern</div><pre>' + esc(ch.sourceDesc.slice(0, 320)) + '</pre></div>' : '') +
+      '<div class="op4-prompt-block">' +
+      '<div class="op4-prompt-head-row">' +
+      '<div class="op4-prompt-block-label">Description détectée dans SillyTavern (modifiable)</div>' +
+      (canReloadFromST ? '<button type="button" id="op4_ce_reload_src" class="op4-mini-btn">Recharger ST</button>' : '') +
+      '</div>' +
+      '<textarea id="op4_ce_source_desc" class="op4-textarea op4-source-desc" placeholder="Colle ou modifie ici la fiche complète du personnage (rien n’est coupé)…">' + esc(ch.sourceDesc || '') + '</textarea>' +
+      '</div>' +
+      '<button type="button" id="op4_ce_analyze" class="op4-btn op4-btn-analyze op4-btn-full">Analyser la fiche en profondeur (série / film / jeu)</button>' +
+      '<div class="op4-hint" style="margin-top:-4px;">Appuie seulement si ce perso vient d’une série, un film, un anime ou un jeu. Ignore ce bouton pour un OC original.</div>' +
+      '<div id="op4_ce_ai_status" class="op4-ce-status" style="display:none;"></div>' +
       '<div class="op4-grid2">' +
       '<label class="op4-field"><span>Nom</span><input id="op4_ce_name" class="op4-input" value="' + esc(ch.name) + '" /></label>' +
       '<label class="op4-field"><span>Alias</span><input id="op4_ce_aliases" class="op4-input" value="' + esc(ch.aliases) + '" placeholder="surnoms..." /></label>' +
@@ -1180,6 +1318,101 @@
       '</div>';
 
     let uploadedRefData = ch.preciseRefDataUrl || '';
+    let detectedGenderTag = ch.genderTag || '';
+    const aiStatusEl = modal.querySelector('#op4_ce_ai_status');
+    const setAiStatus = (kind, msg) => {
+      if (!aiStatusEl) return;
+      aiStatusEl.className = 'op4-ce-status ' + kind;
+      aiStatusEl.textContent = msg;
+      aiStatusEl.style.display = 'block';
+    };
+
+    modal.querySelector('#op4_ce_reload_src')?.addEventListener('click', () => {
+      const fresh = getLiveSillyTavernSourceDesc(ch.role);
+      const srcEl = modal.querySelector('#op4_ce_source_desc');
+      if (!fresh) {
+        setAiStatus('info', 'Aucune description trouvée actuellement dans SillyTavern pour ce personnage.');
+        return;
+      }
+      if (srcEl) srcEl.value = fresh;
+      setAiStatus('ok', 'Description rechargée depuis SillyTavern (' + fresh.length + ' caractères). Clique sur Enregistrer pour conserver.');
+    });
+
+    const analyzeBtn = modal.querySelector('#op4_ce_analyze');
+    analyzeBtn?.addEventListener('click', async () => {
+      const ctx = getCtx();
+      let cardTags = '';
+      if (ch.role === 'bot' && ctx) {
+        const charIndex = Number(ctx.characterId);
+        const card = Number.isInteger(charIndex) && ctx.characters?.[charIndex] ? ctx.characters[charIndex] : null;
+        const rawTags = card?.tags || card?.data?.tags;
+        if (Array.isArray(rawTags)) cardTags = rawTags.join(', ');
+      }
+      const nameVal = modal.querySelector('#op4_ce_name').value.trim() || ch.name;
+      const aliasesVal = modal.querySelector('#op4_ce_aliases').value.trim();
+      const descVal = modal.querySelector('#op4_ce_source_desc').value.trim();
+      const posVal = modal.querySelector('#op4_ce_pos').value.trim();
+
+      if (!nameVal && !descVal && !posVal) {
+        setAiStatus('err', 'Ajoute d’abord un nom ou une description dans la box ci-dessus.');
+        return;
+      }
+
+      analyzeBtn.disabled = true;
+      const oldLabel = analyzeBtn.textContent;
+      analyzeBtn.textContent = 'Analyse en cours via le proxy séparé…';
+      setAiStatus('info', 'Recherche de la série / du film / du jeu et remplissage automatique…');
+
+      try {
+        const parsed = await analyzeCharacterSheetDeep({
+          name: nameVal,
+          aliases: aliasesVal,
+          roleLabel,
+          cardTags,
+          description: descVal,
+          currentPos: posVal,
+        });
+
+        if (parsed.origin === 'known_anime_game' || parsed.origin === 'live_action' || parsed.origin === 'oc') {
+          modal.querySelector('#op4_ce_origin').value = parsed.origin;
+        }
+        if (typeof parsed.series === 'string') {
+          modal.querySelector('#op4_ce_series').value = parsed.series.trim();
+        }
+        if (typeof parsed.canonicalTag === 'string') {
+          modal.querySelector('#op4_ce_canon').value = parsed.origin === 'known_anime_game' ? parsed.canonicalTag.trim() : '';
+        }
+        if (parsed.appearanceTags && String(parsed.appearanceTags).trim()) {
+          modal.querySelector('#op4_ce_pos').value = String(parsed.appearanceTags).trim();
+        }
+        if (typeof parsed.defaultHairstyle === 'string') {
+          modal.querySelector('#op4_ce_hair').value = parsed.defaultHairstyle.trim();
+        }
+        if (typeof parsed.outfitTags === 'string' && parsed.outfitTags.trim()) {
+          modal.querySelector('#op4_ce_outfit').value = parsed.outfitTags.trim();
+        }
+        if (typeof parsed.extraNegatives === 'string') {
+          modal.querySelector('#op4_ce_neg').value = parsed.extraNegatives.trim();
+        }
+        if (typeof parsed.hairColorGroup === 'string') {
+          modal.querySelector('#op4_ce_hcolor').value = parsed.hairColorGroup.trim();
+        }
+        if (typeof parsed.genderTag === 'string' && parsed.genderTag.trim()) {
+          detectedGenderTag = parsed.genderTag.trim();
+        }
+
+        const labelRes = parsed.series
+          ? 'Œuvre détectée : ' + parsed.series + (parsed.canonicalTag ? ' (' + parsed.canonicalTag + ')' : '')
+          : (parsed.confidence_note || 'Fiche analysée.');
+        setAiStatus('ok', labelRes + ' — Vérifie les champs ci-dessous puis appuie sur Enregistrer.');
+      } catch (e) {
+        setAiStatus('err', e?.message || 'Erreur pendant l’analyse.');
+      } finally {
+        analyzeBtn.disabled = false;
+        analyzeBtn.textContent = oldLabel;
+      }
+    });
+
     modal.querySelector('#op4_ce_file').onchange = (ev) => {
       const file = ev.target.files?.[0];
       if (!file) return;
@@ -1190,11 +1423,11 @@
       reader.readAsDataURL(file);
     };
 
-    modal.querySelectorAll('[data-close]').forEach(b => b.onclick = () => modal.remove());
+    modal.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModal);
     modal.querySelector('#op4_ce_del')?.addEventListener('click', () => {
       state.characters = state.characters.filter(c => c.id !== ch.id);
       saveState();
-      modal.remove();
+      closeModal();
       renderPanel();
     });
 
@@ -1203,6 +1436,7 @@
       const name = modal.querySelector('#op4_ce_name').value.trim() || ch.name || 'Sans nom';
       const origin = modal.querySelector('#op4_ce_origin').value;
       const series = modal.querySelector('#op4_ce_series').value.trim();
+      const sourceDesc = modal.querySelector('#op4_ce_source_desc').value.trim();
       let canonical = modal.querySelector('#op4_ce_canon').value.trim();
       if (origin === 'known_anime_game' && !canonical && name) {
         canonical = [name.toLowerCase(), series.toLowerCase()].filter(Boolean).join(', ');
@@ -1211,9 +1445,12 @@
         ...ch,
         name,
         aliases: modal.querySelector('#op4_ce_aliases').value.trim() || name,
+        sourceDesc,
+        userEditedSourceDesc: true,
         origin,
         series,
         canonicalTag: origin === 'known_anime_game' ? canonical : '',
+        genderTag: detectedGenderTag || ch.genderTag || '1girl',
         appearanceTags: modal.querySelector('#op4_ce_pos').value.trim(),
         defaultHairstyle: modal.querySelector('#op4_ce_hair').value.trim(),
         outfitTags: modal.querySelector('#op4_ce_outfit').value.trim(),
@@ -1228,12 +1465,13 @@
       if (isNew) state.characters.push(updated);
       else state.characters = state.characters.map(c => c.id === ch.id ? updated : c);
       saveState();
-      modal.remove();
+      closeModal();
       renderPanel();
       if (globalThis.toastr) globalThis.toastr.success('Fiche enregistrée : ' + name, 'Opus Pro v4');
     };
 
-    modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+    modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+    isolateModalEvents(modal);
     document.body.appendChild(modal);
   }
 
@@ -1788,12 +2026,13 @@
   }, 400);
 
   globalThis[MODULE_KEY] = {
-    version: '4.1.0',
+    version: '4.3.0',
     getState: () => state,
     syncBotAndPersona,
     buildNovelPayload,
     generateBackground,
     analyzeAndMaybeUpdateBackground,
+    analyzeCharacterSheetDeep,
     openCharacterEditor,
     openPromptInspector,
   };

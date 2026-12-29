@@ -7,7 +7,7 @@
   "css": "style.css",
   "author": "mimoletteiomm (refonte inspirée de aceenvw & 0xl0cal)",
   "license": "AGPL-3.0-only",
-  "version": "4.1.0",
+  "version": "4.3.0",
   "homePage": "https://github.com/mimoletteiomm/notsosilly-opus-pro",
   "auto_update": false,
   "description": "Extension SillyTavern refaite à zéro en français pour NovelAI Opus : détection auto Bot & Persona, fiches personnages cliquables avec prompt positif/négatif individuel (char_captions), inspecteur de prompt au clic sur chaque image, backgrounds dédiés avec artiste propre, détection NPC et proxy OpenAI/DeepSeek (sans erreur 405)."
