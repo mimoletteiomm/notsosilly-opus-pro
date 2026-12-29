@@ -33,11 +33,11 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       css: 'style.css',
       author: 'mimoletteiomm (refonte inspirée de aceenvw & 0xl0cal)',
       license: 'AGPL-3.0-only',
-      version: '4.6.0',
+      version: '4.7.0',
       homePage: 'https://github.com/mimoletteiomm/notsosilly-opus-pro',
       auto_update: false,
       description:
-        'Extension SillyTavern en français pour NovelAI Opus : galerie permanente « Images générées » (copier/télécharger/supprimer), images de référence par personnage en sections nommées (ex. Humain / Transformation) compatibles V4.5 & V5, avatar Persona réparé, versions multiples (< 1/3 >) et analyse complète.',
+        'Extension SillyTavern en français pour NovelAI Opus : décors réparés sur V5 (v4_prompt), analyse continue des tenues/coiffures sur 12 messages via le proxy séparé, bouton Prompt haute visibilité au-dessus de l’image, références masquées jusqu’au clic, galerie permanente et avatars réparés.',
     },
     null,
     2
@@ -57,28 +57,33 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   margin-bottom: 10px;
 }
 
-.op4-app {
+.op4-app,
+.op4-inline-wrap,
+.op4-modal,
+.op4-lightbox {
   --op4-bg: #181614;
-  --op4-surface: #211e1b;
+  --op4-surface: #25211d;
   --op4-input: #141210;
-  --op4-line: #342f2a;
-  --op4-line-soft: #2a2622;
-  --op4-ink: #efe8df;
-  --op4-muted: #a3998d;
-  --op4-dim: #756c62;
+  --op4-line: #3d3630;
+  --op4-line-soft: #2e2924;
+  --op4-ink: #f3ece3;
+  --op4-muted: #b8aea2;
+  --op4-dim: #8a8075;
   --op4-accent: #cf7d61;
-  --op4-accent-soft: rgba(207, 125, 97, 0.14);
+  --op4-accent-soft: rgba(207, 125, 97, 0.18);
   --op4-ok: #7fb08e;
-  --op4-ok-soft: rgba(127, 176, 142, 0.13);
+  --op4-ok-soft: rgba(127, 176, 142, 0.16);
   --op4-err: #d16d66;
-  --op4-err-soft: rgba(209, 109, 102, 0.13);
+  --op4-err-soft: rgba(209, 109, 102, 0.16);
+  color: var(--op4-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+}
 
+.op4-app {
   background: var(--op4-bg);
   border: 1px solid var(--op4-line);
   border-radius: 14px;
   padding: 14px 13px 16px;
-  color: var(--op4-ink);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   display: flex;
   flex-direction: column;
   gap: 13px;
@@ -273,9 +278,9 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   min-height: 42px;
   padding: 9px 14px;
   border-radius: 9px;
-  border: 1px solid var(--op4-line);
-  background: var(--op4-surface);
-  color: var(--op4-ink);
+  border: 1px solid #433b34;
+  background: #2b2622;
+  color: #f3ece3;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
@@ -284,6 +289,8 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   justify-content: center;
   gap: 7px;
   transition: background 0.15s ease, opacity 0.15s ease, transform 0.08s ease;
+  text-shadow: none;
+  box-shadow: none;
 }
 
 .op4-btn:active:not(:disabled) {
@@ -296,22 +303,29 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 }
 
 .op4-btn-primary {
-  background: var(--op4-accent);
-  border-color: var(--op4-accent);
+  background: #cf7d61;
+  border-color: #cf7d61;
   color: #161210;
+  font-weight: 700;
+}
+
+.op4-btn-prompt {
+  background: #3a2b25;
+  border-color: rgba(207, 125, 97, 0.72);
+  color: #f8dfd5;
   font-weight: 600;
 }
 
 .op4-btn-danger {
-  background: var(--op4-err-soft);
-  border-color: rgba(209, 109, 102, 0.35);
-  color: #ebb0ab;
+  background: rgba(209, 109, 102, 0.18);
+  border-color: rgba(209, 109, 102, 0.45);
+  color: #f5c0bb;
 }
 
 .op4-btn-quiet {
-  background: transparent;
-  border-color: var(--op4-line);
-  color: var(--op4-muted);
+  background: #221f1c;
+  border-color: #413933;
+  color: #d6cdc2;
 }
 
 .op4-btn-sm {
@@ -716,8 +730,8 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   height: 100vh;
   height: 100dvh;
   max-height: 100dvh;
-  z-index: 99998;
-  background: rgba(12, 10, 9, 0.82);
+  z-index: 100020;
+  background: rgba(12, 10, 9, 0.88);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -898,28 +912,36 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   inset: 0;
   height: 100dvh;
   z-index: 99999;
-  background: rgba(12, 10, 9, 0.95);
+  background: rgba(14, 12, 10, 0.96);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 12px calc(14px + env(safe-area-inset-bottom, 0px));
-  gap: 12px;
+  padding: 12px 12px calc(14px + env(safe-area-inset-bottom, 0px));
+  gap: 10px;
 }
 
 .op4-lightbox img {
   max-width: 100%;
-  max-height: 76dvh;
+  max-height: calc(100dvh - 150px);
   object-fit: contain;
-  border-radius: 10px;
+  border-radius: 12px;
+  border: 1px solid #302a25;
+  background: #0d0b0a;
 }
 
 .op4-lightbox-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
+  align-items: center;
   gap: 8px;
   width: 100%;
+  max-width: 520px;
+  padding: 10px 10px;
+  border-radius: 14px;
+  background: rgba(33, 30, 27, 0.95);
+  border: 1px solid #3d3630;
 }
 
 .op4-bg-thumb {
@@ -2238,7 +2260,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       castItem?.undressed && /\\b(completely nude|naked|full nudity)\\b/i.test(combinedDynamic)
     ) || /\\b(completely nude|naked)\\b/i.test(combinedDynamic);
 
-    const hasAlternateGarmentHint = /\\b(shirtless|topless|bath towel|towel only|wrapped in towel|underwear|boxers|briefs|panties|pajamas|sleepwear|nightgown|bathrobe|robe|swimsuit|bikini|lingerie|apron|nude|undressed|unbuttoned shirt|no shirt|bare chest)\\b/i.test(combinedDynamic);
+    const hasAlternateGarmentHint = /\\b(shirtless|topless|bath towel|towel only|wrapped in towel|towel|underwear|boxers|briefs|panties|pajamas|pyjamas|sleepwear|nightgown|bathrobe|robe|swimsuit|bikini|lingerie|apron|nude|naked|undressed|unbuttoned|open shirt|no shirt|bare chest|tank top|t-shirt|hoodie|sweater|oversized shirt|cardigan|shorts|jeans|pants|skirt|dress|uniform|suit|blazer|trench coat|coat|jacket|kimono|yukata|maid|nurse|wearing)\\b/i.test(combinedDynamic);
     const outfitChanged = Boolean(
       isFullyNude ||
       castItem?.undressed ||
@@ -2669,6 +2691,15 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         sampler: s.sampler || 'k_euler_ancestral',
         noise_schedule: s.noiseSchedule || 'karras',
         negative_prompt: negative,
+        use_coords: false,
+        v4_prompt: {
+          caption: { base_caption: input, char_captions: [] },
+          use_coords: false,
+          use_order: true,
+        },
+        v4_negative_prompt: {
+          caption: { base_caption: negative, char_captions: [] },
+        },
       },
     };
 
@@ -2895,7 +2926,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
     const viewBtn = document.createElement('button');
     viewBtn.type = 'button';
-    viewBtn.className = 'op4-btn op4-btn-sm op4-btn-quiet';
+    viewBtn.className = 'op4-btn op4-btn-sm op4-btn-prompt';
     viewBtn.textContent = 'Prompt';
 
     const regenBtn = document.createElement('button');
@@ -3116,9 +3147,14 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     promptBtn.className = 'op4-btn op4-btn-primary';
     promptBtn.textContent = 'Voir le prompt';
 
+    const dlBtn = document.createElement('button');
+    dlBtn.type = 'button';
+    dlBtn.className = 'op4-btn';
+    dlBtn.textContent = 'Télécharger';
+
     const regenBtn = document.createElement('button');
     regenBtn.type = 'button';
-    regenBtn.className = 'op4-btn';
+    regenBtn.className = 'op4-btn op4-btn-prompt';
     regenBtn.textContent = 'Régénérer';
 
     const delBtn = document.createElement('button');
@@ -3147,6 +3183,11 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       if (!cur) return;
       img.src = cur.dataUrl;
       promptBtn.onclick = () => openPromptInspector(cur.meta);
+      dlBtn.onclick = () => {
+        const prefix = cur.meta?.kind === 'background' ? 'opus_decor_' : 'opus_scene_';
+        downloadDataUrl(cur.dataUrl, prefix + (cur.meta?.seed || Date.now()) + '.png');
+        if (globalThis.toastr) globalThis.toastr.success('Téléchargement lancé !', 'Opus Pro');
+      };
       if (rec) {
         const total = rec.items.length;
         countEl.textContent = (rec.activeIndex + 1) + ' / ' + total;
@@ -3233,6 +3274,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
     actions.appendChild(nav);
     actions.appendChild(promptBtn);
+    actions.appendChild(dlBtn);
     actions.appendChild(regenBtn);
     actions.appendChild(delBtn);
     actions.appendChild(closeBtn);
@@ -3554,9 +3596,10 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       '</div>' +
       '<label class="op4-field"><span>Prompt POSITIF (apparence, yeux, cheveux, morphologie)</span><textarea id="op4_ce_pos" class="op4-textarea op4-mono" placeholder="1girl, olive skin, amber eyes, long dark brown hair...">' + esc(ch.appearanceTags || '') + '</textarea></label>' +
       '<div class="op4-grid2">' +
-      '<label class="op4-field"><span>Coiffure par défaut</span><input id="op4_ce_hair" class="op4-input op4-mono" value="' + esc(ch.defaultHairstyle || '') + '" /></label>' +
-      '<label class="op4-field"><span>Tenue par défaut</span><input id="op4_ce_outfit" class="op4-input op4-mono" value="' + esc(ch.outfitTags || '') + '" /></label>' +
+      '<label class="op4-field"><span>Coiffure par défaut</span><input id="op4_ce_hair" class="op4-input op4-mono" placeholder="(facultatif)" value="' + esc(ch.defaultHairstyle || '') + '" /></label>' +
+      '<label class="op4-field"><span>Tenue par défaut</span><input id="op4_ce_outfit" class="op4-input op4-mono" placeholder="(facultatif)" value="' + esc(ch.outfitTags || '') + '" /></label>' +
       '</div>' +
+      '<div class="op4-hint" style="margin-top:-6px;">Tu peux laisser la tenue par défaut vide si ton perso change souvent de vêtements : Opus Pro lit les 12 derniers messages du RP pour savoir ce qu’il porte vraiment.</div>' +
       '<label class="op4-field"><span>Prompt NÉGATIF individuel (Undesired NovelAI)</span><textarea id="op4_ce_neg" class="op4-textarea op4-mono" placeholder="ex: blonde hair, blue eyes (jamais bad hands ici)">' + esc(ch.extraNegatives || '') + '</textarea></label>' +
       '<div class="op4-grid2">' +
       '<label class="op4-field"><span>Couleur cheveux (anti-bavure)</span><input id="op4_ce_hcolor" class="op4-input op4-mono" value="' + esc(ch.hairColorGroup || '') + '" placeholder="ex: brown hair" /></label>' +
@@ -3570,8 +3613,9 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       '</select></label>' +
       '</div>' +
       '<label class="op4-check"><input type="checkbox" id="op4_ce_always" ' + (ch.alwaysSend ? 'checked' : '') + ' /><span>Inclure automatiquement ce perso même sans mention du nom</span></label>' +
-      '<div class="op4-ref-box" id="op4_ce_refs_root">' +
-      '<div class="op4-prompt-head-row"><div class="op4-prompt-block-label">Images de référence (' + esc(roleLabel) + ')</div><span class="op4-sub" id="op4_ce_ref_count"></span></div>' +
+      '<button type="button" id="op4_ce_refs_toggle" class="op4-btn op4-btn-quiet op4-btn-full">Utiliser des images de référence</button>' +
+      '<div class="op4-ref-box" id="op4_ce_refs_root" style="display:none;">' +
+      '<div class="op4-prompt-head-row"><div class="op4-prompt-block-label">Images de référence (' + esc(roleLabel) + ')</div><div style="display:flex;align-items:center;gap:6px;"><span class="op4-sub" id="op4_ce_ref_count"></span><button type="button" id="op4_ce_refs_hide" class="op4-mini-btn">Masquer</button></div></div>' +
       '<div class="op4-hint">Chaque personnage garde ses propres références séparées. Seule l’image <b>active</b> de la section choisie est envoyée à NovelAI (+5 Anlas / réf.).</div>' +
       '<label class="op4-field"><span>Mode global de génération</span><select id="op4_ce_global_mode" class="op4-select">' +
       '<option value="tags_only" ' + (state.settings.referenceMode !== 'multi_precise' ? 'selected' : '') + '>Texte uniquement (0 Anlas — sans images)</option>' +
@@ -3601,6 +3645,24 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       '</div>';
 
     let refCfg = structuredClone(getCharRefConfigSync(ch));
+    const refsRootEl = modal.querySelector('#op4_ce_refs_root');
+    const refsToggleBtn = modal.querySelector('#op4_ce_refs_toggle');
+    const refsHideBtn = modal.querySelector('#op4_ce_refs_hide');
+    const updateRefToggleLabel = () => {
+      if (!refsToggleBtn) return;
+      const n = countCharRefImages(refCfg);
+      refsToggleBtn.textContent = refCfg.enabled && n > 0
+        ? 'Gérer mes images de référence (' + n + ')'
+        : 'Utiliser des images de référence';
+    };
+    const showRefsBox = (show) => {
+      if (refsRootEl) refsRootEl.style.display = show ? 'flex' : 'none';
+      if (refsToggleBtn) refsToggleBtn.style.display = show ? 'none' : 'inline-flex';
+      updateRefToggleLabel();
+    };
+    refsToggleBtn?.addEventListener('click', () => showRefsBox(true));
+    refsHideBtn?.addEventListener('click', () => showRefsBox(false));
+    showRefsBox(false);
     let detectedGenderTag = ch.genderTag || '';
     const aiStatusEl = modal.querySelector('#op4_ce_ai_status');
     const setAiStatus = (kind, msg) => {
@@ -3788,9 +3850,10 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       refCfg = loaded;
       syncRefControlsFromCfg();
       renderRefSections();
+      updateRefToggleLabel();
     }).catch(() => {});
 
-    refOnEl?.addEventListener('change', () => { refCfg.enabled = refOnEl.checked; });
+    refOnEl?.addEventListener('change', () => { refCfg.enabled = refOnEl.checked; updateRefToggleLabel(); });
     refTypeEl?.addEventListener('change', () => { refCfg.refType = refTypeEl.value; });
     refDefaultEl?.addEventListener('change', () => { refCfg.defaultSectionId = refDefaultEl.value; });
     refStrEl?.addEventListener('input', () => {
@@ -4048,10 +4111,15 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   function buildRecentSceneContext(latestText) {
     const ctx = getCtx();
     const chat = Array.isArray(ctx?.chat) ? ctx.chat.filter(m => !m.is_system && m.mes) : [];
-    const history = chat.slice(-4, -1).map(m => (m.is_user ? 'User' : (m.name || 'Bot')) + ': ' + String(m.mes || '').slice(0, 700)).join('\\n---\\n');
+    const recent = chat.slice(-13, -1);
+    const history = recent.map((m, i) => {
+      const limit = i >= recent.length - 4 ? 750 : 380;
+      return (m.is_user ? 'User' : (m.name || 'Bot')) + ': ' + String(m.mes || '').replace(/<img[^>]*>/gi, '').slice(0, limit);
+    }).join('\\n---\\n');
+    const cleanLatest = String(latestText || '').replace(/<img[^>]*>/gi, '').slice(0, 3500);
     const parts = [];
-    if (history) parts.push('[HISTORIQUE RÉCENT POUR CONTINUITÉ DES VÊTEMENTS, COIFFURE ET LIEU]\\n' + history);
-    parts.push('[DERNIER MESSAGE À ILLUSTRER]\\n' + String(latestText || '').slice(0, 3500));
+    if (history) parts.push('[HISTORIQUE DU RP (12 DERNIERS MESSAGES) — SUIS LES VÊTEMENTS, DÉSHABILLAGES, COIFFURES ET LIEUX]\\n' + history);
+    parts.push('[DERNIER MESSAGE À ILLUSTRER]\\n' + cleanLatest);
     return parts.join('\\n\\n');
   }
 
@@ -4064,7 +4132,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
     syncBotAndPersona();
     const targetHost = messageEl?.querySelector('.mes_text') || document.querySelector('#chat .mes:last-child .mes_text');
-    const loader = createLoadingCard('Analyse de la scène…', 'Lecture des tenues, coiffures, poses et émotions');
+    const loader = createLoadingCard('Analyse de la scène…', 'Lecture des 12 derniers messages (tenues, coiffures, lieu)');
     if (targetHost) targetHost.appendChild(loader.el);
 
     try {
@@ -4086,15 +4154,16 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
       const systemPrompt =
         (state.settings.customPromptRules || '') +
-        '\\n\\nCRITICAL CONTINUITY CHECK (READ CAREFULLY):\\n' +
-        '- Compare what each character is ACTUALLY wearing and how their hair ACTUALLY looks in the recent messages vs. their defaultOutfit / defaultHair.\\n' +
-        '- If a character changed clothes, wears pajamas/robe/towel/suit/hoodie/underwear, took off a jacket/hat/bow tie, is shirtless, or is nude, SET "outfit_changed": true and write ONLY their exact current outfit in "outfit" (leave "outfit" empty and set "undressed": true if completely nude).\\n' +
+        '\\n\\nCRITICAL CONTINUITY CHECK (READ ALL 12 RECENT MESSAGES CAREFULLY):\\n' +
+        '- NEVER blindly copy defaultOutfit or defaultHair! First determine from the ENTIRE recent RP history what each character is CURRENTLY wearing (or not wearing!) and how their hair ACTUALLY looks right now.\\n' +
+        '- Remember state across messages: if a character undressed, changed into pajamas/hoodie/robe/towel/boxers, took off a jacket/hat/bow tie, or became shirtless 5 messages ago and never put their old clothes back on, they are STILL wearing that new outfit (or still shirtless/nude)!\\n' +
+        '- ALWAYS fill "outfit" with the character’s EXACT current clothing in Danbooru tags, and set "outfit_changed": true whenever it differs from defaultOutfit (or leave "outfit" empty and set "undressed": true if completely nude). Put removed default garments in "undesired" so NovelAI does not draw them!\\n' +
         '- If a character tied their hair up, let it down, got it wet/messy, or changed hairstyle, SET "hair_changed": true and write the exact current hairstyle in "hair".\\n' +
         '- If a character has "refSections" listed (e.g. ["Humain", "Transformation"]), choose the SINGLE section name that best matches their current form/appearance in this scene and set "ref_section" to that EXACT name (or "" if unsure / "none" if text-only is better).\\n' +
-        '- Also check if the location, time of day, or weather changed vs. current background ("' + (lastBgPreview?.name || 'none yet') + '"); if yes, fill "bg_name" and "bg_prompt".\\n' +
+        '- Check if the location, time of day, or weather changed vs. current background ("' + (lastBgPreview?.name || 'none yet') + '"); if yes, fill "bg_name" and "bg_prompt".\\n' +
         '\\nACTIVE CHARACTERS:\\n' + roster +
         '\\n\\nReturn ONLY one valid JSON object (no markdown fences):\\n' +
-        '{"prompt":"framing, camera angle, setting, lighting, weather, manhwa BL atmosphere & shared FX","aspect_ratio":"2:3","pov":false,"nsfw":false,"close_contact":false,"cast":[{"name":"ExactName","x":0.32,"y":0.5,"pose":"exact pose, hand/arm actions, gaze","expression":"exact expression + manpu symbols (anger vein, sweatdrop, blush, trembling...)","outfit":"exact current outfit worn now","outfit_changed":false,"hair":"","hair_changed":false,"undressed":false,"ref_section":"","undesired":"character-specific negatives (removed old clothes if changed)"}],"bg_name":"","bg_prompt":""}';
+        '{"prompt":"framing, camera angle, setting, lighting, weather, manhwa BL atmosphere & shared FX","aspect_ratio":"2:3","pov":false,"nsfw":false,"close_contact":false,"cast":[{"name":"ExactName","x":0.32,"y":0.5,"pose":"exact pose, hand/arm actions, gaze","expression":"exact expression + manpu symbols (anger vein, sweatdrop, blush, trembling...)","outfit":"exact current outfit worn right now","outfit_changed":true,"hair":"","hair_changed":false,"undressed":false,"ref_section":"","undesired":"character-specific negatives (removed old clothes if changed)"}],"bg_name":"","bg_prompt":""}';
 
       setPanelBusyPhase('Analyse de la scène…');
       const llmRes = await callProxyLLM([
@@ -4166,18 +4235,37 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
     const mesKey = String(mesId);
     if (inFlightMesIds.has(mesKey)) return true;
-    inFlightMesIds.add(mesKey);
 
-    try {
-      // If we already have saved images for this message, restore them instead of regenerating!
-      const chatId = getCurrentChatId();
-      const savedRec = await galleryGetRecord(chatId, mesKey);
-      if (savedRec && Array.isArray(savedRec.items) && savedRec.items.length > 0) {
-        renderInlineImageCardFromRecord(savedRec, imgs[0]);
-        for (let i = 1; i < imgs.length; i++) imgs[i].remove();
+    // If we already have saved images for this message, restore them instead of regenerating!
+    const chatId = getCurrentChatId();
+    const savedRec = await galleryGetRecord(chatId, mesKey);
+    if (savedRec && Array.isArray(savedRec.items) && savedRec.items.length > 0) {
+      renderInlineImageCardFromRecord(savedRec, imgs[0]);
+      for (let i = 1; i < imgs.length; i++) imgs[i].remove();
+      return true;
+    }
+
+    // When dedicated Proxy is configured, DO NOT blindly trust raw inline JSON from the RP model!
+    // Remove the raw [IMG:GEN] tag and run full 12-message deep analysis via the separate Proxy
+    // so clothes, hair, undressing, manhwa BL FX, and background are ALWAYS accurate.
+    const hasProxy = Boolean(state.proxyUrl && state.proxyKey && state.proxyModel);
+    if (hasProxy) {
+      const ctx = getCtx();
+      const rawMesText = String(ctx?.chat?.[mesId]?.mes || msgEl.querySelector('.mes_text')?.textContent || '').trim();
+      imgs.forEach(im => im.remove());
+      if (rawMesText) {
+        addDiag('Scène', 'info', 'Balise inline reroutée vers le proxy séparé (analyse 12 messages).');
+        try {
+          await illustrateTextMessage(rawMesText, msgEl, mesKey);
+        } catch (e) {
+          addDiag('Scène', 'err', e?.message || String(e));
+        }
         return true;
       }
+    }
 
+    inFlightMesIds.add(mesKey);
+    try {
       for (const img of imgs) {
         if (img.dataset.op4Done) continue;
         img.dataset.op4Done = '1';
@@ -4285,7 +4373,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.6.0 ===',
+        '=== Rapport Opus Pro 4.7.0 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -4313,7 +4401,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.6</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + state.characters.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.7</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + state.characters.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -4889,7 +4977,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   }, 400);
 
   globalThis[MODULE_KEY] = {
-    version: '4.6.0',
+    version: '4.7.0',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     restoreImagesForVisibleChat,
@@ -4914,10 +5002,17 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 })();
 `;
 
-  const readmeFr = `# Opus Pro v4.6.0 — Extension SillyTavern
+  const readmeFr = `# Opus Pro v4.7.0 — Extension SillyTavern
 
 Extension autonome en français, conçue spécialement pour téléphone et **NovelAI Opus**.
 Inspirée par **aceeenvw/notsosillynotsoimages** & **0xl0cal/sillyimages** (licence **AGPL-3.0-only**).
+
+## Nouveautés v4.7.0
+
+- **Décors réparés sur NovelAI V5** : corrige l’erreur **HTTP 500 Internal Server Error** lors de la génération de background en envoyant \`v4_prompt\` et \`v4_negative_prompt\` (avec \`char_captions: []\`).
+- **Analyse profonde des tenues & coiffures (12 messages)** : les balises inline \`<img data-iig-instruction>\` écrites par le modèle de RP ne sont plus utilisées aveuglément — dès que votre proxy séparé est configuré, tout passe par lui avec les 12 derniers messages du RP pour suivre fidèlement les vêtements, déshabillages et coiffures.
+- **Bouton « Prompt » bien visible & toujours au-dessus de l’image** : corrige le \`z-index\` (\`100020\` > \`99999\`) et les variables CSS dans la visionneuse plein écran et les cartes du chat, avec bouton **Télécharger** intégré.
+- **Images de référence masquées par défaut** : chaque fiche perso reste claire et légère — le bloc de références n’apparaît que lorsque vous appuyez sur **Utiliser des images de référence**.
 
 ## Nouveautés v4.6.0
 

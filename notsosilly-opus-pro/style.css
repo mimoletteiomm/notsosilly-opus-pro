@@ -12,28 +12,33 @@
   margin-bottom: 10px;
 }
 
-.op4-app {
+.op4-app,
+.op4-inline-wrap,
+.op4-modal,
+.op4-lightbox {
   --op4-bg: #181614;
-  --op4-surface: #211e1b;
+  --op4-surface: #25211d;
   --op4-input: #141210;
-  --op4-line: #342f2a;
-  --op4-line-soft: #2a2622;
-  --op4-ink: #efe8df;
-  --op4-muted: #a3998d;
-  --op4-dim: #756c62;
+  --op4-line: #3d3630;
+  --op4-line-soft: #2e2924;
+  --op4-ink: #f3ece3;
+  --op4-muted: #b8aea2;
+  --op4-dim: #8a8075;
   --op4-accent: #cf7d61;
-  --op4-accent-soft: rgba(207, 125, 97, 0.14);
+  --op4-accent-soft: rgba(207, 125, 97, 0.18);
   --op4-ok: #7fb08e;
-  --op4-ok-soft: rgba(127, 176, 142, 0.13);
+  --op4-ok-soft: rgba(127, 176, 142, 0.16);
   --op4-err: #d16d66;
-  --op4-err-soft: rgba(209, 109, 102, 0.13);
+  --op4-err-soft: rgba(209, 109, 102, 0.16);
+  color: var(--op4-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+}
 
+.op4-app {
   background: var(--op4-bg);
   border: 1px solid var(--op4-line);
   border-radius: 14px;
   padding: 14px 13px 16px;
-  color: var(--op4-ink);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   display: flex;
   flex-direction: column;
   gap: 13px;
@@ -228,9 +233,9 @@
   min-height: 42px;
   padding: 9px 14px;
   border-radius: 9px;
-  border: 1px solid var(--op4-line);
-  background: var(--op4-surface);
-  color: var(--op4-ink);
+  border: 1px solid #433b34;
+  background: #2b2622;
+  color: #f3ece3;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
@@ -239,6 +244,8 @@
   justify-content: center;
   gap: 7px;
   transition: background 0.15s ease, opacity 0.15s ease, transform 0.08s ease;
+  text-shadow: none;
+  box-shadow: none;
 }
 
 .op4-btn:active:not(:disabled) {
@@ -251,22 +258,29 @@
 }
 
 .op4-btn-primary {
-  background: var(--op4-accent);
-  border-color: var(--op4-accent);
+  background: #cf7d61;
+  border-color: #cf7d61;
   color: #161210;
+  font-weight: 700;
+}
+
+.op4-btn-prompt {
+  background: #3a2b25;
+  border-color: rgba(207, 125, 97, 0.72);
+  color: #f8dfd5;
   font-weight: 600;
 }
 
 .op4-btn-danger {
-  background: var(--op4-err-soft);
-  border-color: rgba(209, 109, 102, 0.35);
-  color: #ebb0ab;
+  background: rgba(209, 109, 102, 0.18);
+  border-color: rgba(209, 109, 102, 0.45);
+  color: #f5c0bb;
 }
 
 .op4-btn-quiet {
-  background: transparent;
-  border-color: var(--op4-line);
-  color: var(--op4-muted);
+  background: #221f1c;
+  border-color: #413933;
+  color: #d6cdc2;
 }
 
 .op4-btn-sm {
@@ -671,8 +685,8 @@
   height: 100vh;
   height: 100dvh;
   max-height: 100dvh;
-  z-index: 99998;
-  background: rgba(12, 10, 9, 0.82);
+  z-index: 100020;
+  background: rgba(12, 10, 9, 0.88);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -853,28 +867,36 @@
   inset: 0;
   height: 100dvh;
   z-index: 99999;
-  background: rgba(12, 10, 9, 0.95);
+  background: rgba(14, 12, 10, 0.96);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 12px calc(14px + env(safe-area-inset-bottom, 0px));
-  gap: 12px;
+  padding: 12px 12px calc(14px + env(safe-area-inset-bottom, 0px));
+  gap: 10px;
 }
 
 .op4-lightbox img {
   max-width: 100%;
-  max-height: 76dvh;
+  max-height: calc(100dvh - 150px);
   object-fit: contain;
-  border-radius: 10px;
+  border-radius: 12px;
+  border: 1px solid #302a25;
+  background: #0d0b0a;
 }
 
 .op4-lightbox-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
+  align-items: center;
   gap: 8px;
   width: 100%;
+  max-width: 520px;
+  padding: 10px 10px;
+  border-radius: 14px;
+  background: rgba(33, 30, 27, 0.95);
+  border: 1px solid #3d3630;
 }
 
 .op4-bg-thumb {

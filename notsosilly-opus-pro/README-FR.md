@@ -1,7 +1,14 @@
-# Opus Pro v4.6.0 — Extension SillyTavern
+# Opus Pro v4.7.0 — Extension SillyTavern
 
 Extension autonome en français, conçue spécialement pour téléphone et **NovelAI Opus**.
 Inspirée par **aceeenvw/notsosillynotsoimages** & **0xl0cal/sillyimages** (licence **AGPL-3.0-only**).
+
+## Nouveautés v4.7.0
+
+- **Décors réparés sur NovelAI V5** : corrige l’erreur **HTTP 500 Internal Server Error** lors de la génération de background en envoyant `v4_prompt` et `v4_negative_prompt` (avec `char_captions: []`).
+- **Analyse profonde des tenues & coiffures (12 messages)** : les balises inline `<img data-iig-instruction>` écrites par le modèle de RP ne sont plus utilisées aveuglément — dès que votre proxy séparé est configuré, tout passe par lui avec les 12 derniers messages du RP pour suivre fidèlement les vêtements, déshabillages et coiffures.
+- **Bouton « Prompt » bien visible & toujours au-dessus de l’image** : corrige le `z-index` (`100020` > `99999`) et les variables CSS dans la visionneuse plein écran et les cartes du chat, avec bouton **Télécharger** intégré.
+- **Images de référence masquées par défaut** : chaque fiche perso reste claire et légère — le bloc de références n’apparaît que lorsque vous appuyez sur **Utiliser des images de référence**.
 
 ## Nouveautés v4.6.0
 
