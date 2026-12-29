@@ -33,11 +33,11 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       css: 'style.css',
       author: 'mimoletteiomm (refonte inspirée de aceenvw & 0xl0cal)',
       license: 'AGPL-3.0-only',
-      version: '4.5.0',
+      version: '4.6.0',
       homePage: 'https://github.com/mimoletteiomm/notsosilly-opus-pro',
       auto_update: false,
       description:
-        'Extension SillyTavern en français pour NovelAI Opus : sauvegarde permanente des images (IndexedDB), versions multiples (< 1/3 >) à chaque régénération, restauration auto après rechargement téléphone, analyse complète (tenues/coiffures/manhwa BL), décors auto et journal de diagnostic.',
+        'Extension SillyTavern en français pour NovelAI Opus : galerie permanente « Images générées » (copier/télécharger/supprimer), images de référence par personnage en sections nommées (ex. Humain / Transformation) compatibles V4.5 & V5, avatar Persona réparé, versions multiples (< 1/3 >) et analyse complète.',
     },
     null,
     2
@@ -935,6 +935,284 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   color: #9e9386;
   line-height: 1.42;
 }
+
+/* Galerie « Images générées » */
+.op4-gal-filters {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.op4-gal-filter {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--op4-line);
+  background: transparent;
+  color: var(--op4-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.op4-gal-filter.active {
+  background: var(--op4-accent-soft);
+  border-color: var(--op4-accent);
+  color: var(--op4-ink);
+  font-weight: 600;
+}
+
+.op4-gal-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+@media (max-width: 360px) {
+  .op4-gal-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.op4-gal-tile {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid var(--op4-line);
+  background: var(--op4-input);
+  padding: 0;
+  cursor: pointer;
+  display: block;
+}
+
+.op4-gal-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.op4-gal-badge {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(16, 14, 12, 0.82);
+  color: #efe8df;
+  font-size: 10px;
+  font-weight: 600;
+  max-width: calc(100% - 10px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.op4-gal-empty {
+  padding: 18px 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--op4-line);
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--op4-muted);
+  line-height: 1.45;
+}
+
+.op4-detail-img {
+  width: 100%;
+  max-height: 44dvh;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #100e0d;
+  border: 1px solid #2e2924;
+  cursor: zoom-in;
+}
+
+.op4-detail-kv {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+
+.op4-detail-cell {
+  background: #171513;
+  border: 1px solid #302b26;
+  border-radius: 8px;
+  padding: 7px 9px;
+}
+
+.op4-detail-k {
+  font-size: 10.5px;
+  color: #8f8579;
+}
+
+.op4-detail-v {
+  font-size: 12px;
+  color: #efe8df;
+  font-weight: 600;
+  margin-top: 2px;
+  word-break: break-word;
+}
+
+/* Sections d'images de référence (Bot / Persona / NPC) */
+.op4-ref-create-row {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+
+.op4-ref-create-row .op4-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.op4-ref-section-card {
+  background: #141210;
+  border: 1px solid #322d27;
+  border-radius: 10px;
+  padding: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.op4-ref-section-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.op4-ref-section-name {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid #342f2a;
+  background: #1c1916;
+  color: #efe8df;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.op4-ref-upload-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(207, 125, 97, 0.5);
+  background: rgba(207, 125, 97, 0.14);
+  color: #f0cbbd;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.op4-ref-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.op4-ref-thumb {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 2px solid #342f2a;
+  background: #0f0d0c;
+  cursor: pointer;
+}
+
+.op4-ref-thumb.is-active {
+  border-color: #cf7d61;
+  box-shadow: 0 0 0 2px rgba(207, 125, 97, 0.25);
+}
+
+.op4-ref-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.op4-ref-active-pill {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #cf7d61;
+  color: #161210;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.op4-ref-del {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(16, 14, 12, 0.85);
+  color: #efe8df;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.op4-ref-del.armed {
+  background: #c7574f;
+  border-color: #f0a49e;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.op4-ref-slider-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: #c8bfb4;
+}
+
+.op4-ref-slider-row input[type="range"] {
+  flex: 1;
+  accent-color: #cf7d61;
+}
+
+.op4-ref-empty {
+  font-size: 11.5px;
+  color: #8f8579;
+  text-align: center;
+  padding: 8px;
+  border: 1px dashed #2e2924;
+  border-radius: 8px;
+}
+
+.op4-badge-ref {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(207, 125, 97, 0.16);
+  color: #efb9a5;
+  font-size: 10px;
+  font-weight: 600;
+  vertical-align: middle;
+}
 `;
 
   const indexJs = `/**
@@ -981,7 +1259,11 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
   const DIAG_KEY = 'opus_pro_v4_diag';
   let state = loadState();
-  let activeTab = 'gen'; // 'gen' | 'chars' | 'bg' | 'style' | 'proxy' | 'diag'
+  let activeTab = 'gen'; // 'gen' | 'gallery' | 'chars' | 'bg' | 'style' | 'proxy' | 'diag'
+  let galleryFilter = 'all'; // 'all' | 'scene' | 'background'
+  let galleryItemsCache = [];
+  let galleryLoaded = false;
+  const charRefCache = new Map(); // charKey -> { charKey, enabled, refType, strength, fidelity, defaultSectionId, sections: [...] }
   let uiStatus = null; // { kind: 'info'|'ok'|'err', text: string }
   let isBusy = false;
   let busyPhase = '';
@@ -1029,8 +1311,64 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   // -------------------------------------------------------------------------
   const GALLERY_DB_NAME = 'opus_pro_v4_gallery';
   const GALLERY_STORE = 'messages';
+  const CHAR_REFS_STORE = 'char_refs';
+  const BG_CHAT_ID = '__backgrounds__';
   let galleryDbPromise = null;
   let galleryStats = { messages: 0, images: 0 };
+
+  function formatFrDateTime(ts) {
+    try {
+      const d = ts ? new Date(ts) : new Date();
+      return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
+        ' · ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function extractTimestampFromMeta(meta, fallbackCreatedAt) {
+    if (meta?.timestamp && Number.isFinite(Number(meta.timestamp))) return Number(meta.timestamp);
+    if (typeof meta?.id === 'string') {
+      const m = meta.id.match(/_(\\d{12,14})/);
+      if (m) return Number(m[1]);
+    }
+    if (fallbackCreatedAt && !isNaN(Date.parse(fallbackCreatedAt))) return Date.parse(fallbackCreatedAt);
+    return 0;
+  }
+
+  function slugKey(str) {
+    return String(str || '').toLowerCase().trim()
+      .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'default';
+  }
+
+  function getCharRefKey(ch) {
+    if (!ch) return 'unknown';
+    if (ch.role === 'npc') return 'npc::' + String(ch.id || slugKey(ch.name));
+    return String(ch.role || 'char') + '::' + slugKey(ch.name || ch.id);
+  }
+
+  function makeEmptyCharRefConfig(charKey, legacySheet) {
+    const sections = [];
+    if (legacySheet?.preciseRefDataUrl) {
+      const imgId = 'refimg_legacy';
+      sections.push({
+        id: 'sec_legacy',
+        name: 'Défaut',
+        activeImageId: imgId,
+        images: [{ id: imgId, dataUrl: legacySheet.preciseRefDataUrl, addedAt: formatFrDateTime(Date.now()) }],
+      });
+    }
+    return {
+      charKey,
+      enabled: Boolean(legacySheet?.preciseRefEnabled),
+      refType: legacySheet?.preciseRefType === 'character&style' ? 'character&style' : 'character',
+      strength: Number.isFinite(Number(legacySheet?.preciseRefStrength)) ? Number(legacySheet.preciseRefStrength) : 0.85,
+      fidelity: Number.isFinite(Number(legacySheet?.preciseRefFidelity)) ? Number(legacySheet.preciseRefFidelity) : 0.85,
+      defaultSectionId: 'auto', // 'auto' | 'none' | section.id
+      sections,
+    };
+  }
 
   function getCurrentChatId() {
     const ctx = getCtx();
@@ -1051,12 +1389,15 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         return;
       }
       try {
-        const req = indexedDB.open(GALLERY_DB_NAME, 1);
+        const req = indexedDB.open(GALLERY_DB_NAME, 2);
         req.onupgradeneeded = () => {
           const db = req.result;
           if (!db.objectStoreNames.contains(GALLERY_STORE)) {
             const store = db.createObjectStore(GALLERY_STORE, { keyPath: 'key' });
             store.createIndex('chatId', 'chatId', { unique: false });
+          }
+          if (!db.objectStoreNames.contains(CHAR_REFS_STORE)) {
+            db.createObjectStore(CHAR_REFS_STORE, { keyPath: 'charKey' });
           }
         };
         req.onsuccess = () => resolve(req.result);
@@ -1070,6 +1411,136 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       }
     });
     return galleryDbPromise;
+  }
+
+  async function loadAllCharRefsToCache() {
+    const db = await openGalleryDB();
+    if (!db || !db.objectStoreNames.contains(CHAR_REFS_STORE)) return charRefCache;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(CHAR_REFS_STORE, 'readonly');
+        const req = tx.objectStore(CHAR_REFS_STORE).getAll();
+        req.onsuccess = () => {
+          const rows = Array.isArray(req.result) ? req.result : [];
+          rows.forEach(r => {
+            if (r && r.charKey) charRefCache.set(r.charKey, r);
+          });
+          resolve(charRefCache);
+        };
+        req.onerror = () => resolve(charRefCache);
+      } catch (_) {
+        resolve(charRefCache);
+      }
+    });
+  }
+
+  function getCharRefConfigSync(ch) {
+    if (!ch) return makeEmptyCharRefConfig('unknown', null);
+    const key = getCharRefKey(ch);
+    const cached = charRefCache.get(key);
+    if (cached) return cached;
+    return makeEmptyCharRefConfig(key, ch);
+  }
+
+  async function loadCharRefConfig(ch) {
+    const key = getCharRefKey(ch);
+    const cached = charRefCache.get(key);
+    if (cached) return structuredClone(cached);
+    const db = await openGalleryDB();
+    if (!db || !db.objectStoreNames.contains(CHAR_REFS_STORE)) {
+      return makeEmptyCharRefConfig(key, ch);
+    }
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(CHAR_REFS_STORE, 'readonly');
+        const req = tx.objectStore(CHAR_REFS_STORE).get(key);
+        req.onsuccess = () => {
+          const cfg = req.result || makeEmptyCharRefConfig(key, ch);
+          charRefCache.set(key, cfg);
+          resolve(structuredClone(cfg));
+        };
+        req.onerror = () => resolve(makeEmptyCharRefConfig(key, ch));
+      } catch (_) {
+        resolve(makeEmptyCharRefConfig(key, ch));
+      }
+    });
+  }
+
+  async function saveCharRefConfig(cfg) {
+    if (!cfg || !cfg.charKey) return false;
+    charRefCache.set(cfg.charKey, structuredClone(cfg));
+    const db = await openGalleryDB();
+    if (!db || !db.objectStoreNames.contains(CHAR_REFS_STORE)) return false;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(CHAR_REFS_STORE, 'readwrite');
+        tx.objectStore(CHAR_REFS_STORE).put(cfg);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => {
+          addDiag('Références', 'err', 'Impossible de sauvegarder les références (stockage plein ?).');
+          resolve(false);
+        };
+      } catch (e) {
+        addDiag('Références', 'err', e?.message || 'Erreur sauvegarde références');
+        resolve(false);
+      }
+    });
+  }
+
+  function countCharRefImages(cfg) {
+    if (!cfg || !Array.isArray(cfg.sections)) return 0;
+    return cfg.sections.reduce((acc, sec) => acc + (Array.isArray(sec.images) ? sec.images.length : 0), 0);
+  }
+
+  function getActiveRefImageForSection(sec) {
+    if (!sec || !Array.isArray(sec.images) || sec.images.length === 0) return null;
+    const found = sec.images.find(im => im.id === sec.activeImageId);
+    return found || sec.images[0];
+  }
+
+  function resolveSelectedRefForCharacter(sheet, castItem) {
+    if (!sheet) return null;
+    const cfg = getCharRefConfigSync(sheet);
+    if (!cfg.enabled) return null;
+    const usableSections = (cfg.sections || [])
+      .map(sec => ({ sec, img: getActiveRefImageForSection(sec) }))
+      .filter(x => x.img && x.img.dataUrl);
+    if (usableSections.length === 0) return null;
+
+    const requestedName = String(castItem?.ref_section || '').trim().toLowerCase();
+    let chosen = null;
+
+    if (requestedName === 'none' || requestedName === 'aucune' || requestedName === 'text') {
+      return null;
+    }
+    if (requestedName) {
+      chosen = usableSections.find(x => String(x.sec.name || '').trim().toLowerCase() === requestedName) ||
+        usableSections.find(x => {
+          const sn = String(x.sec.name || '').trim().toLowerCase();
+          return sn && (sn.includes(requestedName) || requestedName.includes(sn));
+        }) || null;
+    }
+    if (!chosen && cfg.defaultSectionId && cfg.defaultSectionId !== 'auto') {
+      if (cfg.defaultSectionId === 'none') return null;
+      chosen = usableSections.find(x => x.sec.id === cfg.defaultSectionId) || null;
+    }
+    if (!chosen && !requestedName && usableSections.length === 1) {
+      chosen = usableSections[0];
+    }
+    if (!chosen && cfg.defaultSectionId === 'auto' && !requestedName) {
+      chosen = usableSections[0];
+    }
+    if (!chosen) return null;
+
+    return {
+      charName: sheet.name || '',
+      sectionId: chosen.sec.id,
+      sectionName: chosen.sec.name || 'Référence',
+      refType: cfg.refType === 'character&style' ? 'character&style' : 'character',
+      strength: Number.isFinite(Number(cfg.strength)) ? Number(cfg.strength) : 0.85,
+      fidelity: Number.isFinite(Number(cfg.fidelity)) ? Number(cfg.fidelity) : 0.85,
+      dataUrl: chosen.img.dataUrl,
+    };
   }
 
   async function galleryGetRecord(chatId, mesId) {
@@ -1230,6 +1701,67 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     return rec;
   }
 
+  async function galleryGetAllImages() {
+    const db = await openGalleryDB();
+    if (!db) return [];
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(GALLERY_STORE, 'readonly');
+        const req = tx.objectStore(GALLERY_STORE).getAll();
+        req.onsuccess = () => {
+          const rows = Array.isArray(req.result) ? req.result : [];
+          const flat = [];
+          rows.forEach(rec => {
+            if (!rec || !Array.isArray(rec.items)) return;
+            rec.items.forEach((item, idx) => {
+              if (!item || !item.dataUrl) return;
+              const ts = extractTimestampFromMeta(item.meta, item.createdAt);
+              flat.push({
+                key: rec.key,
+                chatId: rec.chatId,
+                mesId: rec.mesId,
+                itemId: item.id || item.meta?.id || String(idx),
+                dataUrl: item.dataUrl,
+                meta: item.meta || {},
+                createdAt: item.meta?.dateLabel || item.createdAt || item.meta?.createdAt || '',
+                timestamp: ts,
+                versionIndex: idx,
+                versionTotal: rec.items.length,
+              });
+            });
+          });
+          flat.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+          galleryItemsCache = flat;
+          galleryLoaded = true;
+          resolve(flat);
+        };
+        req.onerror = () => resolve(galleryItemsCache);
+      } catch (_) {
+        resolve(galleryItemsCache);
+      }
+    });
+  }
+
+  async function galleryDeleteByItem(chatId, mesId, itemId) {
+    const rec = await galleryGetRecord(chatId, mesId);
+    if (!rec || !Array.isArray(rec.items)) return null;
+    const nextItems = rec.items.filter((it, idx) => (it.id || it.meta?.id || String(idx)) !== String(itemId));
+    if (nextItems.length === 0) {
+      await galleryDeleteRecord(chatId, mesId);
+      const wrap = document.querySelector('#chat .op4-inline-wrap[data-op4-key="' + rec.key + '"]');
+      if (wrap) wrap.remove();
+      await galleryGetAllImages();
+      return null;
+    }
+    rec.items = nextItems;
+    rec.activeIndex = Math.max(0, Math.min(rec.items.length - 1, rec.activeIndex || 0));
+    await galleryPutRecord(rec);
+    const wrap = document.querySelector('#chat .op4-inline-wrap[data-op4-key="' + rec.key + '"]');
+    if (wrap) renderInlineImageCardFromRecord(rec, wrap);
+    await galleryGetAllImages();
+    return rec;
+  }
+
   async function restoreImagesForVisibleChat() {
     const chatId = getCurrentChatId();
     const records = await galleryGetAllForChat(chatId);
@@ -1331,33 +1863,51 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     return '/User Avatars/' + encodeURIComponent(s);
   }
 
+  function isBotCharAvatarUrl(url) {
+    return /\\/characters\\//i.test(String(url || ''));
+  }
+
+  function isUserAvatarUrl(url) {
+    return /\\/User%20Avatars\\/|\\/User Avatars\\//i.test(String(url || ''));
+  }
+
   function resolvePersonaAvatarUrl(ctx) {
-    // 1. Live selected persona thumbnail in SillyTavern DOM
-    const domSelected = document.querySelector('#user_avatar_block .avatar.selected img, .persona_management_current_avatar img, #avatar_load_preview');
-    if (domSelected) {
-      const src = domSelected.getAttribute('src') || domSelected.src || '';
-      if (src && !/ai4\\.png|default/i.test(src)) return src;
-    }
-    // 2. Last user message avatar in active chat
-    const userMsgImgs = document.querySelectorAll('#chat .mes[is_user="true"] .avatar img');
-    if (userMsgImgs.length > 0) {
-      const last = userMsgImgs[userMsgImgs.length - 1];
-      const src = last.getAttribute('src') || last.src || '';
-      if (src) return src;
-    }
-    // 3. SillyTavern context fields
+    // 1. SillyTavern explicit persona avatar filename (most reliable — never points to a bot!)
     const candidates = [
       ctx?.powerUserSettings?.persona_selected,
       ctx?.user_avatar,
       globalThis.user_avatar,
     ];
     for (const c of candidates) {
-      if (c && String(c).trim()) return normalizeAvatarSrc(c);
+      if (c && String(c).trim()) {
+        const url = normalizeAvatarSrc(c);
+        if (url && !isBotCharAvatarUrl(url) && !/ai4\\.png|default/i.test(url)) return url;
+      }
     }
-    // 4. Fallback to whatever selected img exists even if generic
+    // 2. Selected thumbnail strictly inside Persona Management panel (NEVER #avatar_load_preview which is the BOT!)
+    const domSelected = document.querySelector('#user_avatar_block .avatar.selected img, .persona_management_current_avatar img');
     if (domSelected) {
       const src = domSelected.getAttribute('src') || domSelected.src || '';
-      if (src) return src;
+      if (src && !isBotCharAvatarUrl(src) && !/ai4\\.png|default/i.test(src)) return src;
+    }
+    // 3. Last user message avatar in active chat (strictly non-bot URL)
+    const userMsgImgs = document.querySelectorAll('#chat .mes[is_user="true"] .avatar img');
+    for (let i = userMsgImgs.length - 1; i >= 0; i--) {
+      const src = userMsgImgs[i].getAttribute('src') || userMsgImgs[i].src || '';
+      if (src && !isBotCharAvatarUrl(src) && !/ai4\\.png/i.test(src)) return src;
+    }
+    return '';
+  }
+
+  function resolveBotAvatarUrl(ctx, card) {
+    if (card?.avatar) {
+      const url = '/characters/' + encodeURIComponent(card.avatar);
+      if (!isUserAvatarUrl(url)) return url;
+    }
+    const botMsgImgs = document.querySelectorAll('#chat .mes[is_user="false"] .avatar img');
+    for (let i = botMsgImgs.length - 1; i >= 0; i--) {
+      const src = botMsgImgs[i].getAttribute('src') || botMsgImgs[i].src || '';
+      if (src && !isUserAvatarUrl(src) && !/ai4\\.png/i.test(src)) return src;
     }
     return '';
   }
@@ -1576,7 +2126,10 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         userChar.aliases = aliases.join(', ');
         changed = true;
       }
-      if (personaAvatarUrl && userChar.avatarUrl !== personaAvatarUrl) {
+      if (isBotCharAvatarUrl(userChar.avatarUrl)) {
+        userChar.avatarUrl = personaAvatarUrl || '';
+        changed = true;
+      } else if (personaAvatarUrl && userChar.avatarUrl !== personaAvatarUrl) {
         userChar.avatarUrl = personaAvatarUrl;
         changed = true;
       }
@@ -1594,7 +2147,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     const card = Number.isInteger(charIndex) && ctx.characters?.[charIndex] ? ctx.characters[charIndex] : null;
     const botName = String(card?.name || ctx.name2 || '').trim();
     const botDesc = [card?.description, card?.personality].filter(Boolean).join('\\n\\n').trim();
-    const botAvatarUrl = card?.avatar ? '/characters/' + encodeURIComponent(card.avatar) : '';
+    const botAvatarUrl = resolveBotAvatarUrl(ctx, card);
 
     if (botName) {
       let botChar = state.characters.find(c => c.role === 'bot');
@@ -1638,7 +2191,10 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
           }
           changed = true;
         } else {
-          if (botAvatarUrl && botChar.avatarUrl !== botAvatarUrl) {
+          if (isUserAvatarUrl(botChar.avatarUrl)) {
+            botChar.avatarUrl = botAvatarUrl || '';
+            changed = true;
+          } else if (botAvatarUrl && botChar.avatarUrl !== botAvatarUrl) {
             botChar.avatarUrl = botAvatarUrl;
             changed = true;
           }
@@ -1871,10 +2427,26 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       },
     };
 
+    const nowTs = Date.now();
+    const preciseChars = [];
+    const charRefUsedByIdx = [];
+    if (s.referenceMode === 'multi_precise') {
+      charEntries.forEach((e, idx) => {
+        if (preciseChars.length >= 4) return;
+        const selectedRef = resolveSelectedRefForCharacter(e.sheet, e.item);
+        if (selectedRef) {
+          preciseChars.push(selectedRef);
+          charRefUsedByIdx[idx] = selectedRef.sectionName;
+        }
+      });
+    }
+
     const meta = {
-      id: 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      id: 'img_' + nowTs + '_' + Math.random().toString(36).slice(2, 6),
       kind: 'scene',
-      createdAt: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+      timestamp: nowTs,
+      dateLabel: formatFrDateTime(nowTs),
+      createdAt: new Date(nowTs).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
       model: request.model,
       ratio,
       width,
@@ -1883,29 +2455,70 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       scale: request.parameters.scale,
       cfgRescale: request.parameters.cfg_rescale,
       ucPreset: request.parameters.ucPreset,
+      sampler: request.parameters.sampler,
+      noiseSchedule: request.parameters.noise_schedule,
       seed,
       mainPrompt: baseCaption,
       mainNegative,
-      characters: charEntries.map(e => ({
+      characters: charEntries.map((e, idx) => ({
         name: e.name,
         x: e.x,
         y: e.y,
         positive: e.pos,
         negative: e.neg,
+        refSectionUsed: charRefUsedByIdx[idx] || '',
       })),
       instruction,
     };
 
-    const preciseChars = s.referenceMode === 'multi_precise'
-      ? charEntries.map(e => e.sheet).filter(ch => ch?.preciseRefEnabled && ch?.preciseRefDataUrl).slice(0, 4)
-      : [];
-
     return { request, meta, preciseChars, v5 };
+  }
+
+  // NovelAI Precise Reference official preprocessing:
+  // Fit & black-pad reference image to 1024x1536 (portrait), 1536x1024 (landscape) or 1472x1472 (square)
+  async function preparePreciseRefPngDataUrl(dataUrl) {
+    return new Promise((resolve) => {
+      try {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          const natW = img.naturalWidth || img.width || 1024;
+          const natH = img.naturalHeight || img.height || 1024;
+          const ar = natW / natH;
+          let targetW = 1472;
+          let targetH = 1472;
+          if (ar < 0.85) {
+            targetW = 1024;
+            targetH = 1536;
+          } else if (ar > 1.18) {
+            targetW = 1536;
+            targetH = 1024;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx2d = canvas.getContext('2d');
+          ctx2d.fillStyle = '#000000';
+          ctx2d.fillRect(0, 0, targetW, targetH);
+          const scale = Math.min(targetW / natW, targetH / natH);
+          const drawW = Math.round(natW * scale);
+          const drawH = Math.round(natH * scale);
+          const dx = Math.round((targetW - drawW) / 2);
+          const dy = Math.round((targetH - drawH) / 2);
+          ctx2d.drawImage(img, dx, dy, drawW, drawH);
+          resolve(canvas.toDataURL('image/png'));
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      } catch (_) {
+        resolve(dataUrl);
+      }
+    });
   }
 
   async function sendNovelAIRequest(request, preciseChars, v5) {
     const token = String(state.novelToken || '').trim();
-    if (!token) throw new Error('Token NovelAI manquant. Renseignez-le dans l’onglet Générer.');
+    if (!token) throw new Error('Token NovelAI manquant. Renseignez-le dans l’onglet Scène.');
     const endpoint = String(state.novelEndpoint || 'https://image.novelai.net').replace(/\\/+$/, '');
 
     let body = request;
@@ -1916,21 +2529,34 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     };
 
     if (Array.isArray(preciseChars) && preciseChars.length > 0) {
+      const prepared = [];
+      for (const r of preciseChars) {
+        const paddedUrl = await preparePreciseRefPngDataUrl(r.dataUrl || r.preciseRefDataUrl);
+        prepared.push({
+          ...r,
+          paddedUrl,
+          baseCaption: r.refType === 'character&style' ? 'character&style' : 'character',
+          strength: Math.max(0, Math.min(1, Number.isFinite(Number(r.strength)) ? Number(r.strength) : (Number(r.preciseRefStrength) || 0.85))),
+          // NovelAI API secondary_strength is INVERTED vs. UI fidelity slider (0 = max fidelity, 1 = min fidelity)
+          secondaryStrength: Math.max(0, Math.min(1, 1 - (Number.isFinite(Number(r.fidelity)) ? Number(r.fidelity) : (Number(r.preciseRefFidelity) || 0.85)))),
+        });
+      }
+
       if (v5) {
         const blobs = [];
         const cachedMeta = [];
-        for (let i = 0; i < preciseChars.length; i++) {
-          const res = await fetch(preciseChars[i].preciseRefDataUrl);
+        for (let i = 0; i < prepared.length; i++) {
+          const res = await fetch(prepared[i].paddedUrl);
           const blob = await res.blob();
           const key = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
           blobs.push(blob);
           cachedMeta.push({ cache_secret_key: key, data: 'director_ref_' + i });
         }
         request.parameters.director_reference_images_cached = cachedMeta;
-        request.parameters.director_reference_descriptions = preciseChars.map(() => ({ caption: { base_caption: 'character', char_captions: [] }, legacy_uc: false }));
-        request.parameters.director_reference_information_extracted = preciseChars.map(() => 1);
-        request.parameters.director_reference_strength_values = preciseChars.map(r => Number(r.preciseRefStrength) || 0.85);
-        request.parameters.director_reference_secondary_strength_values = preciseChars.map(() => 0);
+        request.parameters.director_reference_descriptions = prepared.map(r => ({ caption: { base_caption: r.baseCaption, char_captions: [] }, legacy_uc: false }));
+        request.parameters.director_reference_information_extracted = prepared.map(() => 1);
+        request.parameters.director_reference_strength_values = prepared.map(r => r.strength);
+        request.parameters.director_reference_secondary_strength_values = prepared.map(r => r.secondaryStrength);
         request.parameters.normalize_reference_strength_multiple = true;
 
         const fd = new FormData();
@@ -1938,13 +2564,15 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         blobs.forEach((b, i) => fd.append('director_ref_' + i, b, 'blob'));
         body = fd;
         headers = { Authorization: 'Bearer ' + token, Accept: 'application/json' };
+        addDiag('Références', 'info', prepared.length + ' réf. V5 envoyée(s) : ' + prepared.map(r => r.charName + ' [' + r.sectionName + ']').join(', '));
       } else {
-        request.parameters.director_reference_images = preciseChars.map(r => String(r.preciseRefDataUrl).split(',')[1] || '');
-        request.parameters.director_reference_descriptions = preciseChars.map(() => ({ caption: { base_caption: 'character', char_captions: [] }, legacy_uc: false }));
-        request.parameters.director_reference_information_extracted = preciseChars.map(() => 1);
-        request.parameters.director_reference_strength_values = preciseChars.map(r => Number(r.preciseRefStrength) || 0.85);
-        request.parameters.director_reference_secondary_strength_values = preciseChars.map(r => Math.max(0, 1 - (Number(r.preciseRefFidelity) || 0.85)));
+        request.parameters.director_reference_images = prepared.map(r => String(r.paddedUrl).split(',')[1] || '');
+        request.parameters.director_reference_descriptions = prepared.map(r => ({ caption: { base_caption: r.baseCaption, char_captions: [] }, legacy_uc: false }));
+        request.parameters.director_reference_information_extracted = prepared.map(() => 1);
+        request.parameters.director_reference_strength_values = prepared.map(r => r.strength);
+        request.parameters.director_reference_secondary_strength_values = prepared.map(r => r.secondaryStrength);
         request.parameters.normalize_reference_strength_multiple = true;
+        addDiag('Références', 'info', prepared.length + ' réf. V4.5 envoyée(s) : ' + prepared.map(r => r.charName + ' [' + r.sectionName + ']').join(', '));
       }
     }
 
@@ -2061,10 +2689,14 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       localStorage.setItem(BG_CACHE_KEY, JSON.stringify(cache));
     } catch (_) {}
 
+    const bgTs = Date.now();
     const meta = {
-      id: 'bg_' + Date.now(),
+      id: 'bg_' + bgTs,
       kind: 'background',
-      createdAt: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+      name: name || 'Décor',
+      timestamp: bgTs,
+      dateLabel: formatFrDateTime(bgTs),
+      createdAt: new Date(bgTs).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
       model: request.model,
       ratio,
       width,
@@ -2073,6 +2705,8 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       scale: request.parameters.scale,
       cfgRescale: request.parameters.cfg_rescale,
       ucPreset: request.parameters.ucPreset,
+      sampler: request.parameters.sampler,
+      noiseSchedule: request.parameters.noise_schedule,
       seed,
       mainPrompt: input,
       mainNegative: negative,
@@ -2080,6 +2714,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       uploadedToST: uploaded,
     };
     savePromptRecord(meta.id, meta);
+    await galleryAddImage(BG_CHAT_ID, meta.id, dataUrl, meta).catch(() => {});
     lastBgPreview = { id: meta.id, name: name || 'Décor actuel', dataUrl, prompt: input, meta };
 
     if (saveToPresets) {
@@ -2399,7 +3034,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   }
 
   function getExtensionsDrawerEls() {
-    const root = document.getElementById('opus_pro_v4_root');
+    const root = document.getElementById('op4_drawer_root');
     const content = root?.closest('.drawer-content') || document.querySelector('#extensions-settings-button .drawer-content');
     const toggle = content?.closest('.drawer')?.querySelector('.drawer-toggle') || document.querySelector('#extensions-settings-button .drawer-toggle');
     return { content, toggle };
@@ -2609,6 +3244,155 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     document.body.appendChild(box);
   }
 
+  async function copyTextSafe(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (_) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return ok;
+      } catch (__) {
+        return false;
+      }
+    }
+  }
+
+  function downloadDataUrl(dataUrl, filename) {
+    try {
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = filename || ('opus_pro_' + Date.now() + '.png');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function formatPromptForCopy(meta) {
+    if (!meta) return '';
+    return [
+      '=== PROMPT POSITIF ===\\n' + (meta.mainPrompt || ''),
+      '=== PROMPT NÉGATIF ===\\n' + (meta.mainNegative || ''),
+      ...(meta.characters || []).map((c, i) =>
+        '=== PERSONNAGE ' + (i + 1) + ' : ' + c.name + ' (x:' + c.x + ', y:' + c.y + ')' +
+        (c.refSectionUsed ? ' [Réf: ' + c.refSectionUsed + ']' : '') + ' ===\\n' +
+        '+ ' + (c.positive || '') + '\\n- ' + (c.negative || '')
+      ),
+      '=== RÉGLAGES ===\\nModèle: ' + (meta.model || '-') +
+        ' | Format: ' + (meta.ratio || '-') + ' (' + (meta.width || '?') + 'x' + (meta.height || '?') + ')' +
+        ' | Steps: ' + (meta.steps ?? '-') +
+        ' | CFG: ' + (meta.scale ?? '-') +
+        ' | Rescale: ' + (meta.cfgRescale ?? '-') +
+        ' | Sampler: ' + (meta.sampler || '-') +
+        ' | Noise: ' + (meta.noiseSchedule || '-') +
+        ' | UC: ' + (meta.ucPreset ?? '-') +
+        ' | Seed: ' + (meta.seed ?? '-') +
+        ' | Date: ' + (meta.dateLabel || meta.createdAt || '-'),
+    ].join('\\n\\n');
+  }
+
+  function openGalleryImageDetail(entry, onDeleted) {
+    document.querySelector('.op4-modal')?.remove();
+    const wasExtOpen = isExtensionsDrawerOpen();
+    const modal = document.createElement('div');
+    modal.className = 'op4-modal';
+    const closeModal = () => removeModalSafely(modal, wasExtOpen);
+    const meta = entry.meta || {};
+    const dateStr = meta.dateLabel || entry.createdAt || meta.createdAt || '—';
+    const settingsLine = [
+      meta.ratio ? meta.ratio : '',
+      meta.width && meta.height ? meta.width + '×' + meta.height : '',
+      meta.steps !== undefined ? 'Steps ' + meta.steps : '',
+      meta.scale !== undefined ? 'CFG ' + meta.scale : '',
+      meta.sampler || '',
+      meta.noiseSchedule || '',
+      meta.cfgRescale !== undefined ? 'Rescale ' + meta.cfgRescale : '',
+      meta.ucPreset !== undefined ? 'UC ' + meta.ucPreset : '',
+    ].filter(Boolean).join(' · ');
+
+    const charBlocks = (meta.characters || []).map((ch, idx) =>
+      '<div class="op4-prompt-block">' +
+      '<div class="op4-prompt-block-label">Personnage ' + (idx + 1) + ' : ' + esc(ch.name) + ' (x: ' + ch.x + ', y: ' + ch.y + ')' +
+      (ch.refSectionUsed ? '<span class="op4-badge-ref">Réf. ' + esc(ch.refSectionUsed) + '</span>' : '') +
+      '</div>' +
+      '<pre><b>Positif :</b> ' + esc(ch.positive || '(vide)') + '\\n<b>Négatif :</b> ' + esc(ch.negative || '(vide)') + '</pre>' +
+      '</div>'
+    ).join('');
+
+    modal.innerHTML =
+      '<div class="op4-modal-sheet">' +
+      '<div class="op4-modal-head"><div><h3>' + (meta.kind === 'background' ? 'Décor : ' + esc(meta.name || 'Sans nom') : 'Image générée') + '</h3><div class="op4-sub">' + esc(dateStr) + '</div></div><button type="button" class="op4-close-btn" data-close>×</button></div>' +
+      '<div class="op4-modal-body">' +
+      '<img src="' + esc(entry.dataUrl) + '" class="op4-detail-img" id="op4_gd_img" alt="" />' +
+      '<div class="op4-detail-kv">' +
+      '<div class="op4-detail-cell"><div class="op4-detail-k">Modèle</div><div class="op4-detail-v">' + esc(meta.model || '—') + '</div></div>' +
+      '<div class="op4-detail-cell"><div class="op4-detail-k">Seed</div><div class="op4-detail-v op4-mono">' + esc(meta.seed ?? '—') + '</div></div>' +
+      '<div class="op4-detail-cell" style="grid-column:span 2;"><div class="op4-detail-k">Réglages</div><div class="op4-detail-v">' + esc(settingsLine || '—') + '</div></div>' +
+      '<div class="op4-detail-cell" style="grid-column:span 2;"><div class="op4-detail-k">Date</div><div class="op4-detail-v">' + esc(dateStr) + '</div></div>' +
+      '</div>' +
+      '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Prompt positif</div><pre>' + esc(meta.mainPrompt || '(vide)') + '</pre></div>' +
+      '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Prompt négatif</div><pre>' + esc(meta.mainNegative || '(vide)') + '</pre></div>' +
+      (charBlocks || '<div class="op4-hint">Aucun prompt de personnage individuel (décor ou image simple).</div>') +
+      '</div>' +
+      '<div class="op4-modal-foot" style="flex-wrap:wrap;">' +
+      '<button type="button" class="op4-btn op4-btn-primary" id="op4_gd_copy">Copier le prompt</button>' +
+      '<button type="button" class="op4-btn" id="op4_gd_dl">Télécharger</button>' +
+      '<button type="button" class="op4-btn op4-btn-danger" id="op4_gd_del">Supprimer</button>' +
+      '</div>' +
+      '</div>';
+
+    modal.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModal);
+    modal.querySelector('#op4_gd_img')?.addEventListener('click', () => openLightbox(entry.dataUrl, meta));
+    modal.querySelector('#op4_gd_copy')?.addEventListener('click', async () => {
+      const ok = await copyTextSafe(formatPromptForCopy(meta));
+      if (globalThis.toastr) {
+        if (ok) globalThis.toastr.success('Prompt copié !', 'Opus Pro');
+        else globalThis.toastr.error('Copie impossible sur cet appareil.', 'Opus Pro');
+      }
+    });
+    modal.querySelector('#op4_gd_dl')?.addEventListener('click', () => {
+      const prefix = meta.kind === 'background' ? 'opus_decor_' : 'opus_scene_';
+      downloadDataUrl(entry.dataUrl, prefix + (meta.seed || Date.now()) + '.png');
+      if (globalThis.toastr) globalThis.toastr.success('Téléchargement lancé !', 'Opus Pro');
+    });
+
+    let delArmed = false;
+    let delTimer = null;
+    const delBtn = modal.querySelector('#op4_gd_del');
+    delBtn?.addEventListener('click', async () => {
+      if (!delArmed) {
+        delArmed = true;
+        delBtn.textContent = 'Confirmer ?';
+        delTimer = setTimeout(() => {
+          delArmed = false;
+          delBtn.textContent = 'Supprimer';
+        }, 3500);
+        return;
+      }
+      clearTimeout(delTimer);
+      await galleryDeleteByItem(entry.chatId, entry.mesId, entry.itemId);
+      addDiag('Galerie', 'info', 'Image supprimée depuis la galerie.');
+      closeModal();
+      onDeleted?.();
+    });
+
+    modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+    isolateModalEvents(modal);
+    document.body.appendChild(modal);
+  }
+
   function openPromptInspector(meta) {
     document.querySelector('.op4-modal')?.remove();
     const wasExtOpen = isExtensionsDrawerOpen();
@@ -2618,21 +3402,18 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
     const charBlocks = (meta.characters || []).map((ch, idx) =>
       '<div class="op4-prompt-block">' +
-      '<div class="op4-prompt-block-label">Personnage ' + (idx + 1) + ' : ' + esc(ch.name) + ' (x: ' + ch.x + ', y: ' + ch.y + ')</div>' +
+      '<div class="op4-prompt-block-label">Personnage ' + (idx + 1) + ' : ' + esc(ch.name) + ' (x: ' + ch.x + ', y: ' + ch.y + ')' +
+      (ch.refSectionUsed ? '<span class="op4-badge-ref">Réf. ' + esc(ch.refSectionUsed) + '</span>' : '') +
+      '</div>' +
       '<pre><b>Positif :</b> ' + esc(ch.positive || '(vide)') + '\\n<b>Négatif :</b> ' + esc(ch.negative || '(vide)') + '</pre>' +
       '</div>'
     ).join('');
 
-    const fullCopy = [
-      '=== MAIN PROMPT ===\\n' + meta.mainPrompt,
-      '=== MAIN NEGATIVE ===\\n' + meta.mainNegative,
-      ...(meta.characters || []).map((c, i) => '=== CHAR ' + (i + 1) + ': ' + c.name + ' (x:' + c.x + ', y:' + c.y + ') ===\\n+ ' + c.positive + '\\n- ' + c.negative),
-      '=== PARAMS ===\\nModel: ' + meta.model + ' | Steps: ' + meta.steps + ' | CFG: ' + meta.scale + ' | Rescale: ' + meta.cfgRescale + ' | UC: ' + meta.ucPreset + ' | Seed: ' + meta.seed,
-    ].join('\\n\\n');
+    const fullCopy = formatPromptForCopy(meta);
 
     modal.innerHTML =
       '<div class="op4-modal-sheet">' +
-      '<div class="op4-modal-head"><div><h3>Prompt utilisé</h3><div class="op4-sub">' + esc(meta.model) + ' · ' + esc(meta.ratio) + ' · Steps ' + esc(meta.steps) + ' · CFG ' + esc(meta.scale) + ' · Seed ' + esc(meta.seed) + '</div></div><button type="button" class="op4-close-btn" data-close>×</button></div>' +
+      '<div class="op4-modal-head"><div><h3>Prompt utilisé</h3><div class="op4-sub">' + esc(meta.model) + ' · ' + esc(meta.ratio) + ' · Steps ' + esc(meta.steps) + ' · CFG ' + esc(meta.scale) + ' · Seed ' + esc(meta.seed) + (meta.dateLabel ? ' · ' + esc(meta.dateLabel) : '') + '</div></div><button type="button" class="op4-close-btn" data-close>×</button></div>' +
       '<div class="op4-modal-body">' +
       '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Main prompt (base_caption)</div><pre>' + esc(meta.mainPrompt) + '</pre></div>' +
       '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Main négatif</div><pre>' + esc(meta.mainNegative) + '</pre></div>' +
@@ -2646,8 +3427,11 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
     modal.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModal);
     modal.querySelector('#op4_copy_prompt').onclick = async () => {
-      await navigator.clipboard.writeText(fullCopy).catch(() => {});
-      if (globalThis.toastr) globalThis.toastr.success('Prompt copié !', 'Opus Pro v4');
+      const ok = await copyTextSafe(fullCopy);
+      if (globalThis.toastr) {
+        if (ok) globalThis.toastr.success('Prompt copié !', 'Opus Pro');
+        else globalThis.toastr.error('Copie impossible sur cet appareil.', 'Opus Pro');
+      }
     };
     modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
     isolateModalEvents(modal);
@@ -2786,10 +3570,28 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       '</select></label>' +
       '</div>' +
       '<label class="op4-check"><input type="checkbox" id="op4_ce_always" ' + (ch.alwaysSend ? 'checked' : '') + ' /><span>Inclure automatiquement ce perso même sans mention du nom</span></label>' +
-      '<div class="op4-ref-box">' +
-      '<label class="op4-check"><input type="checkbox" id="op4_ce_ref_on" ' + (ch.preciseRefEnabled ? 'checked' : '') + ' /><span>Activer image de référence (mode character strict)</span></label>' +
-      '<input type="file" id="op4_ce_file" accept="image/*" class="op4-input" />' +
-      (ch.preciseRefDataUrl ? '<img src="' + ch.preciseRefDataUrl + '" class="op4-bg-thumb" style="height:90px;object-fit:contain;" />' : '') +
+      '<div class="op4-ref-box" id="op4_ce_refs_root">' +
+      '<div class="op4-prompt-head-row"><div class="op4-prompt-block-label">Images de référence (' + esc(roleLabel) + ')</div><span class="op4-sub" id="op4_ce_ref_count"></span></div>' +
+      '<div class="op4-hint">Chaque personnage garde ses propres références séparées. Seule l’image <b>active</b> de la section choisie est envoyée à NovelAI (+5 Anlas / réf.).</div>' +
+      '<label class="op4-field"><span>Mode global de génération</span><select id="op4_ce_global_mode" class="op4-select">' +
+      '<option value="tags_only" ' + (state.settings.referenceMode !== 'multi_precise' ? 'selected' : '') + '>Texte uniquement (0 Anlas — sans images)</option>' +
+      '<option value="multi_precise" ' + (state.settings.referenceMode === 'multi_precise' ? 'selected' : '') + '>Utiliser les images de référence (+5 Anlas)</option>' +
+      '</select></label>' +
+      '<label class="op4-check"><input type="checkbox" id="op4_ce_ref_on" /><span>Activer la référence pour ' + esc(ch.name || 'ce perso') + '</span></label>' +
+      '<div class="op4-grid2">' +
+      '<label class="op4-field"><span>Type</span><select id="op4_ce_ref_type" class="op4-select">' +
+      '<option value="character">Personnage</option>' +
+      '<option value="character&style">Personnage + style</option>' +
+      '</select></label>' +
+      '<label class="op4-field"><span>Par défaut</span><select id="op4_ce_ref_default" class="op4-select"></select></label>' +
+      '</div>' +
+      '<div class="op4-ref-slider-row"><span>Force</span><input type="range" id="op4_ce_ref_str" min="0.1" max="1" step="0.05" value="0.85" /><span id="op4_ce_ref_str_v" class="op4-mono">0.85</span></div>' +
+      '<div class="op4-ref-slider-row"><span>Fidélité</span><input type="range" id="op4_ce_ref_fid" min="0" max="1" step="0.05" value="0.85" /><span id="op4_ce_ref_fid_v" class="op4-mono">0.85</span></div>' +
+      '<div class="op4-ref-create-row">' +
+      '<input id="op4_ce_sec_new_name" class="op4-input" placeholder="Nouvelle section (ex: Humain, Transformation)" />' +
+      '<button type="button" id="op4_ce_sec_add" class="op4-btn op4-btn-sm op4-btn-primary">+ Créer</button>' +
+      '</div>' +
+      '<div id="op4_ce_sections_list" style="display:flex;flex-direction:column;gap:8px;"></div>' +
       '</div>' +
       '</div>' +
       '<div class="op4-modal-foot">' +
@@ -2798,7 +3600,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       '</div>' +
       '</div>';
 
-    let uploadedRefData = ch.preciseRefDataUrl || '';
+    let refCfg = structuredClone(getCharRefConfigSync(ch));
     let detectedGenderTag = ch.genderTag || '';
     const aiStatusEl = modal.querySelector('#op4_ce_ai_status');
     const setAiStatus = (kind, msg) => {
@@ -2807,6 +3609,212 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       aiStatusEl.textContent = msg;
       aiStatusEl.style.display = 'block';
     };
+
+    const refOnEl = modal.querySelector('#op4_ce_ref_on');
+    const refTypeEl = modal.querySelector('#op4_ce_ref_type');
+    const refDefaultEl = modal.querySelector('#op4_ce_ref_default');
+    const refStrEl = modal.querySelector('#op4_ce_ref_str');
+    const refStrValEl = modal.querySelector('#op4_ce_ref_str_v');
+    const refFidEl = modal.querySelector('#op4_ce_ref_fid');
+    const refFidValEl = modal.querySelector('#op4_ce_ref_fid_v');
+    const refCountEl = modal.querySelector('#op4_ce_ref_count');
+    const secListEl = modal.querySelector('#op4_ce_sections_list');
+    const newSecNameEl = modal.querySelector('#op4_ce_sec_new_name');
+
+    const syncRefControlsFromCfg = () => {
+      if (refOnEl) refOnEl.checked = Boolean(refCfg.enabled);
+      if (refTypeEl) refTypeEl.value = refCfg.refType === 'character&style' ? 'character&style' : 'character';
+      if (refStrEl) refStrEl.value = String(refCfg.strength ?? 0.85);
+      if (refStrValEl) refStrValEl.textContent = Number(refCfg.strength ?? 0.85).toFixed(2);
+      if (refFidEl) refFidEl.value = String(refCfg.fidelity ?? 0.85);
+      if (refFidValEl) refFidValEl.textContent = Number(refCfg.fidelity ?? 0.85).toFixed(2);
+    };
+
+    const renderRefDefaultSelect = () => {
+      if (!refDefaultEl) return;
+      const opts = [
+        '<option value="auto" ' + (refCfg.defaultSectionId === 'auto' || !refCfg.defaultSectionId ? 'selected' : '') + '>Auto (choisi par le modèle)</option>',
+        '<option value="none" ' + (refCfg.defaultSectionId === 'none' ? 'selected' : '') + '>Texte uniquement (aucune)</option>',
+        ...(refCfg.sections || []).map(sec =>
+          '<option value="' + esc(sec.id) + '" ' + (refCfg.defaultSectionId === sec.id ? 'selected' : '') + '>Forcer : ' + esc(sec.name || 'Section') + '</option>'
+        ),
+      ];
+      refDefaultEl.innerHTML = opts.join('');
+    };
+
+    const renderRefSections = () => {
+      if (!secListEl) return;
+      const totalImgs = countCharRefImages(refCfg);
+      if (refCountEl) refCountEl.textContent = (refCfg.sections || []).length + ' section(s) · ' + totalImgs + ' img';
+      renderRefDefaultSelect();
+
+      if (!refCfg.sections || refCfg.sections.length === 0) {
+        secListEl.innerHTML = '<div class="op4-ref-empty">Aucune section pour le moment. Crée par exemple « Humain » puis « Transformation » et importe tes images.</div>';
+        return;
+      }
+
+      secListEl.innerHTML = refCfg.sections.map((sec) => {
+        const imgs = Array.isArray(sec.images) ? sec.images : [];
+        const activeId = sec.activeImageId || imgs[0]?.id || '';
+        const thumbs = imgs.length
+          ? '<div class="op4-ref-grid">' + imgs.map(im => {
+              const isAct = im.id === activeId;
+              return '<div class="op4-ref-thumb ' + (isAct ? 'is-active' : '') + '" data-sec-id="' + esc(sec.id) + '" data-img-id="' + esc(im.id) + '">' +
+                '<img src="' + esc(im.dataUrl) + '" alt="" />' +
+                (isAct ? '<span class="op4-ref-active-pill">Active</span>' : '') +
+                '<button type="button" class="op4-ref-del" data-del-img="' + esc(im.id) + '" data-sec-id="' + esc(sec.id) + '" title="Supprimer cette image">×</button>' +
+                '</div>';
+            }).join('') + '</div>'
+          : '<div class="op4-ref-empty">Aucune image ici. Appuie sur « + Importer » pour ajouter une ou plusieurs images.</div>';
+
+        return '<div class="op4-ref-section-card" data-card-sec="' + esc(sec.id) + '">' +
+          '<div class="op4-ref-section-head">' +
+          '<input type="text" class="op4-ref-section-name" data-rename-sec="' + esc(sec.id) + '" value="' + esc(sec.name || '') + '" placeholder="Nom de la section" />' +
+          '<label class="op4-ref-upload-label">+ Importer<input type="file" accept="image/*" multiple data-upload-sec="' + esc(sec.id) + '" style="display:none;" /></label>' +
+          '<button type="button" class="op4-btn op4-btn-sm op4-btn-quiet" data-del-sec="' + esc(sec.id) + '">Suppr.</button>' +
+          '</div>' +
+          thumbs +
+          '</div>';
+      }).join('');
+
+      // Bind rename
+      secListEl.querySelectorAll('[data-rename-sec]').forEach(inp => {
+        inp.addEventListener('change', () => {
+          const sid = inp.getAttribute('data-rename-sec');
+          const sec = refCfg.sections.find(s => s.id === sid);
+          if (sec) {
+            sec.name = inp.value.trim() || 'Section';
+            renderRefDefaultSelect();
+          }
+        });
+      });
+
+      // Bind upload multiple images to section
+      secListEl.querySelectorAll('[data-upload-sec]').forEach(fileInp => {
+        fileInp.addEventListener('change', async (ev) => {
+          const sid = fileInp.getAttribute('data-upload-sec');
+          const sec = refCfg.sections.find(s => s.id === sid);
+          const files = Array.from(ev.target.files || []);
+          if (!sec || !files.length) return;
+          for (const file of files) {
+            await new Promise((resolve) => {
+              const reader = new FileReader();
+              reader.onload = () => {
+                if (typeof reader.result === 'string') {
+                  const id = 'refimg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                  sec.images = Array.isArray(sec.images) ? sec.images : [];
+                  sec.images.push({ id, dataUrl: reader.result, addedAt: formatFrDateTime(Date.now()) });
+                  if (!sec.activeImageId) sec.activeImageId = id;
+                }
+                resolve(null);
+              };
+              reader.onerror = () => resolve(null);
+              reader.readAsDataURL(file);
+            });
+          }
+          // Auto-enable character ref when user imports an image for convenience
+          if (!refCfg.enabled) {
+            refCfg.enabled = true;
+            if (refOnEl) refOnEl.checked = true;
+          }
+          renderRefSections();
+        });
+      });
+
+      // Bind select active image (tap thumbnail — keeps all other images!)
+      secListEl.querySelectorAll('.op4-ref-thumb').forEach(tile => {
+        tile.addEventListener('click', (ev) => {
+          if (ev.target.closest('[data-del-img]')) return;
+          const sid = tile.getAttribute('data-sec-id');
+          const iid = tile.getAttribute('data-img-id');
+          const sec = refCfg.sections.find(s => s.id === sid);
+          if (sec && iid) {
+            sec.activeImageId = iid;
+            renderRefSections();
+          }
+        });
+      });
+
+      // Bind delete single image (2-tap safe)
+      secListEl.querySelectorAll('[data-del-img]').forEach(btn => {
+        let armed = false;
+        let t = null;
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          if (!armed) {
+            armed = true;
+            btn.classList.add('armed');
+            btn.textContent = 'OK?';
+            t = setTimeout(() => { armed = false; btn.classList.remove('armed'); btn.textContent = '×'; }, 3000);
+            return;
+          }
+          clearTimeout(t);
+          const sid = btn.getAttribute('data-sec-id');
+          const iid = btn.getAttribute('data-del-img');
+          const sec = refCfg.sections.find(s => s.id === sid);
+          if (!sec) return;
+          sec.images = (sec.images || []).filter(im => im.id !== iid);
+          if (sec.activeImageId === iid) sec.activeImageId = sec.images[0]?.id || '';
+          renderRefSections();
+        });
+      });
+
+      // Bind delete section (2-tap safe)
+      secListEl.querySelectorAll('[data-del-sec]').forEach(btn => {
+        let armed = false;
+        let t = null;
+        btn.addEventListener('click', () => {
+          if (!armed) {
+            armed = true;
+            btn.classList.add('op4-btn-del-confirm');
+            btn.textContent = 'Confirmer ?';
+            t = setTimeout(() => { armed = false; btn.classList.remove('op4-btn-del-confirm'); btn.textContent = 'Suppr.'; }, 3000);
+            return;
+          }
+          clearTimeout(t);
+          const sid = btn.getAttribute('data-del-sec');
+          refCfg.sections = (refCfg.sections || []).filter(s => s.id !== sid);
+          if (refCfg.defaultSectionId === sid) refCfg.defaultSectionId = 'auto';
+          renderRefSections();
+        });
+      });
+    };
+
+    syncRefControlsFromCfg();
+    renderRefSections();
+
+    // Load fresh from IndexedDB in case cache wasn't hydrated yet
+    loadCharRefConfig(ch).then((loaded) => {
+      refCfg = loaded;
+      syncRefControlsFromCfg();
+      renderRefSections();
+    }).catch(() => {});
+
+    refOnEl?.addEventListener('change', () => { refCfg.enabled = refOnEl.checked; });
+    refTypeEl?.addEventListener('change', () => { refCfg.refType = refTypeEl.value; });
+    refDefaultEl?.addEventListener('change', () => { refCfg.defaultSectionId = refDefaultEl.value; });
+    refStrEl?.addEventListener('input', () => {
+      refCfg.strength = Number(refStrEl.value);
+      if (refStrValEl) refStrValEl.textContent = refCfg.strength.toFixed(2);
+    });
+    refFidEl?.addEventListener('input', () => {
+      refCfg.fidelity = Number(refFidEl.value);
+      if (refFidValEl) refFidValEl.textContent = refCfg.fidelity.toFixed(2);
+    });
+
+    modal.querySelector('#op4_ce_sec_add')?.addEventListener('click', () => {
+      const label = (newSecNameEl?.value || '').trim();
+      const name = label || ('Section ' + ((refCfg.sections?.length || 0) + 1));
+      refCfg.sections = Array.isArray(refCfg.sections) ? refCfg.sections : [];
+      refCfg.sections.push({
+        id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        name,
+        activeImageId: '',
+        images: [],
+      });
+      if (newSecNameEl) newSecNameEl.value = '';
+      renderRefSections();
+    });
 
     modal.querySelector('#op4_ce_reload_src')?.addEventListener('click', () => {
       const fresh = getLiveSillyTavernSourceDesc(ch.role);
@@ -2894,16 +3902,6 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       }
     });
 
-    modal.querySelector('#op4_ce_file').onchange = (ev) => {
-      const file = ev.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') uploadedRefData = reader.result;
-      };
-      reader.readAsDataURL(file);
-    };
-
     modal.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModal);
     modal.querySelector('#op4_ce_del')?.addEventListener('click', () => {
       state.characters = state.characters.filter(c => c.id !== ch.id);
@@ -2912,7 +3910,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       renderPanel();
     });
 
-    modal.querySelector('#op4_ce_save').onclick = () => {
+    modal.querySelector('#op4_ce_save').onclick = async () => {
       const xRaw = modal.querySelector('#op4_ce_x').value;
       const name = modal.querySelector('#op4_ce_name').value.trim() || ch.name || 'Sans nom';
       const origin = modal.querySelector('#op4_ce_origin').value;
@@ -2922,6 +3920,11 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       if (origin === 'known_anime_game' && !canonical && name) {
         canonical = [name.toLowerCase(), series.toLowerCase()].filter(Boolean).join(', ');
       }
+      const globalMode = modal.querySelector('#op4_ce_global_mode')?.value;
+      if (globalMode === 'tags_only' || globalMode === 'multi_precise') {
+        state.settings.referenceMode = globalMode;
+      }
+
       const updated = {
         ...ch,
         name,
@@ -2939,16 +3942,29 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         hairColorGroup: modal.querySelector('#op4_ce_hcolor').value.trim(),
         customX: xRaw === '' ? null : Number(xRaw),
         alwaysSend: modal.querySelector('#op4_ce_always').checked,
-        preciseRefEnabled: modal.querySelector('#op4_ce_ref_on').checked,
-        preciseRefDataUrl: uploadedRefData,
+        preciseRefEnabled: Boolean(refCfg.enabled),
+        preciseRefStrength: Number(refCfg.strength ?? 0.85),
+        preciseRefFidelity: Number(refCfg.fidelity ?? 0.85),
+        preciseRefType: refCfg.refType === 'character&style' ? 'character&style' : 'character',
+        preciseRefDataUrl: '', // stored safely in IndexedDB char_refs store (keeps localStorage light!)
         userEdited: true,
       };
       if (isNew) state.characters.push(updated);
       else state.characters = state.characters.map(c => c.id === ch.id ? updated : c);
+
+      // Re-key ref config cleanly if name changed for bot/persona
+      refCfg.charKey = getCharRefKey(updated);
+      refCfg.enabled = Boolean(refOnEl?.checked);
+      refCfg.refType = refTypeEl?.value === 'character&style' ? 'character&style' : 'character';
+      refCfg.defaultSectionId = refDefaultEl?.value || 'auto';
+      refCfg.strength = Number(refStrEl?.value ?? 0.85);
+      refCfg.fidelity = Number(refFidEl?.value ?? 0.85);
+      await saveCharRefConfig(refCfg);
+
       saveState();
       closeModal();
       renderPanel();
-      if (globalThis.toastr) globalThis.toastr.success('Fiche enregistrée : ' + name, 'Opus Pro v4');
+      if (globalThis.toastr) globalThis.toastr.success('Fiche enregistrée : ' + name, 'Opus Pro');
     };
 
     modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
@@ -3052,12 +4068,21 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     if (targetHost) targetHost.appendChild(loader.el);
 
     try {
-      const roster = state.characters.map(c =>
-        '- ' + c.name + ' (' + c.role +
-        ', type: ' + (c.origin === 'known_anime_game' ? 'known ' + (c.canonicalTag || c.series) : c.origin) +
-        ', defaultOutfit: "' + (c.outfitTags || '') + '"' +
-        ', defaultHair: "' + (c.defaultHairstyle || '') + '")'
-      ).join('\\n');
+      const roster = state.characters.map(c => {
+        const refCfg = getCharRefConfigSync(c);
+        const usableRefNames = (state.settings.referenceMode === 'multi_precise' && refCfg.enabled)
+          ? (refCfg.sections || [])
+              .filter(sec => sec && Array.isArray(sec.images) && sec.images.length > 0 && sec.name)
+              .map(sec => sec.name)
+          : [];
+        const refInfo = usableRefNames.length
+          ? ', refSections: ' + JSON.stringify(usableRefNames)
+          : '';
+        return '- ' + c.name + ' (' + c.role +
+          ', type: ' + (c.origin === 'known_anime_game' ? 'known ' + (c.canonicalTag || c.series) : c.origin) +
+          ', defaultOutfit: "' + (c.outfitTags || '') + '"' +
+          ', defaultHair: "' + (c.defaultHairstyle || '') + '"' + refInfo + ')';
+      }).join('\\n');
 
       const systemPrompt =
         (state.settings.customPromptRules || '') +
@@ -3065,10 +4090,11 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         '- Compare what each character is ACTUALLY wearing and how their hair ACTUALLY looks in the recent messages vs. their defaultOutfit / defaultHair.\\n' +
         '- If a character changed clothes, wears pajamas/robe/towel/suit/hoodie/underwear, took off a jacket/hat/bow tie, is shirtless, or is nude, SET "outfit_changed": true and write ONLY their exact current outfit in "outfit" (leave "outfit" empty and set "undressed": true if completely nude).\\n' +
         '- If a character tied their hair up, let it down, got it wet/messy, or changed hairstyle, SET "hair_changed": true and write the exact current hairstyle in "hair".\\n' +
+        '- If a character has "refSections" listed (e.g. ["Humain", "Transformation"]), choose the SINGLE section name that best matches their current form/appearance in this scene and set "ref_section" to that EXACT name (or "" if unsure / "none" if text-only is better).\\n' +
         '- Also check if the location, time of day, or weather changed vs. current background ("' + (lastBgPreview?.name || 'none yet') + '"); if yes, fill "bg_name" and "bg_prompt".\\n' +
         '\\nACTIVE CHARACTERS:\\n' + roster +
         '\\n\\nReturn ONLY one valid JSON object (no markdown fences):\\n' +
-        '{"prompt":"framing, camera angle, setting, lighting, weather, manhwa BL atmosphere & shared FX","aspect_ratio":"2:3","pov":false,"nsfw":false,"close_contact":false,"cast":[{"name":"ExactName","x":0.32,"y":0.5,"pose":"exact pose, hand/arm actions, gaze","expression":"exact expression + manpu symbols (anger vein, sweatdrop, blush, trembling...)","outfit":"exact current outfit worn now","outfit_changed":false,"hair":"","hair_changed":false,"undressed":false,"undesired":"character-specific negatives (removed old clothes if changed)"}],"bg_name":"","bg_prompt":""}';
+        '{"prompt":"framing, camera angle, setting, lighting, weather, manhwa BL atmosphere & shared FX","aspect_ratio":"2:3","pov":false,"nsfw":false,"close_contact":false,"cast":[{"name":"ExactName","x":0.32,"y":0.5,"pose":"exact pose, hand/arm actions, gaze","expression":"exact expression + manpu symbols (anger vein, sweatdrop, blush, trembling...)","outfit":"exact current outfit worn now","outfit_changed":false,"hair":"","hair_changed":false,"undressed":false,"ref_section":"","undesired":"character-specific negatives (removed old clothes if changed)"}],"bg_name":"","bg_prompt":""}';
 
       setPanelBusyPhase('Analyse de la scène…');
       const llmRes = await callProxyLLM([
@@ -3235,13 +4261,23 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         ? 'Film / Série · visuel'
         : 'Personnage original';
       const initials = esc((ch.name || '?').slice(0, 2).toUpperCase());
-      const av = ch.avatarUrl
-        ? '<img src="' + esc(ch.avatarUrl) + '" alt="" data-fallback="' + initials + '" />'
+      const safeAvatar = ch.role === 'user'
+        ? (isBotCharAvatarUrl(ch.avatarUrl) ? '' : ch.avatarUrl)
+        : ch.role === 'bot'
+        ? (isUserAvatarUrl(ch.avatarUrl) ? '' : ch.avatarUrl)
+        : ch.avatarUrl;
+      const av = safeAvatar
+        ? '<img src="' + esc(safeAvatar) + '" alt="" data-fallback="' + initials + '" />'
         : initials;
+      const refCfg = getCharRefConfigSync(ch);
+      const refCount = countCharRefImages(refCfg);
+      const refBadge = refCfg.enabled && refCount > 0
+        ? '<span class="op4-badge-ref">Réf. ' + refCount + '</span>'
+        : '';
       return '<button type="button" class="op4-char-card" data-open-char="' + esc(ch.id) + '">' +
         '<div class="op4-char-left">' +
         '<div class="op4-avatar">' + av + '</div>' +
-        '<div class="op4-char-meta"><div class="op4-char-name">' + esc(ch.name) + '</div><div class="op4-char-desc">' + esc(sub) + (ch.outfitTags ? ' · tenue' : '') + (ch.extraNegatives ? ' · négatif' : '') + '</div></div>' +
+        '<div class="op4-char-meta"><div class="op4-char-name">' + esc(ch.name) + refBadge + '</div><div class="op4-char-desc">' + esc(sub) + (ch.outfitTags ? ' · tenue' : '') + (ch.extraNegatives ? ' · négatif' : '') + '</div></div>' +
         '</div><span class="op4-chevron">›</span></button>';
     };
 
@@ -3249,16 +4285,17 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.5.0 ===',
+        '=== Rapport Opus Pro 4.6.0 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
         'Modèle NovelAI: ' + (s.model || '-'),
+        'Mode réf.: ' + (s.referenceMode === 'multi_precise' ? 'Images (Precise Reference)' : 'Texte uniquement (0 Anlas)'),
         'Images sauvegardées: ' + galleryStats.images + ' (sur ' + galleryStats.messages + ' message(s))',
         'Auto-illustration: ' + (state.autoIllustrate ? 'Oui' : 'Non'),
         'Auto-décor: ' + (s.autoBackgroundEnabled ? 'Oui' : 'Non'),
-        'Persona: ' + (userChar?.name || 'absent') + ' | Avatar: ' + (userChar?.avatarUrl ? 'OK' : 'MANQUANT'),
-        'Bot: ' + (botChar?.name || 'absent') + ' | Avatar: ' + (botChar?.avatarUrl ? 'OK' : 'MANQUANT'),
+        'Persona: ' + (userChar?.name || 'absent') + ' | Avatar: ' + (userChar?.avatarUrl || 'MANQUANT'),
+        'Bot: ' + (botChar?.name || 'absent') + ' | Avatar: ' + (botChar?.avatarUrl || 'MANQUANT'),
         'Persos enregistrés: ' + state.characters.length,
         'Dernier décor: ' + (lastBgPreview?.name || 'aucun'),
         '',
@@ -3268,14 +4305,21 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       return lines.join('\\n');
     };
 
+    const filteredGallery = galleryItemsCache.filter(it => {
+      if (galleryFilter === 'background') return it.meta?.kind === 'background';
+      if (galleryFilter === 'scene') return it.meta?.kind !== 'background';
+      return true;
+    });
+
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.5</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + state.characters.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.6</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + state.characters.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
       '<div class="op4-tabs">' +
       '<button type="button" class="op4-tab ' + (activeTab === 'gen' ? 'active' : '') + '" data-tab="gen">Scène</button>' +
+      '<button type="button" class="op4-tab ' + (activeTab === 'gallery' ? 'active' : '') + '" data-tab="gallery">Images</button>' +
       '<button type="button" class="op4-tab ' + (activeTab === 'chars' ? 'active' : '') + '" data-tab="chars">Persos</button>' +
       '<button type="button" class="op4-tab ' + (activeTab === 'bg' ? 'active' : '') + '" data-tab="bg">Décor</button>' +
       '<button type="button" class="op4-tab ' + (activeTab === 'style' ? 'active' : '') + '" data-tab="style">Style</button>' +
@@ -3296,18 +4340,40 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         '<div class="op4-section">' +
         '<button type="button" id="op4_btn_illustrate" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>' + (isBusy ? 'Création en cours…' : 'Illustrer le dernier message') + '</button>' +
         '<button type="button" id="op4_btn_quick_bg" class="op4-btn op4-btn-quiet op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Changer ou créer le décor</button>' +
-        '<div class="op4-hint">Touche une image dans le chat pour l’ouvrir en grand et voir son prompt exact.</div>' +
+        '<div class="op4-hint">Touche une image dans le chat ou dans « Images » pour voir son prompt exact, la télécharger ou la supprimer.</div>' +
         '</div>' +
         '<div class="op4-section">' +
         '<div class="op4-section-title">Réglages essentiels</div>' +
         '<label class="op4-field"><span>Token NovelAI (API)</span><input id="op4_token" type="password" class="op4-input op4-mono" placeholder="pst-..." value="' + esc(state.novelToken) + '" /></label>' +
         '<label class="op4-field"><span>Mode de référence</span><select id="op4_ref_mode" class="op4-select">' +
-        '<option value="tags_only" ' + (s.referenceMode !== 'multi_precise' ? 'selected' : '') + '>0 Anlas — Prompts Character natifs</option>' +
+        '<option value="tags_only" ' + (s.referenceMode !== 'multi_precise' ? 'selected' : '') + '>0 Anlas — Texte uniquement (sans images de réf.)</option>' +
         '<option value="multi_precise" ' + (s.referenceMode === 'multi_precise' ? 'selected' : '') + '>Images de référence (+5 Anlas / réf.)</option>' +
         '</select></label>' +
         '<label class="op4-check"><input type="checkbox" id="op4_auto_illus" ' + (state.autoIllustrate ? 'checked' : '') + ' /><span>Illustrer chaque nouvelle réponse</span></label>' +
         '<label class="op4-check"><input type="checkbox" id="op4_auto_npc" ' + (s.autoDetectNpc ? 'checked' : '') + ' /><span>Proposer de créer les nouveaux NPC</span></label>' +
         '<button type="button" id="op4_save_gen" class="op4-btn op4-btn-full">Enregistrer</button>' +
+        '</div>'
+      ) : '') +
+
+      (activeTab === 'gallery' ? (
+        '<div class="op4-section">' +
+        '<div class="op4-section-head"><span class="op4-section-title">Images générées (' + galleryItemsCache.length + ')</span><button type="button" id="op4_gal_refresh" class="op4-btn op4-btn-sm op4-btn-quiet">Actualiser</button></div>' +
+        '<div class="op4-gal-filters">' +
+        '<button type="button" class="op4-gal-filter ' + (galleryFilter === 'all' ? 'active' : '') + '" data-gal-filter="all">Toutes</button>' +
+        '<button type="button" class="op4-gal-filter ' + (galleryFilter === 'scene' ? 'active' : '') + '" data-gal-filter="scene">Scènes</button>' +
+        '<button type="button" class="op4-gal-filter ' + (galleryFilter === 'background' ? 'active' : '') + '" data-gal-filter="background">Décors</button>' +
+        '</div>' +
+        (filteredGallery.length
+          ? '<div class="op4-gal-grid">' + filteredGallery.map((it, idx) =>
+              '<button type="button" class="op4-gal-tile" data-gal-idx="' + idx + '">' +
+              '<img src="' + esc(it.dataUrl) + '" loading="lazy" alt="" />' +
+              (it.meta?.kind === 'background'
+                ? '<span class="op4-gal-badge">Décor</span>'
+                : (it.versionTotal > 1 ? '<span class="op4-gal-badge">v' + (it.versionIndex + 1) + '/' + it.versionTotal + '</span>' : '')) +
+              '</button>'
+            ).join('') + '</div>'
+          : '<div class="op4-gal-empty">' + (galleryLoaded ? 'Aucune image sauvegardée dans cette catégorie.' : 'Chargement de ta galerie…') + '</div>') +
+        '<div class="op4-hint">Toutes les images sont gardées sur ton téléphone même après fermeture de SillyTavern. Touche une image pour voir ses prompts, copier, télécharger ou supprimer.</div>' +
         '</div>'
       ) : '') +
 
@@ -3498,7 +4564,29 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         activeTab = btn.getAttribute('data-tab');
         uiStatus = null;
         if (activeTab === 'diag') refreshGalleryStats().then(() => renderPanel());
+        if (activeTab === 'gallery') galleryGetAllImages().then(() => renderPanel());
+        if (activeTab === 'chars') loadAllCharRefsToCache().then(() => renderPanel());
         renderPanel();
+      };
+    });
+
+    // Images générées tab bindings
+    root.querySelector('#op4_gal_refresh')?.addEventListener('click', async () => {
+      await galleryGetAllImages();
+      renderPanel();
+    });
+    root.querySelectorAll('[data-gal-filter]').forEach(btn => {
+      btn.onclick = () => {
+        galleryFilter = btn.getAttribute('data-gal-filter') || 'all';
+        renderPanel();
+      };
+    });
+    root.querySelectorAll('[data-gal-idx]').forEach(btn => {
+      btn.onclick = () => {
+        const idx = Number(btn.getAttribute('data-gal-idx'));
+        const entry = filteredGallery[idx];
+        if (!entry) return;
+        openGalleryImageDetail(entry, () => renderPanel());
       };
     });
 
@@ -3784,6 +4872,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     }
 
     // Immediate restore pass on boot (covers Android tab reloads!)
+    loadAllCharRefsToCache().catch(() => {});
     refreshGalleryStats().catch(() => {});
     setTimeout(() => restoreImagesForVisibleChat().catch(() => {}), 350);
     setTimeout(() => restoreImagesForVisibleChat().catch(() => {}), 1400);
@@ -3800,26 +4889,42 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   }, 400);
 
   globalThis[MODULE_KEY] = {
-    version: '4.5.0',
+    version: '4.6.0',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     restoreImagesForVisibleChat,
     refreshGalleryStats,
+    galleryGetAllImages,
     syncBotAndPersona,
+    resolvePersonaAvatarUrl,
+    resolveBotAvatarUrl,
+    getCharRefKey,
+    loadCharRefConfig,
+    saveCharRefConfig,
+    resolveSelectedRefForCharacter,
+    preparePreciseRefPngDataUrl,
     buildNovelPayload,
     generateBackground,
     analyzeAndMaybeUpdateBackground,
     analyzeCharacterSheetDeep,
     openCharacterEditor,
     openPromptInspector,
+    openGalleryImageDetail,
   };
 })();
 `;
 
-  const readmeFr = `# Opus Pro v4.5.0 — Extension SillyTavern
+  const readmeFr = `# Opus Pro v4.6.0 — Extension SillyTavern
 
 Extension autonome en français, conçue spécialement pour téléphone et **NovelAI Opus**.
 Inspirée par **aceeenvw/notsosillynotsoimages** & **0xl0cal/sillyimages** (licence **AGPL-3.0-only**).
+
+## Nouveautés v4.6.0
+
+- **Avatars Persona & Bot réparés** : la fiche Persona n’affiche plus l’image du bot (suppression du sélecteur \`#avatar_load_preview\` et séparation stricte \`/User Avatars/\` vs \`/characters/\`).
+- **Onglet « Images » (Images générées)** : galerie permanente (scènes + décors) conservée même après fermeture de SillyTavern. Touchez une image pour voir le prompt positif, négatif, les prompts des personnages, le modèle, les réglages, le seed et la date, avec boutons **Copier le prompt**, **Télécharger** et **Supprimer**.
+- **Images de référence par personnage en sections nommées** : importez plusieurs images dans des sections nommées (ex. *Humain*, *Transformation*), stockées séparément pour chaque Bot, Persona et NPC dans IndexedDB. Choisissez l’image active sans supprimer les autres, activez/désactivez facilement, basculez en mode texte seul (0 Anlas), et laissez le modèle choisir la bonne section automatiquement.
+- **Precise Reference V4.5 & V5 vérifié** : recadrage/padding PNG automatique (\`1024×1536\`, \`1536×1024\` ou \`1472×1472\`), fidélité inversée correctement (\`1 - fidelity\`), envoi JSON (V4.5) et \`multipart/form-data\` + \`director_reference_images_cached\` (V5).
 
 ## Nouveautés v4.5.0
 

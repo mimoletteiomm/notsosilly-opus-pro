@@ -1,7 +1,14 @@
-# Opus Pro v4.5.0 — Extension SillyTavern
+# Opus Pro v4.6.0 — Extension SillyTavern
 
 Extension autonome en français, conçue spécialement pour téléphone et **NovelAI Opus**.
 Inspirée par **aceeenvw/notsosillynotsoimages** & **0xl0cal/sillyimages** (licence **AGPL-3.0-only**).
+
+## Nouveautés v4.6.0
+
+- **Avatars Persona & Bot réparés** : la fiche Persona n’affiche plus l’image du bot (suppression du sélecteur `#avatar_load_preview` et séparation stricte `/User Avatars/` vs `/characters/`).
+- **Onglet « Images » (Images générées)** : galerie permanente (scènes + décors) conservée même après fermeture de SillyTavern. Touchez une image pour voir le prompt positif, négatif, les prompts des personnages, le modèle, les réglages, le seed et la date, avec boutons **Copier le prompt**, **Télécharger** et **Supprimer**.
+- **Images de référence par personnage en sections nommées** : importez plusieurs images dans des sections nommées (ex. *Humain*, *Transformation*), stockées séparément pour chaque Bot, Persona et NPC dans IndexedDB. Choisissez l’image active sans supprimer les autres, activez/désactivez facilement, basculez en mode texte seul (0 Anlas), et laissez le modèle choisir la bonne section automatiquement.
+- **Precise Reference V4.5 & V5 vérifié** : recadrage/padding PNG automatique (`1024×1536`, `1536×1024` ou `1472×1472`), fidélité inversée correctement (`1 - fidelity`), envoi JSON (V4.5) et `multipart/form-data` + `director_reference_images_cached` (V5).
 
 ## Nouveautés v4.5.0
 
