@@ -334,6 +334,30 @@ export function StyleNovelView({
           </div>
         </div>
 
+        <div className="space-y-3">
+          <label className="inline-flex items-center gap-2 text-xs text-[#E6E9EF] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={settings.backgroundKeepMainArtist !== false}
+              onChange={(e) => onChangeSettings({ backgroundKeepMainArtist: e.target.checked })}
+              className="accent-[#E09F3E]"
+            />
+            Utiliser le même artiste que les personnages pour les backgrounds
+          </label>
+          {settings.backgroundKeepMainArtist === false && (
+            <label className="block space-y-1.5 text-xs text-[#B5BECC]">
+              <span>Artiste / préfixe propre aux backgrounds</span>
+              <textarea
+                rows={2}
+                value={settings.backgroundArtistPrefix || ''}
+                onChange={(e) => onChangeSettings({ backgroundArtistPrefix: e.target.value })}
+                placeholder="ex: 0.9::artist:autre_artiste::, very aesthetic, masterpiece, no text"
+                className="w-full rounded-lg bg-[#0E1116] border border-[#242A35] px-3.5 py-2 font-mono text-xs text-[#E6E9EF] focus:outline-none focus:border-[#E09F3E]"
+              />
+            </label>
+          )}
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <label className="space-y-1.5 text-xs text-[#B5BECC]">
             <span>Format des backgrounds</span>

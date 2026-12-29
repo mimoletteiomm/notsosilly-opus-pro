@@ -1,0 +1,2225 @@
+import fs from 'fs';
+import path from 'path';
+import type { StudioConfig } from '../src/types';
+
+export interface ExtensionPatchInfo {
+  id: string;
+  title: string;
+  target: string;
+  applied: boolean;
+  summary: string;
+  beforeSnippet: string;
+  afterSnippet: string;
+}
+
+export function buildV4ExtensionFiles(config: StudioConfig): {
+  indexJs: string;
+  styleCss: string;
+  manifestJson: string;
+  readmeFr: string;
+  promptRulesMd: string;
+  configJson: string;
+  patches: ExtensionPatchInfo[];
+} {
+  const seedJson = JSON.stringify(config, null, 2);
+
+  const manifestJson = JSON.stringify(
+    {
+      display_name: '⊹ OPUS PRO v4 ⊹',
+      loading_order: 100,
+      requires: [],
+      optional: [],
+      js: 'index.js',
+      css: 'style.css',
+      author: 'mimoletteiomm (refonte inspirée de aceenvw & 0xl0cal)',
+      license: 'AGPL-3.0-only',
+      version: '4.0.0',
+      homePage: 'https://github.com/mimoletteiomm/notsosilly-opus-pro',
+      auto_update: false,
+      description:
+        'Extension SillyTavern refaite à zéro en français pour NovelAI Opus : détection auto Bot & Persona, fiches personnages cliquables avec prompt positif/négatif individuel (char_captions), inspecteur de prompt au clic sur chaque image, backgrounds dédiés avec artiste propre, détection NPC et proxy OpenAI/DeepSeek (sans erreur 405).',
+    },
+    null,
+    2
+  );
+
+  const styleCss = `/* =========================================================================
+ * OPUS PRO v4 — Interface mobile-first refaite à zéro (Français)
+ * Dark slate (#0E1116) · Surfaces (#151921) · Accent Ambre (#E09F3E)
+ * ========================================================================= */
+
+.op4-drawer .inline-drawer-content {
+  padding: 10px 4px 14px;
+}
+
+.op4-app {
+  background: #0e1116;
+  border: 1px solid #242a35;
+  border-radius: 14px;
+  padding: 12px;
+  color: #e6e9ef;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+}
+
+.op4-app *,
+.op4-modal *,
+.op4-lightbox * {
+  box-sizing: border-box;
+}
+
+.op4-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.op4-brand {
+  font-size: 15px;
+  font-weight: 700;
+  color: #e6e9ef;
+  letter-spacing: -0.01em;
+}
+
+.op4-sub {
+  font-size: 12px;
+  color: #8e98a8;
+  margin-top: 2px;
+}
+
+.op4-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+
+.op4-tab {
+  min-height: 42px;
+  padding: 6px 4px;
+  border-radius: 9px;
+  border: 1px solid #242a35;
+  background: #151921;
+  color: #9ba5b5;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.op4-tab.active {
+  background: #e09f3e;
+  border-color: #e09f3e;
+  color: #0e1116;
+}
+
+.op4-card {
+  background: #151921;
+  border: 1px solid #242a35;
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.op4-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #e6e9ef;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.op4-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: #a9b3c3;
+}
+
+.op4-input,
+.op4-textarea,
+.op4-select {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1px solid #2b3342;
+  background: #0e1116;
+  color: #e6e9ef;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+}
+
+.op4-textarea {
+  min-height: 68px;
+  resize: vertical;
+  line-height: 1.4;
+}
+
+.op4-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.op4-input:focus,
+.op4-textarea:focus,
+.op4-select:focus {
+  border-color: #e09f3e;
+}
+
+.op4-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  font-size: 13px;
+  color: #e6e9ef;
+  cursor: pointer;
+}
+
+.op4-check input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #e09f3e;
+  flex-shrink: 0;
+}
+
+.op4-grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.op4-btn {
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid #323b4a;
+  background: #1b202b;
+  color: #e6e9ef;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+
+.op4-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.op4-btn-primary {
+  background: #e09f3e;
+  border-color: #e09f3e;
+  color: #0e1116;
+}
+
+.op4-btn-danger {
+  background: rgba(248, 113, 113, 0.12);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #fca5a5;
+}
+
+.op4-btn-sm {
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+
+.op4-btn-full {
+  width: 100%;
+}
+
+.op4-status {
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.4;
+  border: 1px solid rgba(224, 159, 62, 0.35);
+  background: rgba(224, 159, 62, 0.12);
+  color: #f6dfaf;
+}
+
+.op4-status.ok {
+  border-color: rgba(34, 197, 94, 0.4);
+  background: rgba(34, 197, 94, 0.12);
+  color: #86efac;
+}
+
+.op4-status.err {
+  border-color: rgba(248, 113, 113, 0.4);
+  background: rgba(248, 113, 113, 0.12);
+  color: #fca5a5;
+}
+
+.op4-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #8e98a8;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+.op4-char-card {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #242a35;
+  background: #0e1116;
+  color: #e6e9ef;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  min-height: 58px;
+}
+
+.op4-char-card:hover,
+.op4-char-card:active {
+  border-color: #e09f3e;
+}
+
+.op4-char-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.op4-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  background: #1b202b;
+  border: 1px solid #2f3847;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #e09f3e;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.op4-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.op4-char-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.op4-char-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #e6e9ef;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.op4-char-desc {
+  font-size: 11px;
+  color: #8e98a8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.op4-chevron {
+  font-size: 16px;
+  color: #646e7e;
+  flex-shrink: 0;
+}
+
+/* Inline generated image inside chat */
+.op4-inline-wrap {
+  position: relative;
+  display: block;
+  margin: 10px 0;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #2b3342;
+  background: #0e1116;
+  max-width: 100%;
+}
+
+.op4-inline-img {
+  display: block;
+  width: 100%;
+  max-height: 75vh;
+  object-fit: contain;
+  cursor: zoom-in;
+  background: #0e1116;
+}
+
+.op4-inline-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #151921;
+  border-top: 1px solid #242a35;
+  font-size: 11px;
+  color: #8e98a8;
+}
+
+.op4-inline-bar-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.op4-inline-loading {
+  padding: 20px 14px;
+  text-align: center;
+  font-size: 13px;
+  color: #f6dfaf;
+  background: #151921;
+  border: 1px solid #2b3342;
+  border-radius: 12px;
+  margin: 8px 0;
+}
+
+/* Fullscreen Modal / Sheet (Character editor, NPC prompt, Prompt inspector) */
+.op4-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 99998;
+  background: rgba(8, 10, 14, 0.84);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+
+.op4-modal-sheet {
+  width: 100%;
+  max-width: 520px;
+  max-height: 92vh;
+  overflow-y: auto;
+  background: #151921;
+  border: 1px solid #2f3847;
+  border-radius: 16px;
+  padding: 16px;
+  color: #e6e9ef;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.op4-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid #242a35;
+  padding-bottom: 10px;
+}
+
+.op4-modal-head h3 {
+  margin: 0;
+  font-size: 16px;
+  color: #e6e9ef;
+}
+
+.op4-close-btn {
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 9px;
+  border: 1px solid #323b4a;
+  background: #0e1116;
+  color: #e6e9ef;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.op4-prompt-block {
+  background: #0e1116;
+  border: 1px solid #242a35;
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.op4-prompt-block-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #e09f3e;
+}
+
+.op4-prompt-block pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #e6e9ef;
+}
+
+/* Fullscreen Lightbox */
+.op4-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: rgba(6, 8, 12, 0.94);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px;
+  gap: 12px;
+}
+
+.op4-lightbox img {
+  max-width: 100%;
+  max-height: 76vh;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+.op4-lightbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.op4-bg-thumb {
+  width: 100%;
+  height: 110px;
+  border-radius: 9px;
+  object-fit: cover;
+  border: 1px solid #2b3342;
+}
+
+.op4-hint {
+  font-size: 11.5px;
+  color: #8e98a8;
+  line-height: 1.4;
+}
+`;
+
+  const indexJs = `/**
+ * OPUS PRO v4.0.0 — Extension SillyTavern refaite à zéro en français pour NovelAI Opus
+ * Inspiration API & licence AGPL-3.0-only : aceeenvw/notsosillynotsoimages & 0xl0cal/sillyimages
+ * - Détection automatique du Bot et de Mon Persona actifs dans SillyTavern
+ * - Fiches cliquables (Persona, Bot, NPCs) avec Prompt positif + Négatif individuels (NovelAI char_captions)
+ * - Visionneuse au clic sur chaque image générée + Inspecteur complet du prompt utilisé
+ * - Générateur de Background dédié (son propre artiste, son propre prompt, application directe + upload /api/backgrounds/upload)
+ * - Proxy Prompt Model compatible OpenAI/DeepSeek & Gemini (corrige définitivement l'erreur 405)
+ * - Détection automatique des nouveaux NPC
+ */
+
+(function () {
+  'use strict';
+
+  const MODULE_KEY = 'opus_pro_v4';
+  const STORAGE_KEY = 'opus_pro_v4_store';
+  const BG_CACHE_KEY = 'opus_pro_v4_bgs';
+  const PROMPT_STORE_KEY = 'opus_pro_v4_image_prompts';
+  const DEFAULT_SEED = ${seedJson};
+
+  const MUDDY_RE = /\\b(soft painterly shading|oil painting|painterly shading|muddy watercolor|thick impasto)\\b/gi;
+  const NSFW_DROP_NEG = new Set(['nude', 'nudity', 'nipples', 'explicit', 'sex', 'penis', 'erection', 'cum', 'bodily fluids']);
+  const GLOBAL_NEG = new Set(['bad hands', 'bad anatomy', 'extra fingers', 'extra arms', 'weird pose', 'extra digits', 'missing fingers', 'fused limbs']);
+  const STOP_WORDS = new Set([
+    'The','This','That','When','Where','What','With','From','Into','Over','Then','They','Their','There','Here','After','Before','While',
+    'Elle','Lui','Nous','Vous','Mais','Donc','Puis','Alors','Dans','Pour','Avec','Sans','Sous','Vers','Chez','Comme','Quand','Parce',
+    'Cette','Tout','Tous','Toute','Rien','Bien','Plus','Moins','Soudain','Bonjour','Merci','Oui','Non','Paris','Tokyo','Lyon','Londres',
+    'Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'
+  ]);
+
+  const NOVEL_SIZES = {
+    '1:1': [1024, 1024],
+    '2:3': [832, 1216],
+    '3:2': [1216, 832],
+    '3:4': [896, 1152],
+    '4:3': [1152, 896],
+    '4:5': [960, 1216],
+    '5:4': [1216, 960],
+    '9:16': [768, 1344],
+    '16:9': [1344, 768],
+  };
+
+  let state = loadState();
+  let activeTab = 'gen'; // 'gen' | 'chars' | 'bg' | 'style' | 'proxy'
+  let uiStatus = null; // { kind: 'info'|'ok'|'err', text: string }
+  let isBusy = false;
+  let lastBgPreview = null; // { name, dataUrl, prompt }
+  let promptHistory = loadPromptMap();
+
+  function splitTags(text) {
+    return String(text || '').split(',').map(t => t.trim()).filter(Boolean);
+  }
+
+  function dedupeTags(list) {
+    const seen = new Set();
+    return list.filter(item => {
+      const k = String(item || '').toLowerCase().trim();
+      if (!k || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function spacedX(count) {
+    if (count <= 1) return [0.5];
+    if (count === 2) return [0.32, 0.68];
+    if (count === 3) return [0.22, 0.5, 0.78];
+    const step = 0.72 / (count - 1);
+    return Array.from({ length: count }, (_, i) => Number((0.14 + step * i).toFixed(2)));
+  }
+
+  function getCtx() {
+    try {
+      return globalThis.SillyTavern?.getContext?.() || null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function loadPromptMap() {
+    try {
+      return JSON.parse(localStorage.getItem(PROMPT_STORE_KEY) || '{}') || {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function savePromptRecord(id, meta) {
+    promptHistory[id] = meta;
+    const keys = Object.keys(promptHistory);
+    if (keys.length > 60) {
+      keys.slice(0, keys.length - 60).forEach(k => delete promptHistory[k]);
+    }
+    try {
+      localStorage.setItem(PROMPT_STORE_KEY, JSON.stringify(promptHistory));
+    } catch (_) {}
+  }
+
+  function defaultState() {
+    const s = DEFAULT_SEED.settings || {};
+    return {
+      enabled: true,
+      autoIllustrate: false,
+      novelToken: '',
+      novelEndpoint: 'https://image.novelai.net',
+      proxyProtocol: s.proxyProtocol || 'auto',
+      proxyUrl: '',
+      proxyKey: '',
+      proxyModel: '',
+      settings: {
+        model: s.model || 'nai-diffusion-4-5-full',
+        steps: s.steps ?? 28,
+        promptGuidance: s.promptGuidance ?? 5,
+        guidanceRescale: s.guidanceRescale ?? 0,
+        ucPreset: s.ucPreset ?? 0,
+        sampler: s.sampler || 'k_euler_ancestral',
+        noiseSchedule: s.noiseSchedule || 'karras',
+        defaultRatio: s.defaultRatio || '2:3',
+        positivePrefix: s.positivePrefix || '0.85::artist:angrymiloras::, very aesthetic, masterpiece, no text',
+        negativePrompt: s.negativePrompt || 'worst quality, bad quality, very displeasing, lowres, bad anatomy, bad proportions, bad face, bad hands, deformed, extra digits, missing fingers, fused limbs, blurry, bad eyes, messy eyes, asymmetrical eyes, cross-eyed, poorly drawn eyes, blurry eyes',
+        lockStyleIgnoreLlm: s.lockStyleIgnoreLlm !== false,
+        stripMuddyPainterlyTags: s.stripMuddyPainterlyTags !== false,
+        deduplicateLighting: s.deduplicateLighting !== false,
+        referenceMode: s.referenceMode || 'tags_only',
+        autoDetectNpc: s.autoDetectNpc !== false,
+        autoBackgroundEnabled: s.autoBackgroundEnabled !== false,
+        backgroundRatio: s.backgroundRatio || '16:9',
+        backgroundKeepMainArtist: s.backgroundKeepMainArtist !== false,
+        backgroundArtistPrefix: s.backgroundArtistPrefix || s.positivePrefix || '0.85::artist:angrymiloras::, very aesthetic, masterpiece, no text',
+        backgroundStyleSuffix: s.backgroundStyleSuffix || 'no humans, scenery, detailed background',
+        backgroundNegativeExtra: s.backgroundNegativeExtra || '1girl, 1boy, people, character, silhouette, crowd, text, watermark',
+        customPromptRules: s.customPromptRules || '',
+      },
+      characters: structuredClone(DEFAULT_SEED.characters || []),
+      backgrounds: structuredClone(DEFAULT_SEED.backgrounds || []),
+    };
+  }
+
+  function loadState() {
+    const base = defaultState();
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return base;
+      const parsed = JSON.parse(raw);
+      return {
+        ...base,
+        ...parsed,
+        settings: { ...base.settings, ...(parsed.settings || {}) },
+        characters: Array.isArray(parsed.characters) ? parsed.characters : base.characters,
+        backgrounds: Array.isArray(parsed.backgrounds) ? parsed.backgrounds : base.backgrounds,
+      };
+    } catch (_) {
+      return base;
+    }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (_) {}
+  }
+
+  function setStatus(kind, text) {
+    uiStatus = text ? { kind, text } : null;
+    renderPanel();
+  }
+
+  // -------------------------------------------------------------------------
+  // 1. AUTO-DETECTION DU BOT ET DE MON PERSONA ACTIFS DANS SILLYTAVERN
+  // -------------------------------------------------------------------------
+  function extractShortVisualHint(rawText) {
+    const text = String(rawText || '').replace(/\\s+/g, ' ').trim();
+    if (!text) return '';
+    return text.slice(0, 260);
+  }
+
+  function syncBotAndPersona(forceOverwriteDesc = false) {
+    const ctx = getCtx();
+    if (!ctx) return { changed: false, botName: '', personaName: '' };
+
+    let changed = false;
+
+    // Detect active User Persona
+    const personaName = String(ctx.name1 || 'User').trim();
+    const personaDesc =
+      ctx.powerUserSettings?.persona_description ||
+      document.getElementById('persona_description')?.value ||
+      '';
+    const userAvatarId = ctx.user_avatar || globalThis.user_avatar || '';
+    const personaAvatarUrl = userAvatarId ? '/User Avatars/' + encodeURIComponent(userAvatarId) : '';
+
+    let userChar = state.characters.find(c => c.role === 'user');
+    if (!userChar) {
+      userChar = {
+        id: 'user-auto',
+        role: 'user',
+        name: personaName,
+        aliases: personaName,
+        origin: 'oc',
+        series: '',
+        canonicalTag: '',
+        genderTag: '1girl',
+        appearanceTags: '',
+        defaultHairstyle: 'loose hair, natural bangs',
+        outfitTags: '',
+        extraNegatives: '',
+        hairColorGroup: '',
+        skinColorTag: '',
+        customX: null,
+        preciseRefEnabled: false,
+        preciseRefStrength: 0.85,
+        preciseRefFidelity: 0.85,
+        preciseRefDataUrl: '',
+        alwaysSend: true,
+        avatarUrl: personaAvatarUrl,
+        sourceDesc: personaDesc,
+      };
+      state.characters.unshift(userChar);
+      changed = true;
+    } else {
+      if (userChar.name !== personaName && personaName && personaName !== 'User') {
+        userChar.name = personaName;
+        const aliases = dedupeTags([personaName, ...splitTags(userChar.aliases)]);
+        userChar.aliases = aliases.join(', ');
+        changed = true;
+      }
+      if (personaAvatarUrl && userChar.avatarUrl !== personaAvatarUrl) {
+        userChar.avatarUrl = personaAvatarUrl;
+        changed = true;
+      }
+      if (personaDesc && (forceOverwriteDesc || !userChar.sourceDesc)) {
+        userChar.sourceDesc = personaDesc;
+        if (forceOverwriteDesc || !userChar.appearanceTags) {
+          userChar.appearanceTags = extractShortVisualHint(personaDesc);
+        }
+        changed = true;
+      }
+    }
+
+    // Detect active Bot Character
+    const charIndex = Number(ctx.characterId);
+    const card = Number.isInteger(charIndex) && ctx.characters?.[charIndex] ? ctx.characters[charIndex] : null;
+    const botName = String(card?.name || ctx.name2 || '').trim();
+    const botDesc = [card?.description, card?.personality].filter(Boolean).join(' ').trim();
+    const botAvatarUrl = card?.avatar ? '/characters/' + encodeURIComponent(card.avatar) : '';
+
+    if (botName) {
+      let botChar = state.characters.find(c => c.role === 'bot');
+      if (!botChar) {
+        botChar = {
+          id: 'bot-auto',
+          role: 'bot',
+          name: botName,
+          aliases: botName,
+          origin: 'oc',
+          series: '',
+          canonicalTag: '',
+          genderTag: '1boy',
+          appearanceTags: extractShortVisualHint(botDesc),
+          defaultHairstyle: '',
+          outfitTags: '',
+          extraNegatives: '',
+          hairColorGroup: '',
+          skinColorTag: '',
+          customX: null,
+          preciseRefEnabled: false,
+          preciseRefStrength: 0.85,
+          preciseRefFidelity: 0.85,
+          preciseRefDataUrl: '',
+          alwaysSend: true,
+          avatarUrl: botAvatarUrl,
+          sourceDesc: botDesc,
+        };
+        const userIdx = state.characters.findIndex(c => c.role === 'user');
+        state.characters.splice(userIdx >= 0 ? userIdx + 1 : 0, 0, botChar);
+        changed = true;
+      } else {
+        const switchedBot = botChar.name.toLowerCase() !== botName.toLowerCase();
+        if (switchedBot) {
+          botChar.name = botName;
+          botChar.aliases = botName;
+          botChar.avatarUrl = botAvatarUrl;
+          botChar.sourceDesc = botDesc;
+          if (!botChar.userEdited) {
+            botChar.appearanceTags = extractShortVisualHint(botDesc);
+          }
+          changed = true;
+        } else {
+          if (botAvatarUrl && botChar.avatarUrl !== botAvatarUrl) {
+            botChar.avatarUrl = botAvatarUrl;
+            changed = true;
+          }
+          if (botDesc && (forceOverwriteDesc || !botChar.sourceDesc)) {
+            botChar.sourceDesc = botDesc;
+            if (forceOverwriteDesc || !botChar.appearanceTags) {
+              botChar.appearanceTags = extractShortVisualHint(botDesc);
+            }
+            changed = true;
+          }
+        }
+      }
+    }
+
+    if (changed) saveState();
+    return { changed, botName, personaName };
+  }
+
+  // -------------------------------------------------------------------------
+  // 2. CONSTRUCTION DU PAYLOAD NOVELAI V4.5 / V5 (CHARACTER CAPTIONS + COORDS)
+  // -------------------------------------------------------------------------
+  function findCharacterByName(name) {
+    const needle = String(name || '').toLowerCase().trim();
+    if (!needle) return null;
+    return state.characters.find(c => {
+      if (c.name.toLowerCase().trim() === needle) return true;
+      return splitTags(c.aliases).some(a => a.toLowerCase() === needle);
+    }) || null;
+  }
+
+  function buildCharPositive(sheet, castItem) {
+    const parts = [];
+    if (sheet) {
+      if (sheet.origin === 'known_anime_game' && sheet.canonicalTag) {
+        parts.push(...splitTags(sheet.canonicalTag));
+      }
+      parts.push(...splitTags(sheet.appearanceTags));
+      const hair = castItem?.hair || sheet.defaultHairstyle;
+      if (hair) parts.push(...splitTags(hair));
+      const isUndressed = /\\b(completely nude|naked|nude)\\b/i.test(castItem?.tags || '');
+      if (!isUndressed && sheet.outfitTags) parts.push(...splitTags(sheet.outfitTags));
+    }
+    if (castItem?.tags) parts.push(...splitTags(castItem.tags));
+    return dedupeTags(parts).join(', ');
+  }
+
+  function buildCharNegative(sheet, castItem, otherSheets, isClose, posText) {
+    const posLower = String(posText || '').toLowerCase();
+    let negs = [
+      ...splitTags(sheet?.extraNegatives || ''),
+      ...splitTags(castItem?.undesired || ''),
+    ].filter(t => !GLOBAL_NEG.has(t.toLowerCase()));
+
+    if (/\\b(completely nude|naked)\\b/i.test(posLower)) {
+      negs.push('clothed', 'shirt', 't-shirt', 'pants', 'underwear');
+    }
+
+    if (isClose) {
+      const partnerColors = new Set();
+      otherSheets.forEach(o => {
+        if (!o) return;
+        if (o.hairColorGroup) partnerColors.add(o.hairColorGroup.toLowerCase().trim());
+        if (o.skinColorTag) partnerColors.add(o.skinColorTag.toLowerCase().trim());
+      });
+      negs = negs.filter(t => !partnerColors.has(t.toLowerCase()));
+    }
+
+    negs = negs.filter(t => !posLower.includes(t.toLowerCase()));
+    return dedupeTags(negs).join(', ');
+  }
+
+  function buildNovelPayload(instruction) {
+    const s = state.settings;
+    const rawPrompt = String(instruction?.prompt || '').trim();
+    const isPov = Boolean(instruction?.pov || /\\bpov\\b|first-person view/i.test(rawPrompt));
+    const isNsfw = Boolean(instruction?.nsfw || /\\b(nsfw|sex|penetration|missionary|cowgirl position|doggy style|completely nude)\\b/i.test(rawPrompt));
+    const isClose = Boolean(instruction?.close_contact || instruction?.closeContact || /embrace|hugging|kissing|cuddling|straddling/i.test(rawPrompt));
+
+    const prefixTags = splitTags(s.positivePrefix);
+    const cleanedPrompt = s.stripMuddyPainterlyTags !== false
+      ? rawPrompt.replace(MUDDY_RE, '')
+      : rawPrompt;
+    const llmStyle = s.lockStyleIgnoreLlm ? [] : splitTags(instruction?.style || '');
+    let baseTags = dedupeTags([...prefixTags, ...llmStyle, ...splitTags(cleanedPrompt)]);
+
+    if (s.deduplicateLighting !== false) {
+      const lightSeen = new Set();
+      baseTags = baseTags.filter(tag => {
+        if (!/lighting|light\\b/i.test(tag)) return true;
+        const sig = tag.toLowerCase().split(/\\s+/).sort().join(' ');
+        if (lightSeen.has(sig)) return false;
+        lightSeen.add(sig);
+        return true;
+      });
+    }
+
+    // Match characters in scene
+    const castList = Array.isArray(instruction?.cast) ? instruction.cast : [];
+    const matched = [];
+    if (castList.length > 0) {
+      for (const item of castList) {
+        const sheet = findCharacterByName(item.name);
+        if (isPov && sheet?.role === 'user') continue;
+        matched.push({ item, sheet });
+      }
+    } else {
+      const lower = rawPrompt.toLowerCase();
+      for (const sheet of state.characters) {
+        if (isPov && sheet.role === 'user') continue;
+        const names = [sheet.name, ...splitTags(sheet.aliases)].map(n => n.toLowerCase()).filter(Boolean);
+        const mentioned = names.some(n => new RegExp('\\\\b' + n.replace(/[.*+?^\${}()|[\\]\\\\]/g, '\\\\$&') + '\\\\b', 'i').test(lower));
+        if (sheet.alwaysSend || mentioned) {
+          matched.push({ item: { name: sheet.name, tags: '', hair: '', undesired: '' }, sheet });
+        }
+      }
+    }
+
+    const xs = spacedX(matched.length);
+    const charEntries = matched.map(({ item, sheet }, idx) => {
+      const pos = buildCharPositive(sheet, item);
+      const x = Number.isFinite(Number(item.x))
+        ? Number(item.x)
+        : Number.isFinite(Number(sheet?.customX)) && sheet?.customX !== null && sheet?.customX !== ''
+        ? Number(sheet.customX)
+        : (xs[idx] ?? 0.5);
+      const y = Number.isFinite(Number(item.y)) ? Number(item.y) : 0.5;
+      return {
+        name: sheet?.name || item.name || ('Perso ' + (idx + 1)),
+        sheet,
+        item,
+        pos,
+        x: Math.min(1, Math.max(0, x)),
+        y: Math.min(1, Math.max(0, y)),
+      };
+    }).filter(e => e.pos);
+
+    charEntries.forEach((entry, idx) => {
+      const others = charEntries.filter((_, oIdx) => oIdx !== idx).map(e => e.sheet);
+      entry.neg = buildCharNegative(entry.sheet, entry.item, others, isClose, entry.pos);
+    });
+
+    let negTags = splitTags(s.negativePrompt);
+    if (!isPov && charEntries.length >= 2 && !negTags.some(t => /looking at viewer/i.test(t))) {
+      negTags.push('looking at viewer');
+    }
+    if (isNsfw) {
+      negTags = negTags.filter(t => !NSFW_DROP_NEG.has(t.toLowerCase()));
+      if (!negTags.some(t => /censored bar/i.test(t))) negTags.push('censored bar', 'mosaic censoring');
+    }
+
+    const baseCaption = baseTags.join(', ');
+    const mainNegative = dedupeTags(negTags).join(', ');
+    const ratio = NOVEL_SIZES[instruction?.aspect_ratio] ? instruction.aspect_ratio : (s.defaultRatio || '2:3');
+    const [width, height] = NOVEL_SIZES[ratio] || [832, 1216];
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+    const useCoords = charEntries.length > 1;
+    const v5 = String(s.model || '').startsWith('nai-diffusion-5');
+
+    const charCaptions = charEntries.map(e => ({ char_caption: e.pos, centers: [{ x: e.x, y: e.y }] }));
+    const charNegCaptions = charEntries.map(e => ({ char_caption: e.neg, centers: [{ x: e.x, y: e.y }] }));
+
+    const request = {
+      action: 'generate',
+      input: baseCaption,
+      model: s.model || 'nai-diffusion-4-5-full',
+      parameters: {
+        params_version: 3,
+        width,
+        height,
+        n_samples: 1,
+        steps: Math.max(1, Math.min(50, Math.round(Number(s.steps) || 28))),
+        scale: Math.max(0, Math.min(10, Number(s.promptGuidance) ?? 5)),
+        cfg_rescale: Math.max(0, Math.min(1, Number(s.guidanceRescale) ?? 0)),
+        ucPreset: Math.max(0, Math.min(3, Math.round(Number(s.ucPreset) ?? 0))),
+        qualityToggle: false,
+        seed,
+        sampler: s.sampler || 'k_euler_ancestral',
+        noise_schedule: s.noiseSchedule || 'karras',
+        negative_prompt: mainNegative,
+        use_coords: useCoords,
+        v4_prompt: {
+          caption: { base_caption: baseCaption, char_captions: charCaptions },
+          use_coords: useCoords,
+          use_order: true,
+        },
+        v4_negative_prompt: {
+          caption: { base_caption: mainNegative, char_captions: charNegCaptions },
+        },
+      },
+    };
+
+    const meta = {
+      id: 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      kind: 'scene',
+      createdAt: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+      model: request.model,
+      ratio,
+      width,
+      height,
+      steps: request.parameters.steps,
+      scale: request.parameters.scale,
+      cfgRescale: request.parameters.cfg_rescale,
+      ucPreset: request.parameters.ucPreset,
+      seed,
+      mainPrompt: baseCaption,
+      mainNegative,
+      characters: charEntries.map(e => ({
+        name: e.name,
+        x: e.x,
+        y: e.y,
+        positive: e.pos,
+        negative: e.neg,
+      })),
+      instruction,
+    };
+
+    const preciseChars = s.referenceMode === 'multi_precise'
+      ? charEntries.map(e => e.sheet).filter(ch => ch?.preciseRefEnabled && ch?.preciseRefDataUrl).slice(0, 4)
+      : [];
+
+    return { request, meta, preciseChars, v5 };
+  }
+
+  async function sendNovelAIRequest(request, preciseChars, v5) {
+    const token = String(state.novelToken || '').trim();
+    if (!token) throw new Error('Token NovelAI manquant. Renseignez-le dans l’onglet Générer.');
+    const endpoint = String(state.novelEndpoint || 'https://image.novelai.net').replace(/\\/+$/, '');
+
+    let body = request;
+    let headers = {
+      Authorization: 'Bearer ' + token,
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    };
+
+    if (Array.isArray(preciseChars) && preciseChars.length > 0) {
+      if (v5) {
+        const blobs = [];
+        const cachedMeta = [];
+        for (let i = 0; i < preciseChars.length; i++) {
+          const res = await fetch(preciseChars[i].preciseRefDataUrl);
+          const blob = await res.blob();
+          const key = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
+          blobs.push(blob);
+          cachedMeta.push({ cache_secret_key: key, data: 'director_ref_' + i });
+        }
+        request.parameters.director_reference_images_cached = cachedMeta;
+        request.parameters.director_reference_descriptions = preciseChars.map(() => ({ caption: { base_caption: 'character', char_captions: [] }, legacy_uc: false }));
+        request.parameters.director_reference_information_extracted = preciseChars.map(() => 1);
+        request.parameters.director_reference_strength_values = preciseChars.map(r => Number(r.preciseRefStrength) || 0.85);
+        request.parameters.director_reference_secondary_strength_values = preciseChars.map(() => 0);
+        request.parameters.normalize_reference_strength_multiple = true;
+
+        const fd = new FormData();
+        fd.append('request', new Blob([JSON.stringify(request)], { type: 'application/json' }), 'blob');
+        blobs.forEach((b, i) => fd.append('director_ref_' + i, b, 'blob'));
+        body = fd;
+        headers = { Authorization: 'Bearer ' + token, Accept: 'application/json' };
+      } else {
+        request.parameters.director_reference_images = preciseChars.map(r => String(r.preciseRefDataUrl).split(',')[1] || '');
+        request.parameters.director_reference_descriptions = preciseChars.map(() => ({ caption: { base_caption: 'character', char_captions: [] }, legacy_uc: false }));
+        request.parameters.director_reference_information_extracted = preciseChars.map(() => 1);
+        request.parameters.director_reference_strength_values = preciseChars.map(r => Number(r.preciseRefStrength) || 0.85);
+        request.parameters.director_reference_secondary_strength_values = preciseChars.map(r => Math.max(0, 1 - (Number(r.preciseRefFidelity) || 0.85)));
+        request.parameters.normalize_reference_strength_multiple = true;
+      }
+    }
+
+    const res = await fetch(endpoint + '/ai/generate-image', {
+      method: 'POST',
+      headers,
+      body: body instanceof FormData ? body : JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const txt = await res.text().catch(() => '');
+      throw new Error('NovelAI HTTP ' + res.status + (txt ? ' — ' + txt.slice(0, 160) : ''));
+    }
+    const data = await res.json();
+    const b64 = data?.images?.[0]?.image;
+    if (typeof b64 !== 'string' || !b64.startsWith('iVBORw0KGgo')) {
+      throw new Error('NovelAI n’a pas renvoyé d’image PNG valide.');
+    }
+    return 'data:image/png;base64,' + b64;
+  }
+
+  // -------------------------------------------------------------------------
+  // 3. BACKGROUND DÉDIÉ (SON PROPRE ARTISTE + SON PROPRE PROMPT + APPLICATION DIRECTE)
+  // -------------------------------------------------------------------------
+  function applyChatBackgroundCss(dataUrl) {
+    const bg1 = document.getElementById('bg1');
+    if (bg1) {
+      bg1.style.backgroundImage = 'url("' + dataUrl + '")';
+      bg1.style.backgroundSize = 'cover';
+      bg1.style.backgroundPosition = 'center';
+    }
+    const bgCustom = document.getElementById('bg_custom');
+    if (bgCustom) {
+      bgCustom.style.backgroundImage = 'url("' + dataUrl + '")';
+      bgCustom.style.backgroundSize = 'cover';
+      bgCustom.style.backgroundPosition = 'center';
+    }
+  }
+
+  async function tryUploadBackgroundToST(dataUrl, filename) {
+    try {
+      const res = await fetch(dataUrl);
+      const blob = await res.blob();
+      const fd = new FormData();
+      fd.append('avatar', blob, filename);
+      fd.append('background', blob, filename);
+      const ctx = getCtx();
+      const hdrs = ctx?.getRequestHeaders ? { ...ctx.getRequestHeaders() } : (typeof globalThis.getRequestHeaders === 'function' ? { ...globalThis.getRequestHeaders() } : {});
+      delete hdrs['Content-Type'];
+      const up = await fetch('/api/backgrounds/upload', { method: 'POST', headers: hdrs, body: fd });
+      return up.ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function generateBackground({ name, prompt, saveToPresets = false }) {
+    const s = state.settings;
+    const cleanDesc = String(prompt || '').trim();
+    if (!cleanDesc) throw new Error('Décrivez le décor avant de générer.');
+
+    const artistPrefix = s.backgroundKeepMainArtist !== false ? s.positivePrefix : (s.backgroundArtistPrefix || s.positivePrefix);
+    const input = dedupeTags([
+      ...splitTags(artistPrefix),
+      ...splitTags(s.backgroundStyleSuffix || 'no humans, scenery, detailed background'),
+      ...splitTags(cleanDesc),
+    ]).join(', ');
+    const negative = dedupeTags([
+      ...splitTags(s.negativePrompt),
+      ...splitTags(s.backgroundNegativeExtra || '1girl, 1boy, people, character, text'),
+    ]).join(', ');
+
+    const ratio = NOVEL_SIZES[s.backgroundRatio] ? s.backgroundRatio : '16:9';
+    const [width, height] = NOVEL_SIZES[ratio];
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+    const request = {
+      action: 'generate',
+      input,
+      model: s.model || 'nai-diffusion-4-5-full',
+      parameters: {
+        params_version: 3,
+        width,
+        height,
+        n_samples: 1,
+        steps: Math.max(1, Math.min(50, Math.round(Number(s.steps) || 28))),
+        scale: Math.max(0, Math.min(10, Number(s.promptGuidance) ?? 5)),
+        cfg_rescale: Math.max(0, Math.min(1, Number(s.guidanceRescale) ?? 0)),
+        ucPreset: Math.max(0, Math.min(3, Math.round(Number(s.ucPreset) ?? 0))),
+        qualityToggle: false,
+        seed,
+        sampler: s.sampler || 'k_euler_ancestral',
+        noise_schedule: s.noiseSchedule || 'karras',
+        negative_prompt: negative,
+      },
+    };
+
+    const dataUrl = await sendNovelAIRequest(request, [], false);
+    applyChatBackgroundCss(dataUrl);
+
+    const slug = String(name || 'decor').toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 32) || 'decor';
+    const filename = 'opus_bg_' + slug + '.png';
+    const uploaded = await tryUploadBackgroundToST(dataUrl, filename);
+
+    // Save in chat cache so it persists on reload
+    try {
+      const ctx = getCtx();
+      const chatKey = ctx?.getCurrentChatId?.() || 'global';
+      const cache = JSON.parse(localStorage.getItem(BG_CACHE_KEY) || '{}');
+      cache[chatKey] = { name: name || slug, dataUrl, prompt: input };
+      localStorage.setItem(BG_CACHE_KEY, JSON.stringify(cache));
+    } catch (_) {}
+
+    const meta = {
+      id: 'bg_' + Date.now(),
+      kind: 'background',
+      createdAt: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+      model: request.model,
+      ratio,
+      width,
+      height,
+      steps: request.parameters.steps,
+      scale: request.parameters.scale,
+      cfgRescale: request.parameters.cfg_rescale,
+      ucPreset: request.parameters.ucPreset,
+      seed,
+      mainPrompt: input,
+      mainNegative: negative,
+      characters: [],
+      uploadedToST: uploaded,
+    };
+    savePromptRecord(meta.id, meta);
+    lastBgPreview = { id: meta.id, name: name || 'Décor actuel', dataUrl, prompt: input, meta };
+
+    if (saveToPresets) {
+      state.backgrounds.unshift({
+        id: 'bg-' + Date.now(),
+        name: name || 'Nouveau décor',
+        keywords: slug.replace(/_/g, ', '),
+        prompt: cleanDesc,
+        weather: '',
+        timeOfDay: '',
+      });
+      saveState();
+    }
+
+    renderPanel();
+    return { dataUrl, meta, uploaded };
+  }
+
+  function restoreChatBackground() {
+    try {
+      const ctx = getCtx();
+      const chatKey = ctx?.getCurrentChatId?.() || 'global';
+      const cache = JSON.parse(localStorage.getItem(BG_CACHE_KEY) || '{}');
+      if (cache[chatKey]?.dataUrl) {
+        applyChatBackgroundCss(cache[chatKey].dataUrl);
+        lastBgPreview = cache[chatKey];
+      }
+    } catch (_) {}
+  }
+
+  function detectMatchingBackgroundPreset(text) {
+    const lower = String(text || '').toLowerCase();
+    for (const preset of state.backgrounds) {
+      const kws = splitTags(preset.keywords).map(k => k.toLowerCase());
+      if (kws.some(kw => kw && lower.includes(kw))) return preset;
+    }
+    return null;
+  }
+
+  // -------------------------------------------------------------------------
+  // 4. PROXY PROMPT MODEL (COMPATIBLE OPENAI/DEEPSEEK & GEMINI — SANS 405)
+  // -------------------------------------------------------------------------
+  async function callProxyLLM(messages, isTest = false) {
+    const rawUrl = String(state.proxyUrl || '').trim().replace(/\\/+$/, '');
+    const apiKey = String(state.proxyKey || '').trim();
+    const model = String(state.proxyModel || '').trim();
+    if (!rawUrl || !apiKey || !model) {
+      throw new Error('Remplissez URL, clé API et modèle dans l’onglet Proxy.');
+    }
+
+    const base = rawUrl
+      .replace(/\\/v1\\/chat\\/completions$/i, '')
+      .replace(/\\/chat\\/completions$/i, '')
+      .replace(/\\/v1beta\\/models\\/.+:generateContent$/i, '')
+      .replace(/\\/v1beta\\/models$/i, '')
+      .replace(/\\/v1beta$/i, '')
+      .replace(/\\/v1$/i, '');
+
+    const proto = state.proxyProtocol || 'auto';
+    const tryOpenAI = async () => {
+      const urls = Array.from(new Set([
+        /\\/chat\\/completions$/i.test(rawUrl) ? rawUrl : '',
+        base + '/v1/chat/completions',
+        base + '/chat/completions',
+      ].filter(Boolean)));
+      let lastErr = null;
+      for (const target of urls) {
+        const res = await fetch(target, {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model,
+            messages,
+            max_tokens: isTest ? 20 : 1800,
+            temperature: isTest ? 0 : 0.7,
+          }),
+        });
+        if (!res.ok) {
+          const txt = await res.text().catch(() => '');
+          lastErr = new Error('OpenAI HTTP ' + res.status + (txt ? ' — ' + txt.slice(0, 160) : ''));
+          if ([404, 405].includes(res.status)) continue;
+          throw lastErr;
+        }
+        const data = await res.json();
+        const text = data?.choices?.[0]?.message?.content ?? data?.choices?.[0]?.text ?? '';
+        return { text: String(text || ''), protocol: 'OpenAI-compatible', endpoint: target };
+      }
+      throw lastErr || new Error('Aucune route OpenAI valide trouvée.');
+    };
+
+    const tryGemini = async () => {
+      const target = base + '/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+      const isGoogle = /generativelanguage\\.googleapis\\.com/i.test(base);
+      const headers = isGoogle
+        ? { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' }
+        : { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' };
+      const contents = messages
+        .filter(m => m.role !== 'system')
+        .map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
+      const sysText = messages.filter(m => m.role === 'system').map(m => m.content).join('\\n\\n');
+      const body = { contents, ...(sysText ? { systemInstruction: { parts: [{ text: sysText }] } } : {}) };
+      const res = await fetch(target, { method: 'POST', headers, body: JSON.stringify(body) });
+      if (!res.ok) {
+        const txt = await res.text().catch(() => '');
+        const err = new Error('Gemini HTTP ' + res.status + (txt ? ' — ' + txt.slice(0, 160) : ''));
+        err.status = res.status;
+        throw err;
+      }
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+      return { text, protocol: 'Gemini', endpoint: target };
+    };
+
+    if (proto === 'openai') return tryOpenAI();
+    if (proto === 'gemini') return tryGemini();
+    // Auto: try OpenAI first (fixes 405 on DeepSeek/proxies immediately!), then Gemini
+    try {
+      return await tryOpenAI();
+    } catch (err) {
+      try {
+        return await tryGemini();
+      } catch (_) {
+        throw err;
+      }
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 5. AFFICHAGE INLINE DANS LE CHAT + LIGHTBOX + INSPECTEUR DE PROMPT
+  // -------------------------------------------------------------------------
+  function renderInlineImageCard(dataUrl, meta, targetEl) {
+    const wrap = document.createElement('div');
+    wrap.className = 'op4-inline-wrap';
+    wrap.dataset.op4Id = meta.id;
+
+    const img = document.createElement('img');
+    img.className = 'op4-inline-img';
+    img.src = dataUrl;
+    img.alt = 'Illustration générée';
+    img.onclick = () => openLightbox(dataUrl, meta, img, wrap);
+
+    const bar = document.createElement('div');
+    bar.className = 'op4-inline-bar';
+    bar.innerHTML = '<span>' + esc(meta.ratio) + ' · ' + esc(meta.characters.length) + ' perso(s)</span>';
+
+    const btns = document.createElement('div');
+    btns.className = 'op4-inline-bar-btns';
+
+    const viewBtn = document.createElement('button');
+    viewBtn.type = 'button';
+    viewBtn.className = 'op4-btn op4-btn-sm';
+    viewBtn.textContent = 'Voir prompt';
+    viewBtn.onclick = () => openPromptInspector(meta);
+
+    const regenBtn = document.createElement('button');
+    regenBtn.type = 'button';
+    regenBtn.className = 'op4-btn op4-btn-sm';
+    regenBtn.textContent = 'Régénérer';
+    regenBtn.onclick = async () => {
+      regenBtn.disabled = true;
+      regenBtn.textContent = '…';
+      try {
+        const built = buildNovelPayload(meta.instruction || { prompt: meta.mainPrompt });
+        const newUrl = await sendNovelAIRequest(built.request, built.preciseChars, built.v5);
+        savePromptRecord(built.meta.id, built.meta);
+        img.src = newUrl;
+        img.onclick = () => openLightbox(newUrl, built.meta, img, wrap);
+        viewBtn.onclick = () => openPromptInspector(built.meta);
+      } catch (e) {
+        if (globalThis.toastr) globalThis.toastr.error(e.message, 'Opus Pro v4');
+      } finally {
+        regenBtn.disabled = false;
+        regenBtn.textContent = 'Régénérer';
+      }
+    };
+
+    btns.appendChild(viewBtn);
+    btns.appendChild(regenBtn);
+    bar.appendChild(btns);
+    wrap.appendChild(img);
+    wrap.appendChild(bar);
+    targetEl.replaceWith(wrap);
+  }
+
+  function openLightbox(dataUrl, meta, imgEl, wrapEl) {
+    document.querySelector('.op4-lightbox')?.remove();
+    const box = document.createElement('div');
+    box.className = 'op4-lightbox';
+
+    const img = document.createElement('img');
+    img.src = dataUrl;
+
+    const actions = document.createElement('div');
+    actions.className = 'op4-lightbox-actions';
+
+    const promptBtn = document.createElement('button');
+    promptBtn.type = 'button';
+    promptBtn.className = 'op4-btn op4-btn-primary';
+    promptBtn.textContent = 'Voir le prompt';
+    promptBtn.onclick = () => openPromptInspector(meta);
+
+    const regenBtn = document.createElement('button');
+    regenBtn.type = 'button';
+    regenBtn.className = 'op4-btn';
+    regenBtn.textContent = 'Régénérer';
+    regenBtn.onclick = async () => {
+      regenBtn.disabled = true;
+      regenBtn.textContent = 'Génération…';
+      try {
+        const built = buildNovelPayload(meta.instruction || { prompt: meta.mainPrompt });
+        const newUrl = await sendNovelAIRequest(built.request, built.preciseChars, built.v5);
+        savePromptRecord(built.meta.id, built.meta);
+        img.src = newUrl;
+        if (imgEl) imgEl.src = newUrl;
+        if (wrapEl) wrapEl.dataset.op4Id = built.meta.id;
+        meta = built.meta;
+      } catch (e) {
+        if (globalThis.toastr) globalThis.toastr.error(e.message, 'Opus Pro v4');
+      } finally {
+        regenBtn.disabled = false;
+        regenBtn.textContent = 'Régénérer';
+      }
+    };
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'op4-btn';
+    closeBtn.textContent = 'Fermer';
+    closeBtn.onclick = () => box.remove();
+
+    actions.appendChild(promptBtn);
+    if (meta.kind === 'scene') actions.appendChild(regenBtn);
+    actions.appendChild(closeBtn);
+    box.appendChild(img);
+    box.appendChild(actions);
+    box.addEventListener('click', e => { if (e.target === box) box.remove(); });
+    document.body.appendChild(box);
+  }
+
+  function openPromptInspector(meta) {
+    document.querySelector('.op4-modal')?.remove();
+    const modal = document.createElement('div');
+    modal.className = 'op4-modal';
+
+    const charBlocks = (meta.characters || []).map((ch, idx) =>
+      '<div class="op4-prompt-block">' +
+      '<div class="op4-prompt-block-label">Personnage ' + (idx + 1) + ' : ' + esc(ch.name) + ' (x: ' + ch.x + ', y: ' + ch.y + ')</div>' +
+      '<pre><b>Positif :</b> ' + esc(ch.positive || '(vide)') + '\\n<b>Négatif :</b> ' + esc(ch.negative || '(vide)') + '</pre>' +
+      '</div>'
+    ).join('');
+
+    const fullCopy = [
+      '=== MAIN PROMPT ===\\n' + meta.mainPrompt,
+      '=== MAIN NEGATIVE ===\\n' + meta.mainNegative,
+      ...(meta.characters || []).map((c, i) => '=== CHAR ' + (i + 1) + ': ' + c.name + ' (x:' + c.x + ', y:' + c.y + ') ===\\n+ ' + c.positive + '\\n- ' + c.negative),
+      '=== PARAMS ===\\nModel: ' + meta.model + ' | Steps: ' + meta.steps + ' | CFG: ' + meta.scale + ' | Rescale: ' + meta.cfgRescale + ' | UC: ' + meta.ucPreset + ' | Seed: ' + meta.seed,
+    ].join('\\n\\n');
+
+    modal.innerHTML =
+      '<div class="op4-modal-sheet">' +
+      '<div class="op4-modal-head"><div><h3>Prompt utilisé</h3><div class="op4-sub">' + esc(meta.model) + ' · ' + esc(meta.ratio) + ' · Steps ' + esc(meta.steps) + ' · CFG ' + esc(meta.scale) + ' · Seed ' + esc(meta.seed) + '</div></div><button type="button" class="op4-close-btn" data-close>×</button></div>' +
+      '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Main prompt (base_caption)</div><pre>' + esc(meta.mainPrompt) + '</pre></div>' +
+      '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Main négatif</div><pre>' + esc(meta.mainNegative) + '</pre></div>' +
+      charBlocks +
+      '<div class="op4-grid2">' +
+      '<button type="button" class="op4-btn op4-btn-primary" id="op4_copy_prompt">Copier tout</button>' +
+      '<button type="button" class="op4-btn" data-close>Fermer</button>' +
+      '</div>' +
+      '</div>';
+
+    modal.querySelectorAll('[data-close]').forEach(b => b.onclick = () => modal.remove());
+    modal.querySelector('#op4_copy_prompt').onclick = async () => {
+      await navigator.clipboard.writeText(fullCopy).catch(() => {});
+      if (globalThis.toastr) globalThis.toastr.success('Prompt copié !', 'Opus Pro v4');
+    };
+    modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+    document.body.appendChild(modal);
+  }
+
+  // -------------------------------------------------------------------------
+  // 6. ÉDITEUR DE FICHE PERSONNAGE (CLIQUABLE POUR PERSONA, BOT & NPCS)
+  // -------------------------------------------------------------------------
+  function openCharacterEditor(charId, prefillName = '') {
+    document.querySelector('.op4-modal')?.remove();
+    let ch = charId ? state.characters.find(c => c.id === charId) : null;
+    const isNew = !ch;
+    if (!ch) {
+      ch = {
+        id: 'npc-' + Date.now(),
+        role: 'npc',
+        name: prefillName || '',
+        aliases: prefillName || '',
+        origin: 'known_anime_game',
+        series: '',
+        canonicalTag: '',
+        genderTag: '1girl',
+        appearanceTags: '',
+        defaultHairstyle: 'loose hair, natural bangs',
+        outfitTags: '',
+        extraNegatives: '',
+        hairColorGroup: '',
+        skinColorTag: '',
+        customX: null,
+        preciseRefEnabled: false,
+        preciseRefStrength: 0.85,
+        preciseRefFidelity: 0.85,
+        preciseRefDataUrl: '',
+        alwaysSend: false,
+      };
+    }
+
+    const modal = document.createElement('div');
+    modal.className = 'op4-modal';
+    const roleLabel = ch.role === 'user' ? 'Mon Persona' : ch.role === 'bot' ? 'Bot actuel' : 'NPC';
+
+    modal.innerHTML =
+      '<div class="op4-modal-sheet">' +
+      '<div class="op4-modal-head"><div><h3>' + (isNew ? 'Nouveau personnage' : esc(ch.name)) + '</h3><div class="op4-sub">' + esc(roleLabel) + ' — Prompt positif & négatif dédiés</div></div><button type="button" class="op4-close-btn" data-close>×</button></div>' +
+      (ch.sourceDesc ? '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Description détectée dans SillyTavern</div><pre>' + esc(ch.sourceDesc.slice(0, 320)) + '</pre></div>' : '') +
+      '<div class="op4-grid2">' +
+      '<label class="op4-field"><span>Nom</span><input id="op4_ce_name" class="op4-input" value="' + esc(ch.name) + '" /></label>' +
+      '<label class="op4-field"><span>Alias</span><input id="op4_ce_aliases" class="op4-input" value="' + esc(ch.aliases) + '" placeholder="surnoms..." /></label>' +
+      '</div>' +
+      '<label class="op4-field"><span>Type de personnage</span><select id="op4_ce_origin" class="op4-select">' +
+      '<option value="known_anime_game" ' + (ch.origin === 'known_anime_game' ? 'selected' : '') + '>Connu (Anime / Manga / Jeu — tag canonique)</option>' +
+      '<option value="oc" ' + (ch.origin === 'oc' ? 'selected' : '') + '>Original (OC — description visuelle uniquement)</option>' +
+      '<option value="live_action" ' + (ch.origin === 'live_action' ? 'selected' : '') + '>Film / Série / Célébrité (sans nom en tag)</option>' +
+      '</select></label>' +
+      '<div class="op4-grid2">' +
+      '<label class="op4-field"><span>Série / Univers (si connu)</span><input id="op4_ce_series" class="op4-input" value="' + esc(ch.series || '') + '" placeholder="ex: jujutsu kaisen" /></label>' +
+      '<label class="op4-field"><span>Tag Danbooru canonique</span><input id="op4_ce_canon" class="op4-input op4-mono" value="' + esc(ch.canonicalTag || '') + '" placeholder="ex: gojo satoru" /></label>' +
+      '</div>' +
+      '<label class="op4-field"><span>Prompt POSITIF (apparence, yeux, cheveux, morphologie)</span><textarea id="op4_ce_pos" class="op4-textarea op4-mono" placeholder="1girl, olive skin, amber eyes, long dark brown hair...">' + esc(ch.appearanceTags || '') + '</textarea></label>' +
+      '<div class="op4-grid2">' +
+      '<label class="op4-field"><span>Coiffure par défaut</span><input id="op4_ce_hair" class="op4-input op4-mono" value="' + esc(ch.defaultHairstyle || '') + '" /></label>' +
+      '<label class="op4-field"><span>Tenue par défaut</span><input id="op4_ce_outfit" class="op4-input op4-mono" value="' + esc(ch.outfitTags || '') + '" /></label>' +
+      '</div>' +
+      '<label class="op4-field"><span>Prompt NÉGATIF individuel (Undesired NovelAI)</span><textarea id="op4_ce_neg" class="op4-textarea op4-mono" placeholder="ex: blonde hair, blue eyes (jamais bad hands ici)">' + esc(ch.extraNegatives || '') + '</textarea></label>' +
+      '<div class="op4-grid2">' +
+      '<label class="op4-field"><span>Couleur cheveux (anti-bavure)</span><input id="op4_ce_hcolor" class="op4-input op4-mono" value="' + esc(ch.hairColorGroup || '') + '" placeholder="ex: brown hair" /></label>' +
+      '<label class="op4-field"><span>Position X par défaut</span><select id="op4_ce_x" class="op4-select">' +
+      '<option value="" ' + (ch.customX === null || ch.customX === undefined || ch.customX === '' ? 'selected' : '') + '>Auto (espacement intelligent)</option>' +
+      '<option value="0.22" ' + (String(ch.customX) === '0.22' ? 'selected' : '') + '>Gauche (0.22)</option>' +
+      '<option value="0.32" ' + (String(ch.customX) === '0.32' ? 'selected' : '') + '>Mi-gauche (0.32)</option>' +
+      '<option value="0.5" ' + (String(ch.customX) === '0.5' ? 'selected' : '') + '>Centre (0.50)</option>' +
+      '<option value="0.68" ' + (String(ch.customX) === '0.68' ? 'selected' : '') + '>Mi-droite (0.68)</option>' +
+      '<option value="0.78" ' + (String(ch.customX) === '0.78' ? 'selected' : '') + '>Droite (0.78)</option>' +
+      '</select></label>' +
+      '</div>' +
+      '<label class="op4-check"><input type="checkbox" id="op4_ce_always" ' + (ch.alwaysSend ? 'checked' : '') + ' /><span>Inclure automatiquement ce perso même sans mention du nom</span></label>' +
+      '<div class="op4-card" style="background:#0e1116;">' +
+      '<label class="op4-check"><input type="checkbox" id="op4_ce_ref_on" ' + (ch.preciseRefEnabled ? 'checked' : '') + ' /><span>Activer image de référence (mode character strict)</span></label>' +
+      '<input type="file" id="op4_ce_file" accept="image/*" class="op4-input" />' +
+      (ch.preciseRefDataUrl ? '<img src="' + ch.preciseRefDataUrl + '" class="op4-bg-thumb" style="height:90px;object-fit:contain;" />' : '') +
+      '</div>' +
+      '<div class="op4-grid2">' +
+      (ch.role === 'npc' && !isNew ? '<button type="button" id="op4_ce_del" class="op4-btn op4-btn-danger">Supprimer</button>' : '<button type="button" class="op4-btn" data-close>Annuler</button>') +
+      '<button type="button" id="op4_ce_save" class="op4-btn op4-btn-primary">Enregistrer</button>' +
+      '</div>' +
+      '</div>';
+
+    let uploadedRefData = ch.preciseRefDataUrl || '';
+    modal.querySelector('#op4_ce_file').onchange = (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') uploadedRefData = reader.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    modal.querySelectorAll('[data-close]').forEach(b => b.onclick = () => modal.remove());
+    modal.querySelector('#op4_ce_del')?.addEventListener('click', () => {
+      state.characters = state.characters.filter(c => c.id !== ch.id);
+      saveState();
+      modal.remove();
+      renderPanel();
+    });
+
+    modal.querySelector('#op4_ce_save').onclick = () => {
+      const xRaw = modal.querySelector('#op4_ce_x').value;
+      const name = modal.querySelector('#op4_ce_name').value.trim() || ch.name || 'Sans nom';
+      const origin = modal.querySelector('#op4_ce_origin').value;
+      const series = modal.querySelector('#op4_ce_series').value.trim();
+      let canonical = modal.querySelector('#op4_ce_canon').value.trim();
+      if (origin === 'known_anime_game' && !canonical && name) {
+        canonical = [name.toLowerCase(), series.toLowerCase()].filter(Boolean).join(', ');
+      }
+      const updated = {
+        ...ch,
+        name,
+        aliases: modal.querySelector('#op4_ce_aliases').value.trim() || name,
+        origin,
+        series,
+        canonicalTag: origin === 'known_anime_game' ? canonical : '',
+        appearanceTags: modal.querySelector('#op4_ce_pos').value.trim(),
+        defaultHairstyle: modal.querySelector('#op4_ce_hair').value.trim(),
+        outfitTags: modal.querySelector('#op4_ce_outfit').value.trim(),
+        extraNegatives: modal.querySelector('#op4_ce_neg').value.trim(),
+        hairColorGroup: modal.querySelector('#op4_ce_hcolor').value.trim(),
+        customX: xRaw === '' ? null : Number(xRaw),
+        alwaysSend: modal.querySelector('#op4_ce_always').checked,
+        preciseRefEnabled: modal.querySelector('#op4_ce_ref_on').checked,
+        preciseRefDataUrl: uploadedRefData,
+        userEdited: true,
+      };
+      if (isNew) state.characters.push(updated);
+      else state.characters = state.characters.map(c => c.id === ch.id ? updated : c);
+      saveState();
+      modal.remove();
+      renderPanel();
+      if (globalThis.toastr) globalThis.toastr.success('Fiche enregistrée : ' + name, 'Opus Pro v4');
+    };
+
+    modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+    document.body.appendChild(modal);
+  }
+
+  // -------------------------------------------------------------------------
+  // 7. DÉTECTION AUTO DES NPC & TRAITEMENT DES MESSAGES
+  // -------------------------------------------------------------------------
+  function detectUnknownNpcs(text) {
+    const known = new Set();
+    state.characters.forEach(c => {
+      known.add(c.name.toLowerCase().trim());
+      splitTags(c.aliases).forEach(a => known.add(a.toLowerCase().trim()));
+    });
+    const out = new Set();
+    const re = /(?:nommé[e]?|appelé[e]?|named|called|rejoint)\\s+([A-ZÀ-Ÿ][a-zà-ÿ]{2,18})|(?:^|[\\n*])([A-ZÀ-Ÿ][a-zà-ÿ]{2,18})\\s*(?::|—|\\*\\*)/gm;
+    let m;
+    while ((m = re.exec(String(text || '')))) {
+      const word = (m[1] || m[2] || '').trim();
+      if (word && !STOP_WORDS.has(word) && !known.has(word.toLowerCase())) {
+        out.add(word);
+      }
+    }
+    return Array.from(out);
+  }
+
+  async function illustrateTextMessage(messageText, messageEl) {
+    syncBotAndPersona();
+    const roster = state.characters.map(c => '- ' + c.name + ' (' + c.role + ', ' + (c.origin === 'known_anime_game' ? 'known: ' + (c.canonicalTag || c.series) : 'visual only OC') + ')').join('\\n');
+    const systemPrompt = (state.settings.customPromptRules || '') + '\\n\\nACTIVE CHARACTERS:\\n' + roster + '\\n\\nReturn ONLY one valid JSON object (no markdown fences): {"prompt":"scene tags","aspect_ratio":"2:3","pov":false,"nsfw":false,"close_contact":false,"cast":[{"name":"ExactName","x":0.32,"y":0.5,"tags":"pose, expression, outfit changes","hair":"","undesired":""}],"bg_name":"","bg_prompt":""}';
+    const llmRes = await callProxyLLM([
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: String(messageText || '').slice(0, 3500) },
+    ]);
+    const match = llmRes.text.match(/\\{[\\s\\S]*\\}/);
+    if (!match) throw new Error('Le proxy n’a pas retourné de JSON valide.');
+    const parsed = JSON.parse(match[0]);
+
+    const targetHost = messageEl?.querySelector('.mes_text') || document.querySelector('#chat .mes:last-child .mes_text');
+    const placeholder = document.createElement('div');
+    placeholder.className = 'op4-inline-loading';
+    placeholder.textContent = 'Génération NovelAI en cours…';
+    if (targetHost) targetHost.appendChild(placeholder);
+
+    try {
+      const built = buildNovelPayload(parsed);
+      const dataUrl = await sendNovelAIRequest(built.request, built.preciseChars, built.v5);
+      savePromptRecord(built.meta.id, built.meta);
+      renderInlineImageCard(dataUrl, built.meta, placeholder);
+
+      if (state.settings.autoBackgroundEnabled && parsed.bg_prompt) {
+        generateBackground({ name: parsed.bg_name || 'Décor', prompt: parsed.bg_prompt }).catch(() => {});
+      }
+      return built.meta;
+    } catch (err) {
+      placeholder.remove();
+      throw err;
+    }
+  }
+
+  async function processInlineTagsInMessage(mesId) {
+    if (!state.enabled) return;
+    const msgEl = document.querySelector('#chat .mes[mesid="' + mesId + '"]');
+    if (!msgEl) return;
+    const imgs = Array.from(msgEl.querySelectorAll('img[data-iig-instruction]'));
+    for (const img of imgs) {
+      if (img.dataset.op4Done) continue;
+      img.dataset.op4Done = '1';
+      let instruction;
+      try {
+        instruction = JSON.parse(img.getAttribute('data-iig-instruction') || '{}');
+      } catch (_) {
+        continue;
+      }
+      const placeholder = document.createElement('div');
+      placeholder.className = 'op4-inline-loading';
+      placeholder.textContent = 'Génération de l’illustration…';
+      img.replaceWith(placeholder);
+      try {
+        const built = buildNovelPayload(instruction);
+        const dataUrl = await sendNovelAIRequest(built.request, built.preciseChars, built.v5);
+        savePromptRecord(built.meta.id, built.meta);
+        renderInlineImageCard(dataUrl, built.meta, placeholder);
+        if (state.settings.autoBackgroundEnabled && instruction.bg_prompt) {
+          generateBackground({ name: instruction.bg_name || 'Décor', prompt: instruction.bg_prompt }).catch(() => {});
+        }
+      } catch (e) {
+        placeholder.textContent = 'Erreur : ' + e.message;
+      }
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 8. INTERFACE PRINCIPALE EN FRANÇAIS (5 ONGLETS SIMPLES, MOBILE-FIRST)
+  // -------------------------------------------------------------------------
+  function mountUI() {
+    const container = document.getElementById('extensions_settings');
+    if (!container) return false;
+    if (document.getElementById('op4_drawer_root')) {
+      renderPanel();
+      return true;
+    }
+    const wrapper = document.createElement('div');
+    wrapper.id = 'op4_drawer_root';
+    wrapper.className = 'inline-drawer op4-drawer';
+    wrapper.innerHTML =
+      '<div class="inline-drawer-toggle inline-drawer-header">' +
+      '<b>⊹ OPUS PRO v4 ⊹</b>' +
+      '<div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>' +
+      '</div>' +
+      '<div class="inline-drawer-content"><div id="op4_app" class="op4-app"></div></div>';
+    container.prepend(wrapper);
+    renderPanel();
+    return true;
+  }
+
+  function renderPanel() {
+    const root = document.getElementById('op4_app');
+    if (!root) return;
+
+    const s = state.settings;
+    const userChar = state.characters.find(c => c.role === 'user');
+    const botChar = state.characters.find(c => c.role === 'bot');
+    const npcs = state.characters.filter(c => c.role === 'npc');
+    const refLabel = s.referenceMode === 'multi_precise' ? 'Multi-images (Anlas)' : '0 Anlas (Gratuit)';
+
+    const renderCharCard = (ch) => {
+      if (!ch) return '';
+      const sub = ch.origin === 'known_anime_game'
+        ? (ch.series || 'Connu') + ' · tag canonique'
+        : ch.origin === 'live_action'
+        ? 'Film/Série · visuel'
+        : 'OC · visuel';
+      const av = ch.avatarUrl
+        ? '<img src="' + esc(ch.avatarUrl) + '" alt="" />'
+        : esc((ch.name || '?').slice(0, 2).toUpperCase());
+      return '<button type="button" class="op4-char-card" data-open-char="' + esc(ch.id) + '">' +
+        '<div class="op4-char-left">' +
+        '<div class="op4-avatar">' + av + '</div>' +
+        '<div class="op4-char-meta"><div class="op4-char-name">' + esc(ch.name) + '</div><div class="op4-char-desc">' + esc(sub) + (ch.extraNegatives ? ' · UC défini' : '') + '</div></div>' +
+        '</div><span class="op4-chevron">›</span></button>';
+    };
+
+    root.innerHTML =
+      '<div class="op4-head">' +
+      '<div><div class="op4-brand">Opus Pro v4</div><div class="op4-sub">' + esc(refLabel) + ' · ' + state.characters.length + ' fiches</div></div>' +
+      '<button type="button" id="op4_toggle_on" class="op4-btn op4-btn-sm ' + (state.enabled ? 'op4-btn-primary' : '') + '">' + (state.enabled ? 'ON' : 'OFF') + '</button>' +
+      '</div>' +
+
+      '<div class="op4-tabs">' +
+      '<button type="button" class="op4-tab ' + (activeTab === 'gen' ? 'active' : '') + '" data-tab="gen">Générer</button>' +
+      '<button type="button" class="op4-tab ' + (activeTab === 'chars' ? 'active' : '') + '" data-tab="chars">Persos</button>' +
+      '<button type="button" class="op4-tab ' + (activeTab === 'bg' ? 'active' : '') + '" data-tab="bg">Décor</button>' +
+      '<button type="button" class="op4-tab ' + (activeTab === 'style' ? 'active' : '') + '" data-tab="style">Style</button>' +
+      '<button type="button" class="op4-tab ' + (activeTab === 'proxy' ? 'active' : '') + '" data-tab="proxy">Proxy</button>' +
+      '</div>' +
+
+      (uiStatus ? '<div class="op4-status ' + esc(uiStatus.kind) + '">' + esc(uiStatus.text) + '</div>' : '') +
+
+      (activeTab === 'gen' ? (
+        '<div class="op4-card">' +
+        '<div class="op4-card-title">Actions rapides</div>' +
+        '<button type="button" id="op4_btn_illustrate" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>' + (isBusy ? 'Génération en cours…' : 'Illustrer le dernier message') + '</button>' +
+        '<button type="button" id="op4_btn_quick_bg" class="op4-btn op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Générer un décor (background)</button>' +
+        '<div class="op4-hint">Touchez n’importe quelle image dans le chat pour l’agrandir et voir son prompt complet (main + chaque personnage).</div>' +
+        '</div>' +
+        '<div class="op4-card">' +
+        '<label class="op4-field"><span>Token NovelAI (API)</span><input id="op4_token" type="password" class="op4-input op4-mono" placeholder="pst-..." value="' + esc(state.novelToken) + '" /></label>' +
+        '<label class="op4-field"><span>Mode de référence</span><select id="op4_ref_mode" class="op4-select">' +
+        '<option value="tags_only" ' + (s.referenceMode !== 'multi_precise' ? 'selected' : '') + '>0 Anlas — Prompts Character natifs (recommandé)</option>' +
+        '<option value="multi_precise" ' + (s.referenceMode === 'multi_precise' ? 'selected' : '') + '>Multi-Precise Reference (+5 Anlas / réf.)</option>' +
+        '</select></label>' +
+        '<label class="op4-check"><input type="checkbox" id="op4_auto_illus" ' + (state.autoIllustrate ? 'checked' : '') + ' /><span>Illustrer automatiquement chaque réponse</span></label>' +
+        '<label class="op4-check"><input type="checkbox" id="op4_auto_npc" ' + (s.autoDetectNpc ? 'checked' : '') + ' /><span>Détecter les nouveaux NPC automatiquement</span></label>' +
+        '<button type="button" id="op4_save_gen" class="op4-btn op4-btn-full">Enregistrer</button>' +
+        '</div>'
+      ) : '') +
+
+      (activeTab === 'chars' ? (
+        '<div class="op4-card">' +
+        '<div class="op4-card-title"><span>Fiches personnages</span><button type="button" id="op4_sync_st" class="op4-btn op4-btn-sm">Sync Bot/Persona</button></div>' +
+        '<div class="op4-hint">Appuyez sur une fiche pour voir ou modifier son prompt positif, son prompt négatif individuel et sa position X.</div>' +
+        '<div class="op4-section-label">Mon Persona</div>' +
+        renderCharCard(userChar) +
+        '<div class="op4-section-label">Bot actuel</div>' +
+        (botChar ? renderCharCard(botChar) : '<div class="op4-hint">Ouvrez un chat pour détecter automatiquement le bot.</div>') +
+        '<div class="op4-section-label">NPCs (' + npcs.length + ')</div>' +
+        npcs.map(renderCharCard).join('') +
+        '<button type="button" id="op4_add_npc" class="op4-btn op4-btn-primary op4-btn-full">+ Ajouter un personnage / NPC</button>' +
+        '</div>'
+      ) : '') +
+
+      (activeTab === 'bg' ? (
+        '<div class="op4-card">' +
+        '<div class="op4-card-title">Background (décor du chat)</div>' +
+        '<label class="op4-check"><input type="checkbox" id="op4_bg_auto" ' + (s.autoBackgroundEnabled ? 'checked' : '') + ' /><span>Générer automatiquement sur changement de lieu/météo</span></label>' +
+        '<label class="op4-check"><input type="checkbox" id="op4_bg_same_artist" ' + (s.backgroundKeepMainArtist !== false ? 'checked' : '') + ' /><span>Utiliser le même artiste que les personnages</span></label>' +
+        (s.backgroundKeepMainArtist === false
+          ? '<label class="op4-field"><span>Artiste / préfixe propre aux backgrounds</span><textarea id="op4_bg_artist" class="op4-textarea op4-mono" placeholder="0.9::artist:autre_artiste::, masterpiece, no text">' + esc(s.backgroundArtistPrefix || '') + '</textarea></label>'
+          : '') +
+        '<label class="op4-field"><span>Prompt décor (ex: ruelle sous la pluie, nuit)</span><textarea id="op4_bg_prompt_now" class="op4-textarea op4-mono" placeholder="outdoors, rainy alleyway, wet asphalt, warm streetlights, night"></textarea></label>' +
+        '<div class="op4-grid2">' +
+        '<label class="op4-field"><span>Nom du lieu</span><input id="op4_bg_name_now" class="op4-input" placeholder="Ruelle pluie" /></label>' +
+        '<label class="op4-field"><span>Format</span><select id="op4_bg_ratio" class="op4-select">' +
+        ['16:9', '3:2', '4:3', '1:1'].map(r => '<option value="' + r + '" ' + (s.backgroundRatio === r ? 'selected' : '') + '>' + r + '</option>').join('') +
+        '</select></label>' +
+        '</div>' +
+        '<label class="op4-field"><span>Suffixe décor</span><input id="op4_bg_suffix" class="op4-input op4-mono" value="' + esc(s.backgroundStyleSuffix || '') + '" /></label>' +
+        '<label class="op4-field"><span>Négatif décor</span><input id="op4_bg_neg" class="op4-input op4-mono" value="' + esc(s.backgroundNegativeExtra || '') + '" /></label>' +
+        '<button type="button" id="op4_bg_gen_now" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Générer & appliquer ce background</button>' +
+        '<button type="button" id="op4_bg_save_settings" class="op4-btn op4-btn-full">Sauvegarder les réglages décor</button>' +
+        (lastBgPreview?.dataUrl ? '<div><div class="op4-section-label">Dernier background</div><img src="' + lastBgPreview.dataUrl + '" class="op4-bg-thumb" id="op4_last_bg_img" style="cursor:zoom-in;margin-top:6px;" /></div>' : '') +
+        '</div>' +
+        '<div class="op4-card">' +
+        '<div class="op4-card-title">Lieux enregistrés (' + state.backgrounds.length + ')</div>' +
+        state.backgrounds.map(bg =>
+          '<button type="button" class="op4-char-card" data-use-bg="' + esc(bg.id) + '">' +
+          '<div class="op4-char-meta"><div class="op4-char-name">' + esc(bg.name) + '</div><div class="op4-char-desc">' + esc(bg.keywords || bg.prompt) + '</div></div>' +
+          '<span class="op4-chevron">↻</span></button>'
+        ).join('') +
+        '</div>'
+      ) : '') +
+
+      (activeTab === 'style' ? (
+        '<div class="op4-card">' +
+        '<div class="op4-card-title">Style verrouillé & NovelAI Opus</div>' +
+        '<label class="op4-field"><span>Modèle</span><select id="op4_model" class="op4-select">' +
+        ['nai-diffusion-4-5-full', 'nai-diffusion-4-5-curated', 'nai-diffusion-5-full', 'nai-diffusion-5-curated']
+          .map(m => '<option value="' + m + '" ' + (s.model === m ? 'selected' : '') + '>' + m + '</option>').join('') +
+        '</select></label>' +
+        '<label class="op4-field"><span>Préfixe positif (artiste verrouillé)</span><textarea id="op4_pos" class="op4-textarea op4-mono">' + esc(s.positivePrefix) + '</textarea></label>' +
+        '<label class="op4-field"><span>Prompt négatif global</span><textarea id="op4_neg" class="op4-textarea op4-mono">' + esc(s.negativePrompt) + '</textarea></label>' +
+        '<div class="op4-grid2">' +
+        '<label class="op4-field"><span>Steps</span><input id="op4_steps" type="number" class="op4-input op4-mono" value="' + esc(s.steps) + '" /></label>' +
+        '<label class="op4-field"><span>Prompt guidance</span><input id="op4_cfg" type="number" step="0.5" class="op4-input op4-mono" value="' + esc(s.promptGuidance) + '" /></label>' +
+        '<label class="op4-field"><span>Guidance rescale</span><input id="op4_rescale" type="number" step="0.05" class="op4-input op4-mono" value="' + esc(s.guidanceRescale) + '" /></label>' +
+        '<label class="op4-field"><span>UC preset</span><input id="op4_uc" type="number" min="0" max="3" class="op4-input op4-mono" value="' + esc(s.ucPreset) + '" /></label>' +
+        '</div>' +
+        '<label class="op4-field"><span>Format par défaut</span><select id="op4_ratio" class="op4-select">' +
+        Object.keys(NOVEL_SIZES).map(r => '<option value="' + r + '" ' + (s.defaultRatio === r ? 'selected' : '') + '>' + r + '</option>').join('') +
+        '</select></label>' +
+        '<label class="op4-check"><input type="checkbox" id="op4_lock_style" ' + (s.lockStyleIgnoreLlm ? 'checked' : '') + ' /><span>Ignorer le style inventé par le LLM</span></label>' +
+        '<button type="button" id="op4_save_style" class="op4-btn op4-btn-primary op4-btn-full">Sauvegarder le style</button>' +
+        '</div>'
+      ) : '') +
+
+      (activeTab === 'proxy' ? (
+        '<div class="op4-card">' +
+        '<div class="op4-card-title">Connexion Proxy (DeepSeek / OpenAI)</div>' +
+        '<div class="op4-hint">Utilise automatiquement <b>/v1/chat/completions</b> pour éliminer l’erreur <b>405 Method not allowed</b>.</div>' +
+        '<label class="op4-field"><span>Protocole</span><select id="op4_proto" class="op4-select">' +
+        '<option value="auto" ' + (state.proxyProtocol === 'auto' ? 'selected' : '') + '>Auto (OpenAI puis Gemini — recommandé)</option>' +
+        '<option value="openai" ' + (state.proxyProtocol === 'openai' ? 'selected' : '') + '>OpenAI-compatible direct (DeepSeek, OpenRouter, proxy)</option>' +
+        '<option value="gemini" ' + (state.proxyProtocol === 'gemini' ? 'selected' : '') + '>Gemini natif uniquement</option>' +
+        '</select></label>' +
+        '<label class="op4-field"><span>URL du proxy</span><input id="op4_proxy_url" class="op4-input op4-mono" placeholder="https://mon-proxy.com/v1" value="' + esc(state.proxyUrl) + '" /></label>' +
+        '<label class="op4-field"><span>Clé API</span><input id="op4_proxy_key" type="password" class="op4-input op4-mono" placeholder="sk-..." value="' + esc(state.proxyKey) + '" /></label>' +
+        '<label class="op4-field"><span>Modèle</span><input id="op4_proxy_model" class="op4-input op4-mono" placeholder="deepseek-chat / deepseek-v4.1-flash" value="' + esc(state.proxyModel) + '" /></label>' +
+        '<button type="button" id="op4_test_proxy" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Enregistrer & Tester la connexion</button>' +
+        '</div>'
+      ) : '');
+
+    // Event bindings
+    root.querySelector('#op4_toggle_on').onclick = () => {
+      state.enabled = !state.enabled;
+      saveState();
+      renderPanel();
+    };
+    root.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.onclick = () => {
+        activeTab = btn.getAttribute('data-tab');
+        uiStatus = null;
+        renderPanel();
+      };
+    });
+
+    // Générer tab
+    root.querySelector('#op4_save_gen')?.addEventListener('click', () => {
+      state.novelToken = root.querySelector('#op4_token').value.trim();
+      state.settings.referenceMode = root.querySelector('#op4_ref_mode').value;
+      state.autoIllustrate = root.querySelector('#op4_auto_illus').checked;
+      state.settings.autoDetectNpc = root.querySelector('#op4_auto_npc').checked;
+      saveState();
+      setStatus('ok', 'Réglages sauvegardés.');
+    });
+
+    root.querySelector('#op4_btn_illustrate')?.addEventListener('click', async () => {
+      const tok = root.querySelector('#op4_token')?.value?.trim();
+      if (tok) { state.novelToken = tok; saveState(); }
+      const ctx = getCtx();
+      const lastMsg = Array.isArray(ctx?.chat) ? [...ctx.chat].reverse().find(m => !m.is_system && !m.is_user) : null;
+      if (!lastMsg?.mes) {
+        setStatus('err', 'Aucun message du bot trouvé dans ce chat.');
+        return;
+      }
+      isBusy = true;
+      setStatus('info', 'Création du prompt via proxy puis génération NovelAI…');
+      try {
+        await illustrateTextMessage(lastMsg.mes);
+        setStatus('ok', 'Illustration ajoutée dans le chat ! Touchez-la pour voir le prompt.');
+      } catch (e) {
+        setStatus('err', e.message);
+      } finally {
+        isBusy = false;
+        renderPanel();
+      }
+    });
+
+    root.querySelector('#op4_btn_quick_bg')?.addEventListener('click', () => {
+      activeTab = 'bg';
+      uiStatus = { kind: 'info', text: 'Choisissez un lieu ou tapez votre décor ci-dessous.' };
+      renderPanel();
+    });
+
+    // Persos tab
+    root.querySelector('#op4_sync_st')?.addEventListener('click', () => {
+      const res = syncBotAndPersona(true);
+      setStatus('ok', 'Synchronisé : ' + (res.personaName || 'Persona') + ' & ' + (res.botName || 'aucun bot actif') + '.');
+    });
+    root.querySelector('#op4_add_npc')?.addEventListener('click', () => openCharacterEditor(null));
+    root.querySelectorAll('[data-open-char]').forEach(btn => {
+      btn.onclick = () => openCharacterEditor(btn.getAttribute('data-open-char'));
+    });
+
+    // Décor tab
+    root.querySelector('#op4_bg_same_artist')?.addEventListener('change', (ev) => {
+      state.settings.backgroundKeepMainArtist = ev.target.checked;
+      saveState();
+      renderPanel();
+    });
+    root.querySelector('#op4_bg_save_settings')?.addEventListener('click', () => {
+      state.settings.autoBackgroundEnabled = root.querySelector('#op4_bg_auto').checked;
+      state.settings.backgroundKeepMainArtist = root.querySelector('#op4_bg_same_artist').checked;
+      const artistEl = root.querySelector('#op4_bg_artist');
+      if (artistEl) state.settings.backgroundArtistPrefix = artistEl.value.trim();
+      state.settings.backgroundRatio = root.querySelector('#op4_bg_ratio').value;
+      state.settings.backgroundStyleSuffix = root.querySelector('#op4_bg_suffix').value.trim();
+      state.settings.backgroundNegativeExtra = root.querySelector('#op4_bg_neg').value.trim();
+      saveState();
+      setStatus('ok', 'Réglages background sauvegardés.');
+    });
+    root.querySelector('#op4_bg_gen_now')?.addEventListener('click', async () => {
+      state.settings.backgroundKeepMainArtist = root.querySelector('#op4_bg_same_artist').checked;
+      const artistEl = root.querySelector('#op4_bg_artist');
+      if (artistEl) state.settings.backgroundArtistPrefix = artistEl.value.trim();
+      state.settings.backgroundRatio = root.querySelector('#op4_bg_ratio').value;
+      state.settings.backgroundStyleSuffix = root.querySelector('#op4_bg_suffix').value.trim();
+      state.settings.backgroundNegativeExtra = root.querySelector('#op4_bg_neg').value.trim();
+      saveState();
+
+      const p = root.querySelector('#op4_bg_prompt_now').value.trim();
+      const n = root.querySelector('#op4_bg_name_now').value.trim() || 'Décor personnalisé';
+      isBusy = true;
+      setStatus('info', 'Génération du background en cours…');
+      try {
+        const res = await generateBackground({ name: n, prompt: p, saveToPresets: true });
+        setStatus('ok', 'Background appliqué au chat !' + (res.uploaded ? ' (sauvegardé dans /backgrounds)' : ''));
+      } catch (e) {
+        setStatus('err', e.message);
+      } finally {
+        isBusy = false;
+        renderPanel();
+      }
+    });
+    root.querySelector('#op4_last_bg_img')?.addEventListener('click', () => {
+      if (lastBgPreview?.dataUrl && lastBgPreview?.meta) openLightbox(lastBgPreview.dataUrl, lastBgPreview.meta);
+    });
+    root.querySelectorAll('[data-use-bg]').forEach(btn => {
+      btn.onclick = async () => {
+        const bg = state.backgrounds.find(b => b.id === btn.getAttribute('data-use-bg'));
+        if (!bg) return;
+        isBusy = true;
+        setStatus('info', 'Génération de « ' + bg.name + ' »…');
+        try {
+          await generateBackground({ name: bg.name, prompt: bg.prompt });
+          setStatus('ok', 'Décor « ' + bg.name + ' » appliqué au chat !');
+        } catch (e) {
+          setStatus('err', e.message);
+        } finally {
+          isBusy = false;
+          renderPanel();
+        }
+      };
+    });
+
+    // Style tab
+    root.querySelector('#op4_save_style')?.addEventListener('click', () => {
+      state.settings.model = root.querySelector('#op4_model').value;
+      state.settings.positivePrefix = root.querySelector('#op4_pos').value.trim();
+      state.settings.negativePrompt = root.querySelector('#op4_neg').value.trim();
+      state.settings.steps = Number(root.querySelector('#op4_steps').value) || 28;
+      state.settings.promptGuidance = Number(root.querySelector('#op4_cfg').value) || 5;
+      state.settings.guidanceRescale = Number(root.querySelector('#op4_rescale').value) || 0;
+      state.settings.ucPreset = Number(root.querySelector('#op4_uc').value) || 0;
+      state.settings.defaultRatio = root.querySelector('#op4_ratio').value;
+      state.settings.lockStyleIgnoreLlm = root.querySelector('#op4_lock_style').checked;
+      saveState();
+      setStatus('ok', 'Style & paramètres NovelAI Opus enregistrés.');
+    });
+
+    // Proxy tab
+    root.querySelector('#op4_test_proxy')?.addEventListener('click', async () => {
+      state.proxyProtocol = root.querySelector('#op4_proto').value;
+      state.proxyUrl = root.querySelector('#op4_proxy_url').value.trim();
+      state.proxyKey = root.querySelector('#op4_proxy_key').value.trim();
+      state.proxyModel = root.querySelector('#op4_proxy_model').value.trim();
+      saveState();
+      isBusy = true;
+      setStatus('info', 'Test de connexion en cours…');
+      try {
+        const res = await callProxyLLM([{ role: 'user', content: 'Reply OK' }], true);
+        setStatus('ok', 'Connecté avec succès en ' + res.protocol + ' ! (' + res.endpoint + ')');
+      } catch (e) {
+        setStatus('err', e.message);
+      } finally {
+        isBusy = false;
+        renderPanel();
+      }
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // 9. BOOTSTRAP & ÉVÉNEMENTS SILLYTAVERN
+  // -------------------------------------------------------------------------
+  function hookSillyTavern() {
+    syncBotAndPersona();
+    restoreChatBackground();
+    mountUI();
+
+    const ctx = getCtx();
+    if (!ctx?.eventSource || !ctx?.event_types) return;
+
+    if (ctx.event_types.APP_READY) {
+      ctx.eventSource.on(ctx.event_types.APP_READY, () => {
+        syncBotAndPersona();
+        restoreChatBackground();
+        mountUI();
+      });
+    }
+
+    if (ctx.event_types.CHAT_CHANGED) {
+      ctx.eventSource.on(ctx.event_types.CHAT_CHANGED, () => {
+        syncBotAndPersona();
+        restoreChatBackground();
+        renderPanel();
+      });
+    }
+
+    if (ctx.event_types.CHARACTER_MESSAGE_RENDERED) {
+      ctx.eventSource.on(ctx.event_types.CHARACTER_MESSAGE_RENDERED, (mesId) => {
+        if (!state.enabled) return;
+        processInlineTagsInMessage(mesId);
+        const msg = ctx.chat?.[mesId]?.mes || '';
+        if (state.settings.autoDetectNpc) {
+          const unknowns = detectUnknownNpcs(msg);
+          if (unknowns.length > 0 && !document.querySelector('.op4-modal')) {
+            openCharacterEditor(null, unknowns[0]);
+          }
+        }
+        if (state.settings.autoBackgroundEnabled) {
+          const matchedBg = detectMatchingBackgroundPreset(msg);
+          if (matchedBg && lastBgPreview?.name !== matchedBg.name) {
+            generateBackground({ name: matchedBg.name, prompt: matchedBg.prompt }).catch(() => {});
+          }
+        }
+        if (state.autoIllustrate && !document.querySelector('#chat .mes[mesid="' + mesId + '"] .op4-inline-wrap')) {
+          const msgEl = document.querySelector('#chat .mes[mesid="' + mesId + '"]');
+          illustrateTextMessage(msg, msgEl).catch(() => {});
+        }
+      });
+    }
+  }
+
+  // Mount safely whether APP_READY already fired or not
+  let tries = 0;
+  const bootTimer = setInterval(() => {
+    tries++;
+    if (mountUI() || tries > 30) {
+      clearInterval(bootTimer);
+      hookSillyTavern();
+    }
+  }, 400);
+
+  globalThis[MODULE_KEY] = {
+    version: '4.0.0',
+    getState: () => state,
+    syncBotAndPersona,
+    buildNovelPayload,
+    generateBackground,
+    openCharacterEditor,
+    openPromptInspector,
+  };
+})();
+`;
+
+  const readmeFr = `# Opus Pro v4.0.0 — Extension SillyTavern refaite à zéro
+
+Extension autonome en français, conçue spécialement pour téléphone et **NovelAI Opus**.
+Inspirée par **aceeenvw/notsosillynotsoimages** & **0xl0cal/sillyimages** (licence **AGPL-3.0-only**).
+
+## Nouveautés v4.0.0
+
+- **Détection automatique** de **Mon Persona** et du **Bot** actifs dans SillyTavern (avec avatar + description).
+- **Fiches cliquables** pour Persona, Bot et chaque NPC : prompt positif, prompt négatif individuel (Undesired bleed-safe), position X, coiffure, tenue, et image de référence optionnelle.
+- **Prompts Character natifs NovelAI V4.5 / V5** : \`base_caption\` + \`v4_prompt.caption.char_captions\` + \`v4_negative_prompt.caption.char_captions\`.
+- **Inspecteur de prompt au clic sur chaque image** : bouton **Voir le prompt** + **Régénérer** dans la visionneuse plein écran.
+- **Générateur de Background dédié** : son propre artiste (optionnel), son propre prompt décor, ratio 16:9, application directe au fond du chat + tentative de sauvegarde dans \`/api/backgrounds/upload\`.
+- **Proxy OpenAI/DeepSeek réparé** : utilise \`/v1/chat/completions\` en mode Auto pour éliminer définitivement l’erreur **405 Method not allowed**.
+`;
+
+  const patches: ExtensionPatchInfo[] = [
+    {
+      id: 'v4-rewrite',
+      title: 'Refonte complète v4.0.0 (sans le vieux code confus)',
+      target: 'index.js & style.css (écrits à zéro)',
+      applied: true,
+      summary: 'Remplace les 14 100 lignes héritées par une extension française tactile de ~800 lignes claire et rapide sur téléphone.',
+      beforeSnippet: '14 108 lignes anglaises héritées, 200 menus empilés',
+      afterSnippet: '5 onglets tactiles en français : Générer, Persos, Décor, Style, Proxy',
+    },
+    {
+      id: 'v4-auto-sync',
+      title: 'Détection automatique de Mon Persona & du Bot',
+      target: 'syncBotAndPersona() + CHAT_CHANGED',
+      applied: true,
+      summary: 'Lit automatiquement nom, avatar et description du bot et du persona actifs dans SillyTavern.',
+      beforeSnippet: 'Saisie manuelle sans avatar ni détection du chat actif',
+      afterSnippet: 'Cartes cliquables Mon Persona / Bot / NPCs avec éditeur complet',
+    },
+    {
+      id: 'v4-char-captions',
+      title: 'Prompts Character natifs NovelAI (Positif + Négatif individuel)',
+      target: 'buildNovelPayload() → v4_prompt & v4_negative_prompt',
+      applied: true,
+      summary: 'Chaque personnage a son bloc positif, son bloc négatif bleed-safe et sa coordonnée X/Y séparée du main prompt.',
+      beforeSnippet: 'use_coords: false, char_captions négatif vide ""',
+      afterSnippet: 'use_coords: true, char_captions positif + négatif par personnage',
+    },
+    {
+      id: 'v4-prompt-inspector',
+      title: 'Inspecteur de prompt au clic sur chaque image générée',
+      target: 'openLightbox() + openPromptInspector()',
+      applied: true,
+      summary: 'Cliquer sur une image ouvre la visionneuse plein écran avec Voir le prompt, Copier tout et Régénérer.',
+      beforeSnippet: 'Aucun moyen simple de voir le prompt exact envoyé',
+      afterSnippet: 'Affiche main prompt, main négatif, chaque personnage et seed',
+    },
+    {
+      id: 'v4-dedicated-bg',
+      title: 'Background dédié avec son propre artiste et application directe',
+      target: 'generateBackground() → #bg1 / #bg_custom + /api/backgrounds/upload',
+      applied: true,
+      summary: 'Permet de choisir un artiste différent pour les décors, de tester en 1 clic et d’appliquer instantanément le fond au chat.',
+      beforeSnippet: 'Dépendait uniquement de bg_prompt et d’une commande /bg fragile',
+      afterSnippet: 'Artiste décor optionnel + bouton Générer maintenant + cache persistant',
+    },
+    {
+      id: 'v4-proxy-405',
+      title: 'Proxy OpenAI/DeepSeek réparé (zéro erreur 405)',
+      target: 'callProxyLLM()',
+      applied: true,
+      summary: 'Essaie automatiquement /v1/chat/completions en mode Auto (compatible DeepSeek, OpenRouter et Gemini).',
+      beforeSnippet: 'Forçait /v1beta/models/...:generateContent → HTTP 405',
+      afterSnippet: 'Mode Auto : OpenAI-compatible puis Gemini avec test intégré',
+    },
+  ];
+
+  return {
+    indexJs,
+    styleCss,
+    manifestJson,
+    readmeFr,
+    promptRulesMd: config.settings.customPromptRules,
+    configJson: seedJson,
+    patches,
+  };
+}
+
+export function copyLicenseFilesToDir(destDir: string) {
+  const baseDir = path.resolve(process.cwd(), 'extension-base');
+  const licenseSrc = path.join(baseDir, 'LICENSE');
+  if (fs.existsSync(licenseSrc)) {
+    fs.copyFileSync(licenseSrc, path.join(destDir, 'LICENSE'));
+  }
+}

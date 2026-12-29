@@ -1,14 +1,14 @@
 {
-  "display_name": "⊹ OPUS PRO (MODE SIMPLE) ⊹",
+  "display_name": "⊹ OPUS PRO v4 ⊹",
   "loading_order": 100,
   "requires": [],
   "optional": [],
   "js": "index.js",
   "css": "style.css",
-  "author": "aceenvw",
+  "author": "mimoletteiomm (refonte inspirée de aceenvw & 0xl0cal)",
   "license": "AGPL-3.0-only",
-  "version": "3.4.0-opus.3",
-  "homePage": "https://github.com/aceeenvw/notsosillynotsoimages",
+  "version": "4.0.0",
+  "homePage": "https://github.com/mimoletteiomm/notsosilly-opus-pro",
   "auto_update": false,
-  "description": "Fork personnalisé de aceeenvw/notsosillynotsoimages v3.4.0 (AGPL-3.0-only) : mode simple en français pour téléphone, correction erreur 405 proxy OpenAI/DeepSeek, verrouillage du style NovelAI, multi-références Character, détection NPC auto et backgrounds auto."
+  "description": "Extension SillyTavern refaite à zéro en français pour NovelAI Opus : détection auto Bot & Persona, fiches personnages cliquables avec prompt positif/négatif individuel (char_captions), inspecteur de prompt au clic sur chaque image, backgrounds dédiés avec artiste propre, détection NPC et proxy OpenAI/DeepSeek (sans erreur 405)."
 }

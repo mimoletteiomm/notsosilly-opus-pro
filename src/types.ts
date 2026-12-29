@@ -71,6 +71,8 @@ export interface NovelOpusSettings {
   autoBackgroundEnabled: boolean;
   autoBackgroundApplyBgCommand: boolean;
   backgroundRatio: string;
+  backgroundKeepMainArtist: boolean;
+  backgroundArtistPrefix: string;
   backgroundNegativeExtra: string;
   backgroundStyleSuffix: string;
   // Prompt Model

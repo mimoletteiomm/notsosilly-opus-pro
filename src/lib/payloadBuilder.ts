@@ -381,6 +381,11 @@ export function buildComparisonPayloads(
 
   // Optional auto-background payload
   const [bgW, bgH] = ratioToSize(settings.backgroundRatio);
+  const bgArtistTags = splitTags(
+    settings.backgroundKeepMainArtist !== false
+      ? settings.positivePrefix
+      : settings.backgroundArtistPrefix || settings.positivePrefix
+  );
   const bgPayload =
     settings.autoBackgroundEnabled && sim.backgroundChanged
       ? {
@@ -392,7 +397,7 @@ export function buildComparisonPayloads(
           cfg_rescale: settings.guidanceRescale,
           ucPreset: settings.ucPreset,
           input: dedupeTags([
-            ...prefixTags,
+            ...bgArtistTags,
             ...splitTags(settings.backgroundStyleSuffix),
             ...splitTags(sim.settingText),
             ...splitTags(sim.weatherText),

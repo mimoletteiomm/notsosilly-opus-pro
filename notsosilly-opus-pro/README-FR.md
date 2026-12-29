@@ -1,20 +1,13 @@
-# Inline Image Generation — Opus Pro (Fork personnel)
+# Opus Pro v4.0.0 — Extension SillyTavern refaite à zéro
 
-Basé sur **[aceeenvw/notsosillynotsoimages](https://github.com/aceeenvw/notsosillynotsoimages) v3.4.0** (par **aceenvw**, basé sur **SillyImages** par **0xl0cal & Astera**).
-Licence : **AGPL-3.0-only** (fichier `LICENSE` conservé).
+Extension autonome en français, conçue spécialement pour téléphone et **NovelAI Opus**.
+Inspirée par **aceeenvw/notsosillynotsoimages** & **0xl0cal/sillyimages** (licence **AGPL-3.0-only**).
 
-## Installation dans SillyTavern
+## Nouveautés v4.0.0
 
-1. Décompressez le dossier `notsosilly-opus-pro` dans :
-   `SillyTavern/public/scripts/extensions/third-party/`
-2. Rechargez complètement SillyTavern (`F5`).
-3. Vérifiez que `auto_update` est désactivé dans `manifest.json` pour ne pas écraser vos modifications.
-4. Dans **Prompt Model** (DeepSeek v4.1 Flash), collez le contenu de `prompt-model-deepseek.md`.
-
-## Ce qui a été corrigé par rapport à la v3.4.0 originale
-
-- **Style verrouillé** : ignore le champ `style` renvoyé par le LLM, maintient `0.85::artist:angrymiloras::, very aesthetic, masterpiece, no text` en tête et envoie `cfg_rescale: 0` et `ucPreset: 0`.
-- **Multi-références** : mode **0 Anlas gratuit** (tags canoniques + coordonnées X/Y + negative par personnage) et mode **Multi-Precise Reference** (mode `character` strict pour protéger votre style d'artiste).
-- **Coordonnées & Undesired par personnage** : `use_coords: true` activé automatiquement (1: 0.50, 2: 0.32/0.68, 3: 0.22/0.50/0.78) + filtre bleed-safe en contact rapproché.
-- **Détection automatique des NPC** : scanne les nouveaux messages et ouvre une fiche demandant si le personnage est connu (anime/manga/jeu) ou OC/live-action.
-- **Backgrounds automatiques** : déclenche une génération `no humans, scenery` en 16:9 lors des changements de lieu/météo.
+- **Détection automatique** de **Mon Persona** et du **Bot** actifs dans SillyTavern (avec avatar + description).
+- **Fiches cliquables** pour Persona, Bot et chaque NPC : prompt positif, prompt négatif individuel (Undesired bleed-safe), position X, coiffure, tenue, et image de référence optionnelle.
+- **Prompts Character natifs NovelAI V4.5 / V5** : `base_caption` + `v4_prompt.caption.char_captions` + `v4_negative_prompt.caption.char_captions`.
+- **Inspecteur de prompt au clic sur chaque image** : bouton **Voir le prompt** + **Régénérer** dans la visionneuse plein écran.
+- **Générateur de Background dédié** : son propre artiste (optionnel), son propre prompt décor, ratio 16:9, application directe au fond du chat + tentative de sauvegarde dans `/api/backgrounds/upload`.
+- **Proxy OpenAI/DeepSeek réparé** : utilise `/v1/chat/completions` en mode Auto pour éliminer définitivement l’erreur **405 Method not allowed**.

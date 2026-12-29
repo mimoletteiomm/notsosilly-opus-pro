@@ -97,6 +97,8 @@ export const DEFAULT_SETTINGS: NovelOpusSettings = {
   autoBackgroundEnabled: true,
   autoBackgroundApplyBgCommand: true,
   backgroundRatio: '16:9',
+  backgroundKeepMainArtist: true,
+  backgroundArtistPrefix: '0.85::artist:angrymiloras::, very aesthetic, masterpiece, no text',
   backgroundNegativeExtra: '1girl, 1boy, people, character, silhouette, crowd, text, watermark',
   backgroundStyleSuffix: 'no humans, scenery, detailed background',
   proxyProtocol: 'auto',
