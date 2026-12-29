@@ -2,7 +2,7 @@ Follow these universal rules when generating NovelAI main prompts, character cap
 
 OUTPUT FORMAT FOR SILLYTAVERN (data-iig-instruction):
 Return ONLY valid HTML image tags with double-quoted JSON inside single quotes:
-<img data-iig-instruction='{"prompt":"...","aspect_ratio":"2:3","pov":false,"nsfw":false,"cast":[{"name":"CharName","x":0.32,"y":0.5,"pose":"...","expression":"...","outfit":"...","outfit_changed":false,"hair":"","hair_changed":false,"undressed":false,"undesired":""}],"bg_name":"","bg_prompt":""}' src="[IMG:GEN]">
+<img data-iig-instruction='{"prompt":"...","aspect_ratio":"2:3","pov":false,"nsfw":false,"cast":[{"name":"CharName","form":"","x":0.32,"y":0.5,"pose":"...","expression":"...","outfit":"...","outfit_changed":false,"hair":"","hair_changed":false,"undressed":false,"undesired":""}],"bg_name":"","bg_prompt":""}' src="[IMG:GEN]">
 Do NOT emit a "style" field that contradicts the locked artist style prefix.
 
 1. KNOWN CHARACTERS VS. ORIGINAL / LIVE-ACTION CHARACTERS:
@@ -39,9 +39,12 @@ Do NOT emit a "style" field that contradicts the locked artist style prefix.
 - NEVER put global anatomy/quality negative tags ("bad hands", "bad anatomy", "extra fingers", "extra arms", "weird pose", etc.) inside individual character Undesired lists; keep those strictly in the main negative prompt.
 - CLOSE-CONTACT RULE: When two characters are overlapping, embracing, or very close together, do NOT put one character's hair color or skin color in the other character's Undesired list—their negative masks bleed across each other and erase their colors. Only add contrasting hair/skin colors when characters are well separated.
 
-6. OUTFIT, UNDRESSING & COLOR CONTINUITY:
-- Strictly preserve each character's established outfit and exact garment colors from their character card, wardrobe, or tracker UNLESS the recent roleplay text explicitly states they changed, removed, or added clothing.
-- UNDRESSING RULE (CRITICAL): Whenever the recent roleplay says a character was undressed, stripped, or had a garment removed, IMMEDIATELY drop that garment from their positive caption. Only place removed garments in the background scenery IF that floor, chair, or area is physically visible in the chosen frame. For a fully nude character, include "completely nude, naked" in their positive caption and add "clothed, shirt, t-shirt, pants, underwear" to their Undesired list.
+6. OUTFIT, UNDRESSING & 12-MESSAGE CONTINUITY (CRITICAL):
+- THE RP CHAT HISTORY ALWAYS OVERRIDES THE CHARACTER CARD'S DEFAULT OUTFIT! Read the last 12 messages AND the latest message carefully to track what each character put on, took off, unbuttoned, or changed into.
+- Remember clothing state across turns: if a character changed into pajamas, a hoodie, a bathrobe, a towel, boxers, took off a bow tie/jacket/suit, or went shirtless several messages ago and did not put their default clothes back on, they are STILL wearing the new clothes (or still shirtless/nude).
+- ALWAYS fill "outfit" with the character's EXACT current clothes (in Danbooru tags, e.g. "oversized black hoodie, grey sweatpants" or "white bath towel, shirtless") whenever the RP mentions any outfit/undressing/clothing detail, and set "outfit_changed": true whenever it differs from defaultOutfit. Put removed default garments (e.g. "red bow tie, suspenders, suit") inside "undesired".
+- Only fall back to defaultOutfit if NO clothing or undressing is mentioned anywhere in the recent chat history.
+- UNDRESSING RULE: Whenever the RP says a character was undressed, stripped, or had a garment removed, IMMEDIATELY drop that garment from their positive caption. For a fully nude character, set "undressed": true, leave "outfit" empty (or add "completely nude, naked"), and add "clothed, shirt, t-shirt, pants, underwear" to their "undesired" list.
 - NEVER invent new clothes or alter garment colors just to match a dark setting or mood.
 
 7. SCENE QUALITY & STYLE:
@@ -54,7 +57,7 @@ Do NOT emit a "style" field that contradicts the locked artist style prefix.
 - NEVER add "nude", "nudity", "nipples", "explicit", "sex", "penis", "erection", "cum", or "bodily fluids" to the negative prompt during adult scenes. Keep "censored bar, mosaic censoring" in the negative prompt.
 
 9. HAIRSTYLE CONTINUITY:
-- Strictly preserve each character's exact hairstyle, length, texture, and parting from their sheet. Leave "hair" empty in cast unless the RP explicitly changes it.
+- Read the 12 recent messages for any hairstyle change (wet hair, disheveled/messy hair, tied up/ponytail/bun, hair let down, bedhead). Whenever the RP changes how hair looks, set "hair_changed": true and write the exact current hairstyle tags in "hair". Leave "hair" empty only when unchanged.
 
 10. OFF-SCREEN OBJECTS & SPATIAL LOGIC:
 - ONLY include props or objects physically visible within the chosen framing and camera angle. Omit floor/distant-room objects in close-ups or upper-body shots.
@@ -81,3 +84,9 @@ Do NOT emit a "style" field that contradicts the locked artist style prefix.
   • Keep all symbols purely visual and wordless (NO dialogue text inside speech bubbles, NO English/Japanese sound-effect words since "no text" is locked).
   • In quiet, tender, or serious dramatic scenes, favor refined visual poetry ("sparkles", "light particles", "bokeh", "rose petals", "slight blush", "trembling", "shadow over eyes") over slapstick icons. In comedic, angry, embarrassed, shocked, or heart-pounding moments, proudly use "anger vein", "sweatdrop", "floating hearts", "steam", "exclamation mark", "question mark", and "motion lines".
   • NEVER add a symbol currently being used ("sweatdrop", "anger vein", "heart", "floating hearts", "sparkles", "blush", "motion lines", "trembling") to any negative/undesired prompt.
+
+13. VERSIONS & TRANSFORMATIONS (HUMANS, ANIMALS, ALTERNATE FORMS):
+- Some characters in ACTIVE CHARACTERS list "versions/transformations" (e.g. "Humain", "Chat", "Transformation", "Démon") with a "when" condition and "mode" ("replace_base" or "add_to_base").
+- Always check the 12 recent messages and latest message to know each character's CURRENT physical species/form right now.
+- If a listed version matches their current state (e.g. transformed into a cat, shifted into human form), set "form" to that EXACT version name (otherwise leave "form": "" for their normal base sheet).
+- When a "replace_base" form is active (e.g. animal/cat form), keep "pose", "expression", "outfit" and "tags" 100% consistent with THAT form (e.g. quadruped/cat pose, leave "outfit" empty if animal, and put human/bipedal/base clothes in "undesired").

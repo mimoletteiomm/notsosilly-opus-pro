@@ -22,7 +22,7 @@ async function startServer() {
       const result = buildPatchedExtensionFiles(DEFAULT_STUDIO_CONFIG);
       res.json({
         baseVersion: '3.4.0 (référence API)',
-        forkVersion: '4.8.0',
+        forkVersion: '4.8.1',
         patches: result.patches,
         allApplied: result.patches.every((p) => p.applied),
       });

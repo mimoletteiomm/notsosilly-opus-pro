@@ -33,11 +33,11 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       css: 'style.css',
       author: 'mimoletteiomm (refonte inspirée de aceenvw & 0xl0cal)',
       license: 'AGPL-3.0-only',
-      version: '4.8.0',
+      version: '4.8.1',
       homePage: 'https://github.com/mimoletteiomm/notsosilly-opus-pro',
       auto_update: false,
       description:
-        'Extension SillyTavern en français pour NovelAI Opus : versions & transformations nommées (Humain, Chat, Transformation…) en texte 0 Anlas ou image de référence cachée (+5 Anlas), décors réparés V5, analyse continue sur 12 messages via le proxy séparé, galerie permanente et avatars réparés.',
+        'Extension SillyTavern en français pour NovelAI Opus : versions & transformations nommées (Humain, Chat…) en texte 0 Anlas ou image cachée, suppression auto des tenues par défaut dès que le chat change les vêtements, prompt DeepSeek mis à jour (Règle 13), décors V5 et galerie permanente.',
     },
     null,
     2
@@ -2167,7 +2167,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       const mergedSettings = { ...base.settings, ...(parsed.settings || {}) };
       if (
         base.settings.customPromptRules &&
-        (!mergedSettings.customPromptRules || !String(mergedSettings.customPromptRules).includes('12. MANHWA BL'))
+        (!mergedSettings.customPromptRules || !String(mergedSettings.customPromptRules).includes('13. VERSIONS'))
       ) {
         mergedSettings.customPromptRules = base.settings.customPromptRules;
       }
@@ -2197,8 +2197,15 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   // -------------------------------------------------------------------------
   // 1. AUTO-DETECTION DU BOT ET DE MON PERSONA ACTIFS DANS SILLYTAVERN
   // -------------------------------------------------------------------------
+  function stripRawOutfitClauses(text) {
+    return String(text || '')
+      .replace(/(?:;\\s*)?\\b(?:outfit|clothing|clothes|attire|tenue|vêtements)\\s*:\\s*[^\\]\\n]+/gi, '')
+      .replace(/\\s{2,}/g, ' ')
+      .trim();
+  }
+
   function extractShortVisualHint(rawText) {
-    const text = String(rawText || '').replace(/\\s+/g, ' ').trim();
+    const text = stripRawOutfitClauses(String(rawText || '').replace(/\\s+/g, ' '));
     if (!text) return '';
     if (text.length <= 360) return text;
     const cut = text.slice(0, 360);
@@ -2373,8 +2380,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     }) || null;
   }
 
-  function buildCharPositive(sheet, castItem, activeForm = null) {
-    const parts = [];
+  function computeCastOutfitState(castItem, activeForm = null) {
     const combinedDynamic = [
       castItem?.outfit || '',
       castItem?.pose || '',
@@ -2382,11 +2388,20 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       castItem?.tags || '',
     ].filter(Boolean).join(', ');
 
-    const isFullyNude = Boolean(
-      castItem?.undressed && /\\b(completely nude|naked|full nudity)\\b/i.test(combinedDynamic)
-    ) || /\\b(completely nude|naked)\\b/i.test(combinedDynamic);
+    const isFeralForm = Boolean(
+      activeForm &&
+      activeForm.replaceBase !== false &&
+      /\\b(cat|black cat|fox|wolf|dog|animal|feral|quadruped)\\b/i.test(activeForm.positiveTags || '')
+    );
+
+    const isFullyNude = !isFeralForm && (
+      Boolean(castItem?.undressed && /\\b(completely nude|naked|full nudity)\\b/i.test(combinedDynamic)) ||
+      /\\b(completely nude|naked)\\b/i.test(combinedDynamic) ||
+      Boolean(castItem?.undressed && !String(castItem?.outfit || '').trim())
+    );
 
     const hasAlternateGarmentHint = /\\b(shirtless|topless|bath towel|towel only|wrapped in towel|towel|underwear|boxers|briefs|panties|pajamas|pyjamas|sleepwear|nightgown|bathrobe|robe|swimsuit|bikini|lingerie|apron|nude|naked|undressed|unbuttoned|open shirt|no shirt|bare chest|tank top|t-shirt|hoodie|sweater|oversized shirt|cardigan|shorts|jeans|pants|skirt|dress|uniform|suit|blazer|trench coat|coat|jacket|kimono|yukata|maid|nurse|wearing)\\b/i.test(combinedDynamic);
+
     const outfitChanged = Boolean(
       isFullyNude ||
       castItem?.undressed ||
@@ -2398,12 +2413,20 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       castItem?.hair_changed ||
       String(castItem?.hair || '').trim()
     );
+    return { isFullyNude, outfitChanged, hairChanged, isFeralForm };
+  }
 
+  function buildCharPositive(sheet, castItem, activeForm = null) {
+    const parts = [];
+    const { isFullyNude, outfitChanged, hairChanged } = computeCastOutfitState(castItem, activeForm);
     const replaceBase = activeForm ? (activeForm.replaceBase !== false) : false;
 
     if (activeForm && replaceBase) {
       // Version replaces base sheet completely (e.g. Cat form instead of 1boy/canonical demon)
-      if (activeForm.positiveTags) parts.push(...splitTags(activeForm.positiveTags));
+      if (activeForm.positiveTags) {
+        const cleanFormPos = outfitChanged ? stripRawOutfitClauses(activeForm.positiveTags) : activeForm.positiveTags;
+        parts.push(...splitTags(cleanFormPos));
+      }
       if (hairChanged) {
         if (castItem?.hair) parts.push(...splitTags(castItem.hair));
       } else if (activeForm.hairstyle) {
@@ -2420,9 +2443,11 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       if (sheet.origin === 'known_anime_game' && sheet.canonicalTag) {
         parts.push(...splitTags(sheet.canonicalTag));
       }
-      parts.push(...splitTags(sheet.appearanceTags));
+      const cleanAppearance = outfitChanged ? stripRawOutfitClauses(sheet.appearanceTags) : sheet.appearanceTags;
+      parts.push(...splitTags(cleanAppearance));
       if (activeForm && activeForm.positiveTags) {
-        parts.push(...splitTags(activeForm.positiveTags));
+        const cleanFormPos = outfitChanged ? stripRawOutfitClauses(activeForm.positiveTags) : activeForm.positiveTags;
+        parts.push(...splitTags(cleanFormPos));
       }
       const formOrBaseHair = activeForm?.hairstyle || sheet.defaultHairstyle;
       const formOrBaseOutfit = activeForm?.outfitTags || sheet.outfitTags;
@@ -2454,6 +2479,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
   function buildCharNegative(sheet, castItem, otherSheets, isClose, posText, activeForm = null) {
     const posLower = String(posText || '').toLowerCase();
+    const { isFullyNude, outfitChanged } = computeCastOutfitState(castItem, activeForm);
     const baseNegs = activeForm
       ? (activeForm.replaceBase !== false
           ? splitTags(activeForm.negativeTags || '')
@@ -2464,6 +2490,27 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       ...baseNegs,
       ...splitTags(castItem?.undesired || ''),
     ].filter(t => !GLOBAL_NEG.has(t.toLowerCase()));
+
+    // Suppress unused default garments when chat changed outfit or undressed (crucial for canonical tags!)
+    if (outfitChanged) {
+      const overriddenOutfit = activeForm
+        ? (activeForm.replaceBase !== false ? activeForm.outfitTags : (activeForm.outfitTags || sheet?.outfitTags))
+        : sheet?.outfitTags;
+      const newOutfitLower = String(castItem?.outfit || '').toLowerCase();
+      const GARMENT_NOUN_RE = /\\b(shirt|t-shirt|tee|pants|trousers|jeans|shorts|hoodie|sweater|cardigan|jacket|coat|blazer|dress|skirt|suit|vest|tie|bow tie|bowtie|suspenders|hat|cap|top hat|gloves|boots|shoes|uniform|kimono|yukata|apron|robe|bathrobe|pajamas|pyjamas|bikini|swimsuit|lingerie|underwear|boxers|towel)\\b/i;
+
+      splitTags(overriddenOutfit || '').forEach(oldTag => {
+        const oldLower = oldTag.toLowerCase().trim();
+        if (!oldLower || posLower.includes(oldLower)) return;
+        if (!isFullyNude) {
+          const m = oldLower.match(GARMENT_NOUN_RE);
+          if (m && new RegExp('\\\\b' + m[1].replace(/[.*+?^\${}()|[\\]\\\\]/g, '\\\\$&') + '\\\\b', 'i').test(newOutfitLower)) {
+            return;
+          }
+        }
+        negs.push(oldTag);
+      });
+    }
 
     if (/\\b(completely nude|naked)\\b/i.test(posLower)) {
       negs.push('clothed', 'shirt', 't-shirt', 'pants', 'underwear');
@@ -4933,7 +4980,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.8.0 ===',
+        '=== Rapport Opus Pro 4.8.1 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -5537,7 +5584,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   }, 400);
 
   globalThis[MODULE_KEY] = {
-    version: '4.8.0',
+    version: '4.8.1',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     restoreImagesForVisibleChat,
@@ -5563,10 +5610,17 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 })();
 `;
 
-  const readmeFr = `# Opus Pro v4.8.0 — Extension SillyTavern
+  const readmeFr = `# Opus Pro v4.8.1 — Extension SillyTavern
 
 Extension autonome en français, conçue spécialement pour téléphone et **NovelAI Opus**.
 Inspirée par **aceeenvw/notsosillynotsoimages** & **0xl0cal/sillyimages** (licence **AGPL-3.0-only**).
+
+## Nouveautés v4.8.1
+
+- **Tenues du chat prioritaires à 100 % sur les vêtements par défaut** :
+  - Suppression automatique des lignes \`Outfit: ...\` copiées depuis SillyTavern dans l’apparence quand le chat décrit une autre tenue ou un déshabillage.
+  - Suppression automatique des vêtements par défaut (nœud papillon, bretelles, costume…) injectés en négatif individuel si la scène change de tenue — indispensable pour empêcher les tags canoniques (ex. *Husk*) de remettre le costume de série.
+- **Prompt DeepSeek mis à jour (Règle 13 + Règles 6 & 9)** : demande explicitement à DeepSeek de lire les 12 derniers messages en priorité pour les vêtements/coiffures et de choisir la bonne \`version/transformation\` (\`Humain\`, \`Chat\`…).
 
 ## Nouveautés v4.8.0
 

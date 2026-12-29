@@ -1,7 +1,14 @@
-# Opus Pro v4.8.0 — Extension SillyTavern
+# Opus Pro v4.8.1 — Extension SillyTavern
 
 Extension autonome en français, conçue spécialement pour téléphone et **NovelAI Opus**.
 Inspirée par **aceeenvw/notsosillynotsoimages** & **0xl0cal/sillyimages** (licence **AGPL-3.0-only**).
+
+## Nouveautés v4.8.1
+
+- **Tenues du chat prioritaires à 100 % sur les vêtements par défaut** :
+  - Suppression automatique des lignes `Outfit: ...` copiées depuis SillyTavern dans l’apparence quand le chat décrit une autre tenue ou un déshabillage.
+  - Suppression automatique des vêtements par défaut (nœud papillon, bretelles, costume…) injectés en négatif individuel si la scène change de tenue — indispensable pour empêcher les tags canoniques (ex. *Husk*) de remettre le costume de série.
+- **Prompt DeepSeek mis à jour (Règle 13 + Règles 6 & 9)** : demande explicitement à DeepSeek de lire les 12 derniers messages en priorité pour les vêtements/coiffures et de choisir la bonne `version/transformation` (`Humain`, `Chat`…).
 
 ## Nouveautés v4.8.0
 
