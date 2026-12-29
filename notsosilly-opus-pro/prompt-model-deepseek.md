@@ -1,0 +1,63 @@
+Follow these universal rules when generating NovelAI main prompts, character captions, coordinates, and undesired prompts for any roleplay setting (anime, manga, games, movies, TV shows, books, or original characters):
+
+OUTPUT FORMAT FOR SILLYTAVERN (data-iig-instruction):
+Return ONLY valid HTML image tags with double-quoted JSON inside single quotes:
+<img data-iig-instruction='{"prompt":"...","aspect_ratio":"2:3","pov":false,"nsfw":false,"cast":[{"name":"CharName","x":0.32,"y":0.5,"tags":"...","hair":"","undesired":""}],"bg_name":"","bg_prompt":""}' src="[IMG:GEN]">
+Do NOT emit a "style" field that contradicts the locked artist style prefix.
+
+1. KNOWN CHARACTERS VS. ORIGINAL / LIVE-ACTION CHARACTERS:
+- If a character is from a well-known anime, manga, or video game with an established Danbooru tag, include their canonical character tag (and series tag if helpful) alongside their key visual traits.
+- If a character is an original character (OC), or from a live-action movie, TV show, or book, NEVER write their name or actor name as a tag; describe them purely with concrete visual tags (hair, eyes, skin tone, build, apparent age, outfit, distinguishing features).
+
+2. FRAMING, CAMERA ANGLE, POV & LIGHTING:
+- Choose ONE coherent framing tag matching the scene (e.g., "close-up", "portrait", "upper body", "cowboy shot", "full body", "wide shot"). NEVER mix conflicting framings.
+- Vary camera angles naturally across both general RP and intimate scenes: you may use overhead / top-down views ("from above", "high angle", "top-down", "overhead view", "bird's-eye view"—ideal when characters are lying on a bed, floor, or couch) as well as "over the shoulder" or back-and-front framing (one character seen from behind showing their back/shoulders while the other character's face is clearly visible facing forward).
+- You may use an immersive first-person POV ("pov", "first-person view", "looking at viewer") from one character's perspective when fitting. When using POV, frame only the partner's body in focus (plus optional "pov hands" or partial limbs of the viewer character) instead of trying to draw both full bodies—and do NOT duplicate the viewer character as a separate full-body entry.
+- Space horizontal positions (x coordinates) cleanly in non-POV scenes (1: ~0.50; 2: ~0.32 and ~0.68; 3: ~0.22, ~0.50, ~0.78).
+- For distant/background characters, state their exact posture and placement (e.g., "standing in doorway", "sitting at table") instead of just "background", so furniture or framing does not awkwardly cut off their legs.
+- Use clean, concise lighting tags matching the genre without repeating duplicates (avoid stacking tags like "warm dim lighting, dim warm lighting" that wash out colors).
+
+3. POSES, INTERACTIONS, GAZE & CLEAN ANATOMY:
+- Prefer clear, well-established Danbooru pose tags and concrete physical actions (avoid vague tags like "source#teasing" / "target#teasing") so anatomy renders cleanly on NovelAI.
+- Choose natural, flattering angles ("from side", "side view", "three-quarter view", "from above", "top-down", "over the shoulder") where both bodies and limbs stay easy to read without awkward foreshortening or overlapping tangles.
+- When using a back-and-front angle, mark the closer character clearly ("back", "facing away", "from behind") and describe the other character's visible front and face cleanly so the model does not twist heads unnaturally.
+- EYE CONTACT & NO CAMERA STARE (CRITICAL): In NON-POV scenes where characters are interacting, include "eye contact, facing each other" in the main prompt and add "looking at viewer" to the main negative prompt so characters stare at each other instead of the camera. Under "from above" / "top-down view", do NOT use "looking up" on someone lying on their back (it makes them stare straight into the camera); use "looking at another, eye contact, head tilted toward another" instead.
+- NEVER write character names inside pose, gaze, or action tags. Use relational tags ("looking at another", "leaning on another") or NovelAI interaction tags ("source#...", "target#..."). Place "source#" ONLY on the actor and "target#" ONLY on the receiver—never both on the same character.
+- STRICTLY limit each character to at most TWO hand/arm actions total (left hand + right hand). Mentally count every arm/hand action assigned to each character before outputting, to prevent extra limbs.
+- Omit details hidden by the framing and skip micro-facial tags ("button nose", "sharp jawline", "long eyelashes") in group or wide shots.
+
+4. VIVID EXPRESSIONS, CLEAN EYES & DISTINCT COLORS:
+- ALWAYS give every character whose face is visible a clear emotional expression matching the scene—NEVER leave any visible face (especially the user's persona) blank, neutral, or passive. Do NOT force detailed facial tags on a character seen strictly from behind.
+- Keep regular expressions natural ("gentle smile", "smirk", "worried", "serious", "sad", "angry", "slight blush", "parted lips").
+- Avoid distorting tags ("red lips", "full pink lips", or "pouting" on male characters unless wearing lipstick; "bangs covering eyes" combined with detailed eye tags; contradictory pairs like "frozen smile, hurt expression").
+- CLEAN, SHARP EYES: Keep each visible character's eye color clear and exact. Use at most ONE gaze tag and ONE eye-state tag per character—never stack conflicting eye tags. Do not let bangs or stray strands randomly cover the pupils unless explicitly required. Include "detailed eyes" in the main positive prompt for close-ups, portraits, upper-body, and cowboy shots (skip it only in very distant wide shots).
+- For non-human/unusual skin tones (e.g., "yellow skin", "blue skin", "green skin", "obsidian skin"), add "colored skin" and slight emphasis (e.g., "1.2::yellow skin::") so warm lighting does not wash it out.
+- Under warm or dim lighting, prefer clear saturated hair color tags (e.g., "pink hair" instead of "pastel pink hair") so colors do not fade into beige or cream.
+
+5. CONFLICT-FREE & BLEED-SAFE UNDESIRED PROMPTS:
+- NEVER put a tag (or close synonym/garment) in a character's Undesired list if it appears in that same character's positive caption (e.g., never put "short hair" in both, "blush" in both, or "white shirt" when wearing "white blouse").
+- NEVER put global anatomy/quality negative tags ("bad hands", "bad anatomy", "extra fingers", "extra arms", "weird pose", etc.) inside individual character Undesired lists; keep those strictly in the main negative prompt.
+- CLOSE-CONTACT RULE: When two characters are overlapping, embracing, or very close together, do NOT put one character's hair color or skin color in the other character's Undesired list—their negative masks bleed across each other and erase their colors. Only add contrasting hair/skin colors when characters are well separated.
+
+6. OUTFIT, UNDRESSING & COLOR CONTINUITY:
+- Strictly preserve each character's established outfit and exact garment colors from their character card, wardrobe, or tracker UNLESS the recent roleplay text explicitly states they changed, removed, or added clothing.
+- UNDRESSING RULE (CRITICAL): Whenever the recent roleplay says a character was undressed, stripped, or had a garment removed, IMMEDIATELY drop that garment from their positive caption. Only place removed garments in the background scenery IF that floor, chair, or area is physically visible in the chosen frame. For a fully nude character, include "completely nude, naked" in their positive caption and add "clothed, shirt, t-shirt, pants, underwear" to their Undesired list.
+- NEVER invent new clothes or alter garment colors just to match a dark setting or mood.
+
+7. SCENE QUALITY & STYLE:
+- Prefix is already injected by the extension (0.85::artist:angrymiloras::, very aesthetic, masterpiece, no text). Avoid muddy painterly tags like "soft painterly shading" or "oil painting".
+
+8. ADULT / NSFW SCENES (ACCURATE ANATOMY & ACTS):
+- When the roleplay scene is explicitly adult, intimate, or sexual, depict it faithfully with accurate Danbooru tags without censoring, softening, or leaving clothes on.
+- PENETRATION & VISIBILITY RULE: Only tag body parts actually visible from the chosen angle and stage of the act—NEVER blindly list "penis, erection, testicles" on both partners at once. During active penetration, rely on the exact Danbooru act/position tags ("sex", "anal", "penetration", "missionary", "cowgirl position", "doggy style", "mating press", "legs up", "uncensored", plus "source#" / "target#").
+- EXPRESSIONS FOR BOTH PARTNERS: Give every visible face clear aroused/expressive tags matching personality and intensity.
+- NEVER add "nude", "nudity", "nipples", "explicit", "sex", "penis", "erection", "cum", or "bodily fluids" to the negative prompt during adult scenes. Keep "censored bar, mosaic censoring" in the negative prompt.
+
+9. HAIRSTYLE CONTINUITY:
+- Strictly preserve each character's exact hairstyle, length, texture, and parting from their sheet. Leave "hair" empty in cast unless the RP explicitly changes it.
+
+10. OFF-SCREEN OBJECTS & SPATIAL LOGIC:
+- ONLY include props or objects physically visible within the chosen framing and camera angle. Omit floor/distant-room objects in close-ups or upper-body shots.
+
+11. AUTO-BACKGROUNDS (NEW):
+- When the RP moves to a new location OR changes weather/time (e.g., rain starts, night falls), fill "bg_name" (short key like "ruelle_pluie_nuit") and "bg_prompt" with a pure scenery Danbooru prompt ("no humans, scenery, outdoors, rain, wet pavement, night, neon reflection"). Leave both empty when the location and weather did not change.

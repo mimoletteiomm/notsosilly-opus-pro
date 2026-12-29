@@ -1,0 +1,6 @@
+{
+  "name": "NotSoSilly Opus Studio",
+  "description": "Studio de personnalisation et d'export de l'extension SillyTavern notsosillynotsoimages améliorée pour NovelAI Opus : multi-références, détection automatique des NPC, verrouillage de style, backgrounds auto et règles Prompt Model.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
