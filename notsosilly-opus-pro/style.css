@@ -206,6 +206,20 @@
   border-color: var(--op4-accent);
 }
 
+/* Force readable dark inputs/buttons inside modals even when SillyTavern themes override generic classes */
+.op4-modal .op4-input,
+.op4-modal .op4-textarea,
+.op4-modal .op4-select {
+  background-color: #141210 !important;
+  color: #f3ece3 !important;
+  border: 1px solid #3d3630 !important;
+}
+
+.op4-modal .op4-input::placeholder,
+.op4-modal .op4-textarea::placeholder {
+  color: #8a8075 !important;
+}
+
 .op4-check {
   display: flex;
   align-items: center;
@@ -1189,4 +1203,67 @@
   font-size: 10px;
   font-weight: 600;
   vertical-align: middle;
+}
+
+.op4-badge-form {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(127, 176, 142, 0.18);
+  color: #cbe2d2;
+  font-size: 10px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+/* Versions & Transformations par personnage */
+.op4-form-box {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid #3a332d;
+  background: #1a1714;
+}
+
+.op4-form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid #3a322c;
+  background: #141210;
+}
+
+.op4-form-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.op4-form-head .op4-input {
+  flex: 1 1 140px;
+  min-width: 110px;
+  min-height: 36px;
+  padding: 6px 9px;
+  font-weight: 600;
+}
+
+.op4-form-head .op4-select {
+  flex: 1 1 150px;
+  min-width: 130px;
+  min-height: 36px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.op4-btn-soft {
+  background: rgba(207, 125, 97, 0.16);
+  border-color: rgba(207, 125, 97, 0.45);
+  color: #f3cbbd;
+  font-weight: 600;
 }

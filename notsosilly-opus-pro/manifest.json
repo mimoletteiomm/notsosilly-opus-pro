@@ -7,8 +7,8 @@
   "css": "style.css",
   "author": "mimoletteiomm (refonte inspirée de aceenvw & 0xl0cal)",
   "license": "AGPL-3.0-only",
-  "version": "4.7.0",
+  "version": "4.8.0",
   "homePage": "https://github.com/mimoletteiomm/notsosilly-opus-pro",
   "auto_update": false,
-  "description": "Extension SillyTavern en français pour NovelAI Opus : décors réparés sur V5 (v4_prompt), analyse continue des tenues/coiffures sur 12 messages via le proxy séparé, bouton Prompt haute visibilité au-dessus de l’image, références masquées jusqu’au clic, galerie permanente et avatars réparés."
+  "description": "Extension SillyTavern en français pour NovelAI Opus : versions & transformations nommées (Humain, Chat, Transformation…) en texte 0 Anlas ou image de référence cachée (+5 Anlas), décors réparés V5, analyse continue sur 12 messages via le proxy séparé, galerie permanente et avatars réparés."
 }

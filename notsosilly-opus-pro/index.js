@@ -404,37 +404,86 @@
     return found || sec.images[0];
   }
 
-  function resolveSelectedRefForCharacter(sheet, castItem) {
+  function findCharacterForm(sheet, requestedName) {
+    const forms = Array.isArray(sheet?.forms) ? sheet.forms : [];
+    const needle = String(requestedName || '').trim().toLowerCase();
+    if (!needle || needle === 'base' || needle === 'default' || needle === 'normal' || needle === 'aucune' || needle === 'none' || needle === 'fiche de base') {
+      return null;
+    }
+    return forms.find(f => String(f?.name || '').trim().toLowerCase() === needle) ||
+      forms.find(f => {
+        const fn = String(f?.name || '').trim().toLowerCase();
+        return fn && (fn.includes(needle) || needle.includes(fn));
+      }) || null;
+  }
+
+  function resolveSelectedRefForCharacter(sheet, castItem, activeForm = null) {
     if (!sheet) return null;
+    if (state.settings.referenceMode === 'tags_only') return null;
+
     const cfg = getCharRefConfigSync(sheet);
+    const sections = Array.isArray(cfg.sections) ? cfg.sections : [];
+    const forms = Array.isArray(sheet.forms) ? sheet.forms : [];
+    const formIdSet = new Set(forms.map(f => String(f?.id || '')).filter(Boolean));
+    const formNameSet = new Set(forms.map(f => String(f?.name || '').trim().toLowerCase()).filter(Boolean));
+
+    const findSectionForForm = (form) => {
+      if (!form) return null;
+      const fn = String(form.name || '').trim().toLowerCase();
+      return sections.find(s => s && s.id === form.id) ||
+        sections.find(s => s && fn && String(s.name || '').trim().toLowerCase() === fn) ||
+        null;
+    };
+
+    // 1. If a specific Version/Transformation is active, strictly obey that version's image toggle
+    if (activeForm) {
+      if (!activeForm.useRefImage) return null;
+      const sec = findSectionForForm(activeForm);
+      const img = getActiveRefImageForSection(sec);
+      if (!img || !img.dataUrl) return null;
+      return {
+        charName: sheet.name || '',
+        sectionId: sec.id,
+        sectionName: activeForm.name || sec.name || 'Version',
+        refType: (sec.refType || cfg.refType) === 'character&style' ? 'character&style' : 'character',
+        strength: Number.isFinite(Number(sec.strength)) ? Number(sec.strength) : (Number.isFinite(Number(cfg.strength)) ? Number(cfg.strength) : 0.85),
+        fidelity: Number.isFinite(Number(sec.fidelity)) ? Number(sec.fidelity) : (Number.isFinite(Number(cfg.fidelity)) ? Number(cfg.fidelity) : 0.85),
+        dataUrl: img.dataUrl,
+      };
+    }
+
+    // 2. Otherwise base sheet: require base ref enabled and avoid leaking transformation-specific images onto base form
     if (!cfg.enabled) return null;
-    const usableSections = (cfg.sections || [])
+    const allUsable = sections
       .map(sec => ({ sec, img: getActiveRefImageForSection(sec) }))
       .filter(x => x.img && x.img.dataUrl);
-    if (usableSections.length === 0) return null;
+    if (allUsable.length === 0) return null;
 
     const requestedName = String(castItem?.ref_section || '').trim().toLowerCase();
-    let chosen = null;
-
     if (requestedName === 'none' || requestedName === 'aucune' || requestedName === 'text') {
       return null;
     }
+
+    let chosen = null;
     if (requestedName) {
-      chosen = usableSections.find(x => String(x.sec.name || '').trim().toLowerCase() === requestedName) ||
-        usableSections.find(x => {
+      chosen = allUsable.find(x => String(x.sec.name || '').trim().toLowerCase() === requestedName) ||
+        allUsable.find(x => {
           const sn = String(x.sec.name || '').trim().toLowerCase();
           return sn && (sn.includes(requestedName) || requestedName.includes(sn));
         }) || null;
     }
+
+    const baseUsable = allUsable.filter(x => {
+      const sn = String(x.sec.name || '').trim().toLowerCase();
+      return !formIdSet.has(x.sec.id) && !formNameSet.has(sn);
+    });
+
     if (!chosen && cfg.defaultSectionId && cfg.defaultSectionId !== 'auto') {
       if (cfg.defaultSectionId === 'none') return null;
-      chosen = usableSections.find(x => x.sec.id === cfg.defaultSectionId) || null;
+      chosen = allUsable.find(x => x.sec.id === cfg.defaultSectionId) || null;
     }
-    if (!chosen && !requestedName && usableSections.length === 1) {
-      chosen = usableSections[0];
-    }
-    if (!chosen && cfg.defaultSectionId === 'auto' && !requestedName) {
-      chosen = usableSections[0];
+    if (!chosen && !requestedName) {
+      chosen = baseUsable.find(x => x.sec.id === 'sec_base' || x.sec.id === 'sec_legacy') || baseUsable[0] || null;
     }
     if (!chosen) return null;
 
@@ -442,9 +491,9 @@
       charName: sheet.name || '',
       sectionId: chosen.sec.id,
       sectionName: chosen.sec.name || 'Référence',
-      refType: cfg.refType === 'character&style' ? 'character&style' : 'character',
-      strength: Number.isFinite(Number(cfg.strength)) ? Number(cfg.strength) : 0.85,
-      fidelity: Number.isFinite(Number(cfg.fidelity)) ? Number(cfg.fidelity) : 0.85,
+      refType: (chosen.sec.refType || cfg.refType) === 'character&style' ? 'character&style' : 'character',
+      strength: Number.isFinite(Number(chosen.sec.strength)) ? Number(chosen.sec.strength) : (Number.isFinite(Number(cfg.strength)) ? Number(cfg.strength) : 0.85),
+      fidelity: Number.isFinite(Number(chosen.sec.fidelity)) ? Number(chosen.sec.fidelity) : (Number.isFinite(Number(cfg.fidelity)) ? Number(cfg.fidelity) : 0.85),
       dataUrl: chosen.img.dataUrl,
     };
   }
@@ -1131,7 +1180,7 @@
     }) || null;
   }
 
-  function buildCharPositive(sheet, castItem) {
+  function buildCharPositive(sheet, castItem, activeForm = null) {
     const parts = [];
     const combinedDynamic = [
       castItem?.outfit || '',
@@ -1157,24 +1206,46 @@
       String(castItem?.hair || '').trim()
     );
 
-    if (sheet) {
+    const replaceBase = activeForm ? (activeForm.replaceBase !== false) : false;
+
+    if (activeForm && replaceBase) {
+      // Version replaces base sheet completely (e.g. Cat form instead of 1boy/canonical demon)
+      if (activeForm.positiveTags) parts.push(...splitTags(activeForm.positiveTags));
+      if (hairChanged) {
+        if (castItem?.hair) parts.push(...splitTags(castItem.hair));
+      } else if (activeForm.hairstyle) {
+        parts.push(...splitTags(activeForm.hairstyle));
+      }
+      if (isFullyNude) {
+        parts.push('completely nude', 'naked');
+      } else if (outfitChanged) {
+        if (castItem?.outfit) parts.push(...splitTags(castItem.outfit));
+      } else if (activeForm.outfitTags) {
+        parts.push(...splitTags(activeForm.outfitTags));
+      }
+    } else if (sheet) {
       if (sheet.origin === 'known_anime_game' && sheet.canonicalTag) {
         parts.push(...splitTags(sheet.canonicalTag));
       }
       parts.push(...splitTags(sheet.appearanceTags));
+      if (activeForm && activeForm.positiveTags) {
+        parts.push(...splitTags(activeForm.positiveTags));
+      }
+      const formOrBaseHair = activeForm?.hairstyle || sheet.defaultHairstyle;
+      const formOrBaseOutfit = activeForm?.outfitTags || sheet.outfitTags;
       // Hairstyle: strictly use dynamic hair if changed or specified
       if (hairChanged) {
         if (castItem?.hair) parts.push(...splitTags(castItem.hair));
-      } else if (sheet.defaultHairstyle) {
-        parts.push(...splitTags(sheet.defaultHairstyle));
+      } else if (formOrBaseHair) {
+        parts.push(...splitTags(formOrBaseHair));
       }
       // Outfit: NEVER force default outfit when message specifies a different outfit or undressing
       if (isFullyNude) {
         parts.push('completely nude', 'naked');
       } else if (outfitChanged) {
         if (castItem?.outfit) parts.push(...splitTags(castItem.outfit));
-      } else if (sheet.outfitTags) {
-        parts.push(...splitTags(sheet.outfitTags));
+      } else if (formOrBaseOutfit) {
+        parts.push(...splitTags(formOrBaseOutfit));
       }
     } else {
       if (castItem?.hair) parts.push(...splitTags(castItem.hair));
@@ -1188,10 +1259,16 @@
     return dedupeTags(parts).join(', ');
   }
 
-  function buildCharNegative(sheet, castItem, otherSheets, isClose, posText) {
+  function buildCharNegative(sheet, castItem, otherSheets, isClose, posText, activeForm = null) {
     const posLower = String(posText || '').toLowerCase();
+    const baseNegs = activeForm
+      ? (activeForm.replaceBase !== false
+          ? splitTags(activeForm.negativeTags || '')
+          : [...splitTags(sheet?.extraNegatives || ''), ...splitTags(activeForm.negativeTags || '')])
+      : splitTags(sheet?.extraNegatives || '');
+
     let negs = [
-      ...splitTags(sheet?.extraNegatives || ''),
+      ...baseNegs,
       ...splitTags(castItem?.undesired || ''),
     ].filter(t => !GLOBAL_NEG.has(t.toLowerCase()));
 
@@ -1261,7 +1338,9 @@
 
     const xs = spacedX(matched.length);
     const charEntries = matched.map(({ item, sheet }, idx) => {
-      const pos = buildCharPositive(sheet, item);
+      const requestedFormName = item.form || item.version || item.ref_section || '';
+      const activeForm = findCharacterForm(sheet, requestedFormName);
+      const pos = buildCharPositive(sheet, item, activeForm);
       const x = Number.isFinite(Number(item.x))
         ? Number(item.x)
         : Number.isFinite(Number(sheet?.customX)) && sheet?.customX !== null && sheet?.customX !== ''
@@ -1272,6 +1351,7 @@
         name: sheet?.name || item.name || ('Perso ' + (idx + 1)),
         sheet,
         item,
+        activeForm,
         pos,
         x: Math.min(1, Math.max(0, x)),
         y: Math.min(1, Math.max(0, y)),
@@ -1280,7 +1360,7 @@
 
     charEntries.forEach((entry, idx) => {
       const others = charEntries.filter((_, oIdx) => oIdx !== idx).map(e => e.sheet);
-      entry.neg = buildCharNegative(entry.sheet, entry.item, others, isClose, entry.pos);
+      entry.neg = buildCharNegative(entry.sheet, entry.item, others, isClose, entry.pos, entry.activeForm);
     });
 
     let negTags = splitTags(s.negativePrompt);
@@ -1339,7 +1419,7 @@
     if (s.referenceMode === 'multi_precise') {
       charEntries.forEach((e, idx) => {
         if (preciseChars.length >= 4) return;
-        const selectedRef = resolveSelectedRefForCharacter(e.sheet, e.item);
+        const selectedRef = resolveSelectedRefForCharacter(e.sheet, e.item, e.activeForm);
         if (selectedRef) {
           preciseChars.push(selectedRef);
           charRefUsedByIdx[idx] = selectedRef.sectionName;
@@ -1372,6 +1452,7 @@
         y: e.y,
         positive: e.pos,
         negative: e.neg,
+        formUsed: e.activeForm?.name || '',
         refSectionUsed: charRefUsedByIdx[idx] || '',
       })),
       instruction,
@@ -2213,7 +2294,8 @@
       '=== PROMPT NÉGATIF ===\n' + (meta.mainNegative || ''),
       ...(meta.characters || []).map((c, i) =>
         '=== PERSONNAGE ' + (i + 1) + ' : ' + c.name + ' (x:' + c.x + ', y:' + c.y + ')' +
-        (c.refSectionUsed ? ' [Réf: ' + c.refSectionUsed + ']' : '') + ' ===\n' +
+        (c.formUsed ? ' [Version: ' + c.formUsed + ']' : '') +
+        (c.refSectionUsed ? ' [Réf. img: ' + c.refSectionUsed + ']' : '') + ' ===\n' +
         '+ ' + (c.positive || '') + '\n- ' + (c.negative || '')
       ),
       '=== RÉGLAGES ===\nModèle: ' + (meta.model || '-') +
@@ -2251,7 +2333,8 @@
     const charBlocks = (meta.characters || []).map((ch, idx) =>
       '<div class="op4-prompt-block">' +
       '<div class="op4-prompt-block-label">Personnage ' + (idx + 1) + ' : ' + esc(ch.name) + ' (x: ' + ch.x + ', y: ' + ch.y + ')' +
-      (ch.refSectionUsed ? '<span class="op4-badge-ref">Réf. ' + esc(ch.refSectionUsed) + '</span>' : '') +
+      (ch.formUsed ? '<span class="op4-badge-form">Version : ' + esc(ch.formUsed) + '</span>' : '') +
+      (ch.refSectionUsed ? '<span class="op4-badge-ref">Réf. img : ' + esc(ch.refSectionUsed) + '</span>' : '') +
       '</div>' +
       '<pre><b>Positif :</b> ' + esc(ch.positive || '(vide)') + '\n<b>Négatif :</b> ' + esc(ch.negative || '(vide)') + '</pre>' +
       '</div>'
@@ -2329,7 +2412,8 @@
     const charBlocks = (meta.characters || []).map((ch, idx) =>
       '<div class="op4-prompt-block">' +
       '<div class="op4-prompt-block-label">Personnage ' + (idx + 1) + ' : ' + esc(ch.name) + ' (x: ' + ch.x + ', y: ' + ch.y + ')' +
-      (ch.refSectionUsed ? '<span class="op4-badge-ref">Réf. ' + esc(ch.refSectionUsed) + '</span>' : '') +
+      (ch.formUsed ? '<span class="op4-badge-form">Version : ' + esc(ch.formUsed) + '</span>' : '') +
+      (ch.refSectionUsed ? '<span class="op4-badge-ref">Réf. img : ' + esc(ch.refSectionUsed) + '</span>' : '') +
       '</div>' +
       '<pre><b>Positif :</b> ' + esc(ch.positive || '(vide)') + '\n<b>Négatif :</b> ' + esc(ch.negative || '(vide)') + '</pre>' +
       '</div>'
@@ -2442,6 +2526,7 @@
         preciseRefDataUrl: '',
         alwaysSend: false,
         sourceDesc: '',
+        forms: [],
       };
     }
 
@@ -2453,7 +2538,7 @@
 
     modal.innerHTML =
       '<div class="op4-modal-sheet">' +
-      '<div class="op4-modal-head"><div><h3>' + (isNew ? 'Nouveau personnage' : esc(ch.name)) + '</h3><div class="op4-sub">' + esc(roleLabel) + ' — Prompt positif & négatif dédiés</div></div><button type="button" class="op4-close-btn" data-close>×</button></div>' +
+      '<div class="op4-modal-head"><div><h3>' + (isNew ? 'Nouveau personnage' : esc(ch.name)) + '</h3><div class="op4-sub">' + esc(roleLabel) + ' — Fiche de base &amp; versions</div></div><button type="button" class="op4-close-btn" data-close>×</button></div>' +
       '<div class="op4-modal-body">' +
       '<div class="op4-prompt-block">' +
       '<div class="op4-prompt-head-row">' +
@@ -2478,13 +2563,13 @@
       '<label class="op4-field"><span>Série / Univers (si connu)</span><input id="op4_ce_series" class="op4-input" value="' + esc(ch.series || '') + '" placeholder="ex: jujutsu kaisen" /></label>' +
       '<label class="op4-field"><span>Tag Danbooru canonique</span><input id="op4_ce_canon" class="op4-input op4-mono" value="' + esc(ch.canonicalTag || '') + '" placeholder="ex: gojo satoru" /></label>' +
       '</div>' +
-      '<label class="op4-field"><span>Prompt POSITIF (apparence, yeux, cheveux, morphologie)</span><textarea id="op4_ce_pos" class="op4-textarea op4-mono" placeholder="1girl, olive skin, amber eyes, long dark brown hair...">' + esc(ch.appearanceTags || '') + '</textarea></label>' +
+      '<label class="op4-field"><span>Prompt POSITIF de base (apparence normale)</span><textarea id="op4_ce_pos" class="op4-textarea op4-mono" placeholder="1girl, olive skin, amber eyes, long dark brown hair...">' + esc(ch.appearanceTags || '') + '</textarea></label>' +
       '<div class="op4-grid2">' +
       '<label class="op4-field"><span>Coiffure par défaut</span><input id="op4_ce_hair" class="op4-input op4-mono" placeholder="(facultatif)" value="' + esc(ch.defaultHairstyle || '') + '" /></label>' +
       '<label class="op4-field"><span>Tenue par défaut</span><input id="op4_ce_outfit" class="op4-input op4-mono" placeholder="(facultatif)" value="' + esc(ch.outfitTags || '') + '" /></label>' +
       '</div>' +
       '<div class="op4-hint" style="margin-top:-6px;">Tu peux laisser la tenue par défaut vide si ton perso change souvent de vêtements : Opus Pro lit les 12 derniers messages du RP pour savoir ce qu’il porte vraiment.</div>' +
-      '<label class="op4-field"><span>Prompt NÉGATIF individuel (Undesired NovelAI)</span><textarea id="op4_ce_neg" class="op4-textarea op4-mono" placeholder="ex: blonde hair, blue eyes (jamais bad hands ici)">' + esc(ch.extraNegatives || '') + '</textarea></label>' +
+      '<label class="op4-field"><span>Prompt NÉGATIF de base (Undesired NovelAI)</span><textarea id="op4_ce_neg" class="op4-textarea op4-mono" placeholder="ex: blonde hair, blue eyes (jamais bad hands ici)">' + esc(ch.extraNegatives || '') + '</textarea></label>' +
       '<div class="op4-grid2">' +
       '<label class="op4-field"><span>Couleur cheveux (anti-bavure)</span><input id="op4_ce_hcolor" class="op4-input op4-mono" value="' + esc(ch.hairColorGroup || '') + '" placeholder="ex: brown hair" /></label>' +
       '<label class="op4-field"><span>Position X par défaut</span><select id="op4_ce_x" class="op4-select">' +
@@ -2497,15 +2582,26 @@
       '</select></label>' +
       '</div>' +
       '<label class="op4-check"><input type="checkbox" id="op4_ce_always" ' + (ch.alwaysSend ? 'checked' : '') + ' /><span>Inclure automatiquement ce perso même sans mention du nom</span></label>' +
-      '<button type="button" id="op4_ce_refs_toggle" class="op4-btn op4-btn-quiet op4-btn-full">Utiliser des images de référence</button>' +
+
+      '<div class="op4-form-box">' +
+      '<div class="op4-prompt-head-row"><div class="op4-prompt-block-label">Versions &amp; Transformations (Humain, Chat, Démon…)</div><span class="op4-sub" id="op4_ce_forms_count">0 version</span></div>' +
+      '<div class="op4-hint">Crée autant de versions que tu veux pour <b>' + esc(ch.name || 'ce personnage') + '</b>. Chaque version a son propre <b>texte</b> (0 Anlas) et le modèle choisit automatiquement la bonne d’après le RP. L’option image de référence reste cachée tant que tu ne cliques pas dessus.</div>' +
+      '<div class="op4-ref-create-row">' +
+      '<input id="op4_ce_form_new_name" class="op4-input" placeholder="Nom (ex: Chat, Humain, Transformation)" />' +
+      '<button type="button" id="op4_ce_form_add" class="op4-btn op4-btn-sm op4-btn-primary">+ Ajouter</button>' +
+      '</div>' +
+      '<div id="op4_ce_forms_list" style="display:flex;flex-direction:column;gap:8px;"></div>' +
+      '</div>' +
+
+      '<button type="button" id="op4_ce_refs_toggle" class="op4-btn op4-btn-quiet op4-btn-full">Utiliser une image de référence (fiche de base)</button>' +
       '<div class="op4-ref-box" id="op4_ce_refs_root" style="display:none;">' +
-      '<div class="op4-prompt-head-row"><div class="op4-prompt-block-label">Images de référence (' + esc(roleLabel) + ')</div><div style="display:flex;align-items:center;gap:6px;"><span class="op4-sub" id="op4_ce_ref_count"></span><button type="button" id="op4_ce_refs_hide" class="op4-mini-btn">Masquer</button></div></div>' +
-      '<div class="op4-hint">Chaque personnage garde ses propres références séparées. Seule l’image <b>active</b> de la section choisie est envoyée à NovelAI (+5 Anlas / réf.).</div>' +
-      '<label class="op4-field"><span>Mode global de génération</span><select id="op4_ce_global_mode" class="op4-select">' +
-      '<option value="tags_only" ' + (state.settings.referenceMode !== 'multi_precise' ? 'selected' : '') + '>Texte uniquement (0 Anlas — sans images)</option>' +
-      '<option value="multi_precise" ' + (state.settings.referenceMode === 'multi_precise' ? 'selected' : '') + '>Utiliser les images de référence (+5 Anlas)</option>' +
+      '<div class="op4-prompt-head-row"><div class="op4-prompt-block-label">Image de référence — Fiche de base</div><div style="display:flex;align-items:center;gap:6px;"><span class="op4-sub" id="op4_ce_ref_count"></span><button type="button" id="op4_ce_refs_hide" class="op4-mini-btn">Masquer</button></div></div>' +
+      '<div class="op4-hint">Utilisé uniquement quand le personnage est dans sa <b>forme de base</b> (pas une transformation ci-dessus). Seule l’image <b>active</b> est envoyée (+5 Anlas).</div>' +
+      '<label class="op4-field"><span>Mode global des images de référence</span><select id="op4_ce_global_mode" class="op4-select">' +
+      '<option value="tags_only" ' + (state.settings.referenceMode !== 'multi_precise' ? 'selected' : '') + '>Texte uniquement (0 Anlas — coupe toutes les images)</option>' +
+      '<option value="multi_precise" ' + (state.settings.referenceMode === 'multi_precise' ? 'selected' : '') + '>Autoriser les images actives (+5 Anlas / réf.)</option>' +
       '</select></label>' +
-      '<label class="op4-check"><input type="checkbox" id="op4_ce_ref_on" /><span>Activer la référence pour ' + esc(ch.name || 'ce perso') + '</span></label>' +
+      '<label class="op4-check"><input type="checkbox" id="op4_ce_ref_on" /><span>Envoyer l’image active de la fiche de base</span></label>' +
       '<div class="op4-grid2">' +
       '<label class="op4-field"><span>Type</span><select id="op4_ce_ref_type" class="op4-select">' +
       '<option value="character">Personnage</option>' +
@@ -2516,7 +2612,7 @@
       '<div class="op4-ref-slider-row"><span>Force</span><input type="range" id="op4_ce_ref_str" min="0.1" max="1" step="0.05" value="0.85" /><span id="op4_ce_ref_str_v" class="op4-mono">0.85</span></div>' +
       '<div class="op4-ref-slider-row"><span>Fidélité</span><input type="range" id="op4_ce_ref_fid" min="0" max="1" step="0.05" value="0.85" /><span id="op4_ce_ref_fid_v" class="op4-mono">0.85</span></div>' +
       '<div class="op4-ref-create-row">' +
-      '<input id="op4_ce_sec_new_name" class="op4-input" placeholder="Nouvelle section (ex: Humain, Transformation)" />' +
+      '<input id="op4_ce_sec_new_name" class="op4-input" placeholder="Dossier d’images de base (facultatif)" />' +
       '<button type="button" id="op4_ce_sec_add" class="op4-btn op4-btn-sm op4-btn-primary">+ Créer</button>' +
       '</div>' +
       '<div id="op4_ce_sections_list" style="display:flex;flex-direction:column;gap:8px;"></div>' +
@@ -2528,16 +2624,21 @@
       '</div>' +
       '</div>';
 
+    let forms = Array.isArray(ch.forms) ? structuredClone(ch.forms) : [];
+    const openFormRefIds = new Set();
     let refCfg = structuredClone(getCharRefConfigSync(ch));
+    let refDirty = false;
+
     const refsRootEl = modal.querySelector('#op4_ce_refs_root');
     const refsToggleBtn = modal.querySelector('#op4_ce_refs_toggle');
     const refsHideBtn = modal.querySelector('#op4_ce_refs_hide');
+    const globalModeEl = modal.querySelector('#op4_ce_global_mode');
     const updateRefToggleLabel = () => {
       if (!refsToggleBtn) return;
       const n = countCharRefImages(refCfg);
       refsToggleBtn.textContent = refCfg.enabled && n > 0
-        ? 'Gérer mes images de référence (' + n + ')'
-        : 'Utiliser des images de référence';
+        ? 'Gérer l’image de référence (base : ' + n + ')'
+        : 'Utiliser une image de référence (fiche de base)';
     };
     const showRefsBox = (show) => {
       if (refsRootEl) refsRootEl.style.display = show ? 'flex' : 'none';
@@ -2566,6 +2667,300 @@
     const refCountEl = modal.querySelector('#op4_ce_ref_count');
     const secListEl = modal.querySelector('#op4_ce_sections_list');
     const newSecNameEl = modal.querySelector('#op4_ce_sec_new_name');
+    const formsCountEl = modal.querySelector('#op4_ce_forms_count');
+    const formsListEl = modal.querySelector('#op4_ce_forms_list');
+    const newFormNameEl = modal.querySelector('#op4_ce_form_new_name');
+
+    const ensureSectionForForm = (form) => {
+      refCfg.sections = Array.isArray(refCfg.sections) ? refCfg.sections : [];
+      const fn = String(form.name || '').trim().toLowerCase();
+      let sec = refCfg.sections.find(s => s.id === form.id) ||
+        refCfg.sections.find(s => fn && String(s.name || '').trim().toLowerCase() === fn);
+      if (!sec) {
+        sec = {
+          id: form.id,
+          name: form.name || 'Version',
+          activeImageId: '',
+          images: [],
+          refType: refCfg.refType || 'character',
+          strength: Number(refCfg.strength ?? 0.85),
+          fidelity: Number(refCfg.fidelity ?? 0.85),
+        };
+        refCfg.sections.push(sec);
+      } else {
+        sec.id = form.id;
+        sec.name = form.name || sec.name || 'Version';
+      }
+      return sec;
+    };
+
+    const getSectionForFormReadonly = (form) => {
+      const fn = String(form.name || '').trim().toLowerCase();
+      return (refCfg.sections || []).find(s => s.id === form.id) ||
+        (refCfg.sections || []).find(s => fn && String(s.name || '').trim().toLowerCase() === fn) ||
+        null;
+    };
+
+    const renderForms = () => {
+      if (!formsListEl) return;
+      if (formsCountEl) {
+        formsCountEl.textContent = forms.length + ' version' + (forms.length > 1 ? 's' : '');
+      }
+      if (forms.length === 0) {
+        formsListEl.innerHTML = '<div class="op4-ref-empty">Aucune version créée pour l’instant. Tape par exemple <b>Chat</b> ou <b>Humain</b> au-dessus puis appuie sur <b>+ Ajouter</b>.</div>';
+        return;
+      }
+
+      formsListEl.innerHTML = forms.map((f) => {
+        const sec = getSectionForFormReadonly(f);
+        const imgs = Array.isArray(sec?.images) ? sec.images : [];
+        const activeId = sec?.activeImageId || imgs[0]?.id || '';
+        const refOpen = openFormRefIds.has(f.id);
+        const refStr = Number.isFinite(Number(sec?.strength)) ? Number(sec.strength) : Number(refCfg.strength ?? 0.85);
+        const refFid = Number.isFinite(Number(sec?.fidelity)) ? Number(sec.fidelity) : Number(refCfg.fidelity ?? 0.85);
+        const refType = (sec?.refType || refCfg.refType) === 'character&style' ? 'character&style' : 'character';
+
+        const thumbs = imgs.length
+          ? '<div class="op4-ref-grid">' + imgs.map(im => {
+              const isAct = im.id === activeId;
+              return '<div class="op4-ref-thumb ' + (isAct ? 'is-active' : '') + '" data-form-thumb="' + esc(f.id) + '" data-img-id="' + esc(im.id) + '">' +
+                '<img src="' + esc(im.dataUrl) + '" alt="" />' +
+                (isAct ? '<span class="op4-ref-active-pill">Active</span>' : '') +
+                '<button type="button" class="op4-ref-del" data-form-del-img="' + esc(im.id) + '" data-form-id="' + esc(f.id) + '" title="Supprimer cette image">×</button>' +
+                '</div>';
+            }).join('') + '</div>'
+          : '<div class="op4-ref-empty">Aucune image importée pour « ' + esc(f.name) + ' ». Appuie sur <b>+ Importer</b> pour ajouter une ou plusieurs images.</div>';
+
+        const refBtnLabel = f.useRefImage && imgs.length > 0
+          ? 'Image de référence active (' + imgs.length + ') — Gérer'
+          : (imgs.length > 0 ? 'Image de référence (' + imgs.length + ' enregistrée(s))' : 'Ajouter une image de référence (facultatif)');
+
+        return '<div class="op4-form-card" data-form-card="' + esc(f.id) + '">' +
+          '<div class="op4-form-head">' +
+          '<input type="text" class="op4-input" data-form-field="name" data-form-id="' + esc(f.id) + '" value="' + esc(f.name || '') + '" placeholder="Nom (ex: Chat, Humain)" />' +
+          '<select class="op4-select" data-form-field="replaceBase" data-form-id="' + esc(f.id) + '">' +
+          '<option value="replace" ' + (f.replaceBase !== false ? 'selected' : '') + '>Remplace la fiche de base</option>' +
+          '<option value="add" ' + (f.replaceBase === false ? 'selected' : '') + '>S’ajoute à la fiche de base</option>' +
+          '</select>' +
+          '<button type="button" class="op4-btn op4-btn-sm op4-btn-danger" data-del-form="' + esc(f.id) + '">Suppr.</button>' +
+          '</div>' +
+          '<label class="op4-field"><span>Quand le modèle doit choisir cette version</span><input class="op4-input" data-form-field="whenHint" data-form-id="' + esc(f.id) + '" value="' + esc(f.whenHint || '') + '" placeholder="ex: quand il est transformé en chat / forme humaine" /></label>' +
+          '<label class="op4-field"><span>Prompt POSITIF de cette version (texte — 0 Anlas)</span><textarea class="op4-textarea op4-mono" data-form-field="positiveTags" data-form-id="' + esc(f.id) + '" placeholder="ex: black cat, quadruped, yellow eyes, furry, cat tail...">' + esc(f.positiveTags || '') + '</textarea></label>' +
+          '<div class="op4-grid2">' +
+          '<label class="op4-field"><span>Coiffure (facultatif)</span><input class="op4-input op4-mono" data-form-field="hairstyle" data-form-id="' + esc(f.id) + '" value="' + esc(f.hairstyle || '') + '" placeholder="(laisser vide si sans)" /></label>' +
+          '<label class="op4-field"><span>Tenue (facultatif)</span><input class="op4-input op4-mono" data-form-field="outfitTags" data-form-id="' + esc(f.id) + '" value="' + esc(f.outfitTags || '') + '" placeholder="(laisser vide si nu/animal)" /></label>' +
+          '</div>' +
+          '<label class="op4-field"><span>Prompt NÉGATIF de cette version (Undesired)</span><textarea class="op4-textarea op4-mono" data-form-field="negativeTags" data-form-id="' + esc(f.id) + '" placeholder="ex: human, 1boy, bipedal, clothes, suit">' + esc(f.negativeTags || '') + '</textarea></label>' +
+          (refOpen
+            ? ''
+            : '<button type="button" class="op4-btn op4-btn-sm op4-btn-soft op4-btn-full" data-toggle-form-ref="' + esc(f.id) + '">' + refBtnLabel + '</button>') +
+          '<div class="op4-ref-box" data-form-ref-box="' + esc(f.id) + '" style="display:' + (refOpen ? 'flex' : 'none') + ';">' +
+          '<div class="op4-prompt-head-row"><div class="op4-prompt-block-label">Image de réf. — ' + esc(f.name || 'Version') + '</div><div style="display:flex;align-items:center;gap:6px;"><label class="op4-ref-upload-label">+ Importer<input type="file" accept="image/*" multiple data-form-upload="' + esc(f.id) + '" style="display:none;" /></label><button type="button" class="op4-mini-btn" data-hide-form-ref="' + esc(f.id) + '">Masquer</button></div></div>' +
+          '<label class="op4-check"><input type="checkbox" data-form-use-ref="' + esc(f.id) + '" ' + (f.useRefImage ? 'checked' : '') + ' /><span>Envoyer l’image active à NovelAI (+5 Anlas) — sinon 0 Anlas texte</span></label>' +
+          '<div class="op4-grid2">' +
+          '<label class="op4-field"><span>Type</span><select class="op4-select" data-form-ref-type="' + esc(f.id) + '"><option value="character" ' + (refType === 'character' ? 'selected' : '') + '>Personnage</option><option value="character&style" ' + (refType === 'character&style' ? 'selected' : '') + '>Personnage + style</option></select></label>' +
+          '<div class="op4-hint" style="align-self:center;">Touche une miniature pour la choisir comme <b>Active</b> sans supprimer les autres.</div>' +
+          '</div>' +
+          '<div class="op4-ref-slider-row"><span>Force</span><input type="range" min="0.1" max="1" step="0.05" value="' + refStr + '" data-form-ref-str="' + esc(f.id) + '" /><span class="op4-mono" data-form-ref-str-v="' + esc(f.id) + '">' + refStr.toFixed(2) + '</span></div>' +
+          '<div class="op4-ref-slider-row"><span>Fidélité</span><input type="range" min="0" max="1" step="0.05" value="' + refFid + '" data-form-ref-fid="' + esc(f.id) + '" /><span class="op4-mono" data-form-ref-fid-v="' + esc(f.id) + '">' + refFid.toFixed(2) + '</span></div>' +
+          thumbs +
+          '</div>' +
+          '</div>';
+      }).join('');
+
+      // Bind form text fields
+      formsListEl.querySelectorAll('[data-form-field]').forEach(el => {
+        const eventName = el.tagName === 'SELECT' ? 'change' : 'input';
+        el.addEventListener(eventName, () => {
+          const fid = el.getAttribute('data-form-id');
+          const field = el.getAttribute('data-form-field');
+          const form = forms.find(x => x.id === fid);
+          if (!form) return;
+          if (field === 'replaceBase') {
+            form.replaceBase = el.value !== 'add';
+          } else {
+            form[field] = el.value;
+            if (field === 'name') {
+              const sec = getSectionForFormReadonly(form);
+              if (sec) sec.name = el.value.trim() || 'Version';
+            }
+          }
+        });
+      });
+
+      // Bind open/hide form reference drawer (hidden by default!)
+      formsListEl.querySelectorAll('[data-toggle-form-ref]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const fid = btn.getAttribute('data-toggle-form-ref');
+          if (fid) {
+            openFormRefIds.add(fid);
+            renderForms();
+          }
+        });
+      });
+      formsListEl.querySelectorAll('[data-hide-form-ref]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const fid = btn.getAttribute('data-hide-form-ref');
+          if (fid) {
+            openFormRefIds.delete(fid);
+            renderForms();
+          }
+        });
+      });
+
+      // Bind per-form ref toggle & sliders
+      formsListEl.querySelectorAll('[data-form-use-ref]').forEach(chk => {
+        chk.addEventListener('change', () => {
+          const fid = chk.getAttribute('data-form-use-ref');
+          const form = forms.find(x => x.id === fid);
+          if (!form) return;
+          refDirty = true;
+          form.useRefImage = chk.checked;
+          if (chk.checked && globalModeEl) {
+            globalModeEl.value = 'multi_precise';
+            state.settings.referenceMode = 'multi_precise';
+          }
+          renderForms();
+        });
+      });
+      formsListEl.querySelectorAll('[data-form-ref-type]').forEach(sel => {
+        sel.addEventListener('change', () => {
+          const fid = sel.getAttribute('data-form-ref-type');
+          const form = forms.find(x => x.id === fid);
+          if (!form) return;
+          refDirty = true;
+          const sec = ensureSectionForForm(form);
+          sec.refType = sel.value === 'character&style' ? 'character&style' : 'character';
+        });
+      });
+      formsListEl.querySelectorAll('[data-form-ref-str]').forEach(rng => {
+        rng.addEventListener('input', () => {
+          const fid = rng.getAttribute('data-form-ref-str');
+          const form = forms.find(x => x.id === fid);
+          if (!form) return;
+          refDirty = true;
+          const sec = ensureSectionForForm(form);
+          sec.strength = Number(rng.value);
+          const lbl = formsListEl.querySelector('[data-form-ref-str-v="' + fid + '"]');
+          if (lbl) lbl.textContent = sec.strength.toFixed(2);
+        });
+      });
+      formsListEl.querySelectorAll('[data-form-ref-fid]').forEach(rng => {
+        rng.addEventListener('input', () => {
+          const fid = rng.getAttribute('data-form-ref-fid');
+          const form = forms.find(x => x.id === fid);
+          if (!form) return;
+          refDirty = true;
+          const sec = ensureSectionForForm(form);
+          sec.fidelity = Number(rng.value);
+          const lbl = formsListEl.querySelector('[data-form-ref-fid-v="' + fid + '"]');
+          if (lbl) lbl.textContent = sec.fidelity.toFixed(2);
+        });
+      });
+
+      // Bind upload multiple images to a specific version
+      formsListEl.querySelectorAll('[data-form-upload]').forEach(fileInp => {
+        fileInp.addEventListener('change', async (ev) => {
+          const fid = fileInp.getAttribute('data-form-upload');
+          const form = forms.find(x => x.id === fid);
+          const files = Array.from(ev.target.files || []);
+          if (!form || !files.length) return;
+          refDirty = true;
+          const sec = ensureSectionForForm(form);
+          for (const file of files) {
+            await new Promise((resolve) => {
+              const reader = new FileReader();
+              reader.onload = () => {
+                if (typeof reader.result === 'string') {
+                  const id = 'refimg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                  sec.images = Array.isArray(sec.images) ? sec.images : [];
+                  sec.images.push({ id, dataUrl: reader.result, addedAt: formatFrDateTime(Date.now()) });
+                  if (!sec.activeImageId) sec.activeImageId = id;
+                }
+                resolve(null);
+              };
+              reader.onerror = () => resolve(null);
+              reader.readAsDataURL(file);
+            });
+          }
+          form.useRefImage = true;
+          if (globalModeEl) {
+            globalModeEl.value = 'multi_precise';
+            state.settings.referenceMode = 'multi_precise';
+          }
+          openFormRefIds.add(form.id);
+          renderForms();
+          renderRefSections();
+        });
+      });
+
+      // Bind choose active image on version thumbnail
+      formsListEl.querySelectorAll('[data-form-thumb]').forEach(tile => {
+        tile.addEventListener('click', (ev) => {
+          if (ev.target.closest('[data-form-del-img]')) return;
+          const fid = tile.getAttribute('data-form-thumb');
+          const iid = tile.getAttribute('data-img-id');
+          const form = forms.find(x => x.id === fid);
+          if (!form || !iid) return;
+          refDirty = true;
+          const sec = ensureSectionForForm(form);
+          sec.activeImageId = iid;
+          renderForms();
+          renderRefSections();
+        });
+      });
+
+      // Bind delete single image from version (2-tap safe)
+      formsListEl.querySelectorAll('[data-form-del-img]').forEach(btn => {
+        let armed = false;
+        let t = null;
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          if (!armed) {
+            armed = true;
+            btn.classList.add('armed');
+            btn.textContent = 'OK?';
+            t = setTimeout(() => { armed = false; btn.classList.remove('armed'); btn.textContent = '×'; }, 3000);
+            return;
+          }
+          clearTimeout(t);
+          refDirty = true;
+          const fid = btn.getAttribute('data-form-id');
+          const iid = btn.getAttribute('data-form-del-img');
+          const form = forms.find(x => x.id === fid);
+          const sec = form ? getSectionForFormReadonly(form) : null;
+          if (!sec) return;
+          sec.images = (sec.images || []).filter(im => im.id !== iid);
+          if (sec.activeImageId === iid) sec.activeImageId = sec.images[0]?.id || '';
+          renderForms();
+          renderRefSections();
+        });
+      });
+
+      // Bind delete version (2-tap safe)
+      formsListEl.querySelectorAll('[data-del-form]').forEach(btn => {
+        let armed = false;
+        let t = null;
+        btn.addEventListener('click', () => {
+          if (!armed) {
+            armed = true;
+            btn.classList.add('op4-btn-del-confirm');
+            btn.textContent = 'Confirmer ?';
+            t = setTimeout(() => { armed = false; btn.classList.remove('op4-btn-del-confirm'); btn.textContent = 'Suppr.'; }, 3000);
+            return;
+          }
+          clearTimeout(t);
+          refDirty = true;
+          const fid = btn.getAttribute('data-del-form');
+          forms = forms.filter(x => x.id !== fid);
+          openFormRefIds.delete(fid);
+          refCfg.sections = (refCfg.sections || []).filter(s => s.id !== fid);
+          if (refCfg.defaultSectionId === fid) refCfg.defaultSectionId = 'auto';
+          renderForms();
+          renderRefSections();
+        });
+      });
+    };
 
     const syncRefControlsFromCfg = () => {
       if (refOnEl) refOnEl.checked = Boolean(refCfg.enabled);
@@ -2591,11 +2986,11 @@
     const renderRefSections = () => {
       if (!secListEl) return;
       const totalImgs = countCharRefImages(refCfg);
-      if (refCountEl) refCountEl.textContent = (refCfg.sections || []).length + ' section(s) · ' + totalImgs + ' img';
+      if (refCountEl) refCountEl.textContent = (refCfg.sections || []).length + ' dossier(s) · ' + totalImgs + ' img';
       renderRefDefaultSelect();
 
       if (!refCfg.sections || refCfg.sections.length === 0) {
-        secListEl.innerHTML = '<div class="op4-ref-empty">Aucune section pour le moment. Crée par exemple « Humain » puis « Transformation » et importe tes images.</div>';
+        secListEl.innerHTML = '<div class="op4-ref-empty">Aucune image de base importée. Crée un dossier ci-dessus ou importe dans une version.</div>';
         return;
       }
 
@@ -2615,7 +3010,7 @@
 
         return '<div class="op4-ref-section-card" data-card-sec="' + esc(sec.id) + '">' +
           '<div class="op4-ref-section-head">' +
-          '<input type="text" class="op4-ref-section-name" data-rename-sec="' + esc(sec.id) + '" value="' + esc(sec.name || '') + '" placeholder="Nom de la section" />' +
+          '<input type="text" class="op4-ref-section-name" data-rename-sec="' + esc(sec.id) + '" value="' + esc(sec.name || '') + '" placeholder="Nom du dossier" />' +
           '<label class="op4-ref-upload-label">+ Importer<input type="file" accept="image/*" multiple data-upload-sec="' + esc(sec.id) + '" style="display:none;" /></label>' +
           '<button type="button" class="op4-btn op4-btn-sm op4-btn-quiet" data-del-sec="' + esc(sec.id) + '">Suppr.</button>' +
           '</div>' +
@@ -2626,6 +3021,7 @@
       // Bind rename
       secListEl.querySelectorAll('[data-rename-sec]').forEach(inp => {
         inp.addEventListener('change', () => {
+          refDirty = true;
           const sid = inp.getAttribute('data-rename-sec');
           const sec = refCfg.sections.find(s => s.id === sid);
           if (sec) {
@@ -2642,6 +3038,7 @@
           const sec = refCfg.sections.find(s => s.id === sid);
           const files = Array.from(ev.target.files || []);
           if (!sec || !files.length) return;
+          refDirty = true;
           for (const file of files) {
             await new Promise((resolve) => {
               const reader = new FileReader();
@@ -2658,12 +3055,16 @@
               reader.readAsDataURL(file);
             });
           }
-          // Auto-enable character ref when user imports an image for convenience
           if (!refCfg.enabled) {
             refCfg.enabled = true;
             if (refOnEl) refOnEl.checked = true;
           }
+          if (globalModeEl) {
+            globalModeEl.value = 'multi_precise';
+            state.settings.referenceMode = 'multi_precise';
+          }
           renderRefSections();
+          renderForms();
         });
       });
 
@@ -2671,12 +3072,14 @@
       secListEl.querySelectorAll('.op4-ref-thumb').forEach(tile => {
         tile.addEventListener('click', (ev) => {
           if (ev.target.closest('[data-del-img]')) return;
+          refDirty = true;
           const sid = tile.getAttribute('data-sec-id');
           const iid = tile.getAttribute('data-img-id');
           const sec = refCfg.sections.find(s => s.id === sid);
           if (sec && iid) {
             sec.activeImageId = iid;
             renderRefSections();
+            renderForms();
           }
         });
       });
@@ -2695,6 +3098,7 @@
             return;
           }
           clearTimeout(t);
+          refDirty = true;
           const sid = btn.getAttribute('data-sec-id');
           const iid = btn.getAttribute('data-del-img');
           const sec = refCfg.sections.find(s => s.id === sid);
@@ -2702,6 +3106,7 @@
           sec.images = (sec.images || []).filter(im => im.id !== iid);
           if (sec.activeImageId === iid) sec.activeImageId = sec.images[0]?.id || '';
           renderRefSections();
+          renderForms();
         });
       });
 
@@ -2718,40 +3123,75 @@
             return;
           }
           clearTimeout(t);
+          refDirty = true;
           const sid = btn.getAttribute('data-del-sec');
           refCfg.sections = (refCfg.sections || []).filter(s => s.id !== sid);
           if (refCfg.defaultSectionId === sid) refCfg.defaultSectionId = 'auto';
           renderRefSections();
+          renderForms();
         });
       });
     };
 
+    renderForms();
     syncRefControlsFromCfg();
     renderRefSections();
 
-    // Load fresh from IndexedDB in case cache wasn't hydrated yet
+    // Load fresh from IndexedDB ONLY if user hasn't already edited forms/refs in this open modal
     loadCharRefConfig(ch).then((loaded) => {
+      if (refDirty) return;
       refCfg = loaded;
       syncRefControlsFromCfg();
       renderRefSections();
+      renderForms();
       updateRefToggleLabel();
     }).catch(() => {});
 
-    refOnEl?.addEventListener('change', () => { refCfg.enabled = refOnEl.checked; updateRefToggleLabel(); });
-    refTypeEl?.addEventListener('change', () => { refCfg.refType = refTypeEl.value; });
-    refDefaultEl?.addEventListener('change', () => { refCfg.defaultSectionId = refDefaultEl.value; });
+    refOnEl?.addEventListener('change', () => {
+      refDirty = true;
+      refCfg.enabled = refOnEl.checked;
+      if (refOnEl.checked && globalModeEl) {
+        globalModeEl.value = 'multi_precise';
+        state.settings.referenceMode = 'multi_precise';
+      }
+      updateRefToggleLabel();
+    });
+    refTypeEl?.addEventListener('change', () => { refDirty = true; refCfg.refType = refTypeEl.value; });
+    refDefaultEl?.addEventListener('change', () => { refDirty = true; refCfg.defaultSectionId = refDefaultEl.value; });
     refStrEl?.addEventListener('input', () => {
+      refDirty = true;
       refCfg.strength = Number(refStrEl.value);
       if (refStrValEl) refStrValEl.textContent = refCfg.strength.toFixed(2);
     });
     refFidEl?.addEventListener('input', () => {
+      refDirty = true;
       refCfg.fidelity = Number(refFidEl.value);
       if (refFidValEl) refFidValEl.textContent = refCfg.fidelity.toFixed(2);
     });
 
+    modal.querySelector('#op4_ce_form_add')?.addEventListener('click', () => {
+      const label = (newFormNameEl?.value || '').trim();
+      const name = label || ('Transformation ' + (forms.length + 1));
+      const newForm = {
+        id: 'form_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        name,
+        whenHint: '',
+        replaceBase: true,
+        positiveTags: '',
+        hairstyle: '',
+        outfitTags: '',
+        negativeTags: '',
+        useRefImage: false,
+      };
+      forms.push(newForm);
+      if (newFormNameEl) newFormNameEl.value = '';
+      renderForms();
+    });
+
     modal.querySelector('#op4_ce_sec_add')?.addEventListener('click', () => {
+      refDirty = true;
       const label = (newSecNameEl?.value || '').trim();
-      const name = label || ('Section ' + ((refCfg.sections?.length || 0) + 1));
+      const name = label || ('Dossier ' + ((refCfg.sections?.length || 0) + 1));
       refCfg.sections = Array.isArray(refCfg.sections) ? refCfg.sections : [];
       refCfg.sections.push({
         id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
@@ -2867,11 +3307,30 @@
       if (origin === 'known_anime_game' && !canonical && name) {
         canonical = [name.toLowerCase(), series.toLowerCase()].filter(Boolean).join(', ');
       }
-      const globalMode = modal.querySelector('#op4_ce_global_mode')?.value;
+      const cleanedForms = forms.map((f, idx) => ({
+        id: f.id || ('form_' + Date.now() + '_' + idx),
+        name: String(f.name || '').trim() || ('Version ' + (idx + 1)),
+        whenHint: String(f.whenHint || '').trim(),
+        replaceBase: f.replaceBase !== false,
+        positiveTags: String(f.positiveTags || '').trim(),
+        hairstyle: String(f.hairstyle || '').trim(),
+        outfitTags: String(f.outfitTags || '').trim(),
+        negativeTags: String(f.negativeTags || '').trim(),
+        useRefImage: Boolean(f.useRefImage),
+      }));
+
+      // Keep section names in sync with saved forms
+      cleanedForms.forEach(f => {
+        const sec = (refCfg.sections || []).find(s => s.id === f.id);
+        if (sec) sec.name = f.name;
+      });
+
+      const globalMode = globalModeEl?.value;
       if (globalMode === 'tags_only' || globalMode === 'multi_precise') {
         state.settings.referenceMode = globalMode;
       }
 
+      const anyFormUsesImage = cleanedForms.some(f => f.useRefImage);
       const updated = {
         ...ch,
         name,
@@ -2889,7 +3348,8 @@
         hairColorGroup: modal.querySelector('#op4_ce_hcolor').value.trim(),
         customX: xRaw === '' ? null : Number(xRaw),
         alwaysSend: modal.querySelector('#op4_ce_always').checked,
-        preciseRefEnabled: Boolean(refCfg.enabled),
+        forms: cleanedForms,
+        preciseRefEnabled: Boolean(refCfg.enabled || anyFormUsesImage),
         preciseRefStrength: Number(refCfg.strength ?? 0.85),
         preciseRefFidelity: Number(refCfg.fidelity ?? 0.85),
         preciseRefType: refCfg.refType === 'character&style' ? 'character&style' : 'character',
@@ -3022,32 +3482,51 @@
     try {
       const roster = state.characters.map(c => {
         const refCfg = getCharRefConfigSync(c);
+        const forms = Array.isArray(c.forms) ? c.forms : [];
+        const formList = forms.map(f => {
+          const sec = (refCfg.sections || []).find(s => s.id === f.id || (s.name && f.name && s.name.toLowerCase() === f.name.toLowerCase()));
+          const hasImg = Boolean(state.settings.referenceMode === 'multi_precise' && f.useRefImage && sec?.images?.length);
+          return {
+            name: f.name,
+            when: f.whenHint || '',
+            mode: f.replaceBase !== false ? 'replace_base' : 'add_to_base',
+            textPreview: String(f.positiveTags || '').slice(0, 140),
+            hasRefImage: hasImg,
+          };
+        });
         const usableRefNames = (state.settings.referenceMode === 'multi_precise' && refCfg.enabled)
           ? (refCfg.sections || [])
-              .filter(sec => sec && Array.isArray(sec.images) && sec.images.length > 0 && sec.name)
+              .filter(sec => sec && Array.isArray(sec.images) && sec.images.length > 0 && sec.name && !forms.some(f => f.id === sec.id))
               .map(sec => sec.name)
           : [];
+        const formsInfo = formList.length
+          ? ', versions/transformations: ' + JSON.stringify(formList)
+          : '';
         const refInfo = usableRefNames.length
           ? ', refSections: ' + JSON.stringify(usableRefNames)
           : '';
         return '- ' + c.name + ' (' + c.role +
           ', type: ' + (c.origin === 'known_anime_game' ? 'known ' + (c.canonicalTag || c.series) : c.origin) +
+          ', baseAppearance: "' + String(c.appearanceTags || '').slice(0, 110) + '"' +
           ', defaultOutfit: "' + (c.outfitTags || '') + '"' +
-          ', defaultHair: "' + (c.defaultHairstyle || '') + '"' + refInfo + ')';
+          ', defaultHair: "' + (c.defaultHairstyle || '') + '"' + formsInfo + refInfo + ')';
       }).join('\n');
 
       const systemPrompt =
         (state.settings.customPromptRules || '') +
-        '\n\nCRITICAL CONTINUITY CHECK (READ ALL 12 RECENT MESSAGES CAREFULLY):\n' +
+        '\n\nCRITICAL CONTINUITY & VERSION/TRANSFORMATION CHECK (READ ALL 12 RECENT MESSAGES CAREFULLY):\n' +
+        '- VERSIONS / TRANSFORMATIONS: If a character has "versions/transformations" listed (e.g. "Humain", "Chat", "Transformation"), check the 12 recent messages and latest message to determine WHICH physical form/species the character ACTUALLY has right now!\n' +
+        '  * If a listed version matches their current state (for example they transformed into a cat, a human, a fox, etc.), set "form" to that EXACT version name (otherwise leave "form": "" to use their base sheet).\n' +
+        '  * When the chosen version has mode "replace_base" (like "Chat" instead of "Humain"), write "pose", "expression", "outfit" and "tags" strictly matching THAT form (e.g. quadruped/cat pose and NO human clothes for a cat)!\n' +
         '- NEVER blindly copy defaultOutfit or defaultHair! First determine from the ENTIRE recent RP history what each character is CURRENTLY wearing (or not wearing!) and how their hair ACTUALLY looks right now.\n' +
         '- Remember state across messages: if a character undressed, changed into pajamas/hoodie/robe/towel/boxers, took off a jacket/hat/bow tie, or became shirtless 5 messages ago and never put their old clothes back on, they are STILL wearing that new outfit (or still shirtless/nude)!\n' +
-        '- ALWAYS fill "outfit" with the character’s EXACT current clothing in Danbooru tags, and set "outfit_changed": true whenever it differs from defaultOutfit (or leave "outfit" empty and set "undressed": true if completely nude). Put removed default garments in "undesired" so NovelAI does not draw them!\n' +
+        '- ALWAYS fill "outfit" with the character’s EXACT current clothing in Danbooru tags, and set "outfit_changed": true whenever it differs from defaultOutfit (or leave "outfit" empty and set "undressed": true if completely nude or animal form). Put removed default garments in "undesired" so NovelAI does not draw them!\n' +
         '- If a character tied their hair up, let it down, got it wet/messy, or changed hairstyle, SET "hair_changed": true and write the exact current hairstyle in "hair".\n' +
-        '- If a character has "refSections" listed (e.g. ["Humain", "Transformation"]), choose the SINGLE section name that best matches their current form/appearance in this scene and set "ref_section" to that EXACT name (or "" if unsure / "none" if text-only is better).\n' +
+        '- If a character has "refSections" listed, choose the best section name for "ref_section" (or "" if unsure / "none" if text-only is better).\n' +
         '- Check if the location, time of day, or weather changed vs. current background ("' + (lastBgPreview?.name || 'none yet') + '"); if yes, fill "bg_name" and "bg_prompt".\n' +
         '\nACTIVE CHARACTERS:\n' + roster +
         '\n\nReturn ONLY one valid JSON object (no markdown fences):\n' +
-        '{"prompt":"framing, camera angle, setting, lighting, weather, manhwa BL atmosphere & shared FX","aspect_ratio":"2:3","pov":false,"nsfw":false,"close_contact":false,"cast":[{"name":"ExactName","x":0.32,"y":0.5,"pose":"exact pose, hand/arm actions, gaze","expression":"exact expression + manpu symbols (anger vein, sweatdrop, blush, trembling...)","outfit":"exact current outfit worn right now","outfit_changed":true,"hair":"","hair_changed":false,"undressed":false,"ref_section":"","undesired":"character-specific negatives (removed old clothes if changed)"}],"bg_name":"","bg_prompt":""}';
+        '{"prompt":"framing, camera angle, setting, lighting, weather, manhwa BL atmosphere & shared FX","aspect_ratio":"2:3","pov":false,"nsfw":false,"close_contact":false,"cast":[{"name":"ExactName","form":"","x":0.32,"y":0.5,"pose":"exact pose, hand/arm actions, gaze","expression":"exact expression + manpu symbols (anger vein, sweatdrop, blush, trembling...)","outfit":"exact current outfit worn right now","outfit_changed":true,"hair":"","hair_changed":false,"undressed":false,"ref_section":"","undesired":"character-specific negatives (removed old clothes if changed)"}],"bg_name":"","bg_prompt":""}';
 
       setPanelBusyPhase('Analyse de la scène…');
       const llmRes = await callProxyLLM([
@@ -3243,13 +3722,17 @@
         : initials;
       const refCfg = getCharRefConfigSync(ch);
       const refCount = countCharRefImages(refCfg);
-      const refBadge = refCfg.enabled && refCount > 0
+      const formsCount = Array.isArray(ch.forms) ? ch.forms.length : 0;
+      const formBadge = formsCount > 0
+        ? '<span class="op4-badge-form">' + formsCount + ' version' + (formsCount > 1 ? 's' : '') + '</span>'
+        : '';
+      const refBadge = (refCfg.enabled || ch.forms?.some(f => f.useRefImage)) && refCount > 0
         ? '<span class="op4-badge-ref">Réf. ' + refCount + '</span>'
         : '';
       return '<button type="button" class="op4-char-card" data-open-char="' + esc(ch.id) + '">' +
         '<div class="op4-char-left">' +
         '<div class="op4-avatar">' + av + '</div>' +
-        '<div class="op4-char-meta"><div class="op4-char-name">' + esc(ch.name) + refBadge + '</div><div class="op4-char-desc">' + esc(sub) + (ch.outfitTags ? ' · tenue' : '') + (ch.extraNegatives ? ' · négatif' : '') + '</div></div>' +
+        '<div class="op4-char-meta"><div class="op4-char-name">' + esc(ch.name) + formBadge + refBadge + '</div><div class="op4-char-desc">' + esc(sub) + (ch.outfitTags ? ' · tenue' : '') + (ch.extraNegatives ? ' · négatif' : '') + '</div></div>' +
         '</div><span class="op4-chevron">›</span></button>';
     };
 
@@ -3257,7 +3740,7 @@
 
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.7.0 ===',
+        '=== Rapport Opus Pro 4.8.0 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -3266,8 +3749,8 @@
         'Images sauvegardées: ' + galleryStats.images + ' (sur ' + galleryStats.messages + ' message(s))',
         'Auto-illustration: ' + (state.autoIllustrate ? 'Oui' : 'Non'),
         'Auto-décor: ' + (s.autoBackgroundEnabled ? 'Oui' : 'Non'),
-        'Persona: ' + (userChar?.name || 'absent') + ' | Avatar: ' + (userChar?.avatarUrl || 'MANQUANT'),
-        'Bot: ' + (botChar?.name || 'absent') + ' | Avatar: ' + (botChar?.avatarUrl || 'MANQUANT'),
+        'Persona: ' + (userChar?.name || 'absent') + ' | Versions: ' + (userChar?.forms?.length || 0) + ' | Avatar: ' + (userChar?.avatarUrl || 'MANQUANT'),
+        'Bot: ' + (botChar?.name || 'absent') + ' | Versions: ' + (botChar?.forms?.length || 0) + ' | Avatar: ' + (botChar?.avatarUrl || 'MANQUANT'),
         'Persos enregistrés: ' + state.characters.length,
         'Dernier décor: ' + (lastBgPreview?.name || 'aucun'),
         '',
@@ -3285,7 +3768,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.7</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + state.characters.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.8</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + state.characters.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -3861,7 +4344,7 @@
   }, 400);
 
   globalThis[MODULE_KEY] = {
-    version: '4.7.0',
+    version: '4.8.0',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     restoreImagesForVisibleChat,
@@ -3873,6 +4356,7 @@
     getCharRefKey,
     loadCharRefConfig,
     saveCharRefConfig,
+    findCharacterForm,
     resolveSelectedRefForCharacter,
     preparePreciseRefPngDataUrl,
     buildNovelPayload,

@@ -1,7 +1,13 @@
-# Opus Pro v4.7.0 — Extension SillyTavern
+# Opus Pro v4.8.0 — Extension SillyTavern
 
 Extension autonome en français, conçue spécialement pour téléphone et **NovelAI Opus**.
 Inspirée par **aceeenvw/notsosillynotsoimages** & **0xl0cal/sillyimages** (licence **AGPL-3.0-only**).
+
+## Nouveautés v4.8.0
+
+- **Versions & Transformations nommées par personnage** : dans chaque fiche (Persona, Bot, NPC), créez autant de versions que vous voulez (*Humain*, *Chat*, *Transformation*, *Démon*…) avec un bouton **+ Ajouter** toujours accessible.
+- **Version 100 % texte (0 Anlas) OU image de référence cachée (+5 Anlas)** : chaque version possède son propre prompt positif, sa coiffure, sa tenue, son prompt négatif et une consigne (« quand l’utiliser »), avec choix **Remplace la fiche de base** vs **S’ajoute à la fiche de base**. L’import d’images de référence reste caché derrière un bouton dédié jusqu’à ce que vous cliquiez dessus.
+- **Choix automatique par le proxy séparé** : en lisant les 12 derniers messages du RP, le modèle détecte dans quelle forme chaque personnage se trouve et injecte la bonne version (texte et/ou image active) dans NovelAI.
 
 ## Nouveautés v4.7.0
 
