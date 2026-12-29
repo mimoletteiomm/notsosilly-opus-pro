@@ -1075,10 +1075,12 @@
     modal.innerHTML =
       '<div class="op4-modal-sheet">' +
       '<div class="op4-modal-head"><div><h3>Prompt utilisé</h3><div class="op4-sub">' + esc(meta.model) + ' · ' + esc(meta.ratio) + ' · Steps ' + esc(meta.steps) + ' · CFG ' + esc(meta.scale) + ' · Seed ' + esc(meta.seed) + '</div></div><button type="button" class="op4-close-btn" data-close>×</button></div>' +
+      '<div class="op4-modal-body">' +
       '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Main prompt (base_caption)</div><pre>' + esc(meta.mainPrompt) + '</pre></div>' +
       '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Main négatif</div><pre>' + esc(meta.mainNegative) + '</pre></div>' +
       charBlocks +
-      '<div class="op4-grid2">' +
+      '</div>' +
+      '<div class="op4-modal-foot">' +
       '<button type="button" class="op4-btn op4-btn-primary" id="op4_copy_prompt">Copier tout</button>' +
       '<button type="button" class="op4-btn" data-close>Fermer</button>' +
       '</div>' +
@@ -1132,6 +1134,7 @@
     modal.innerHTML =
       '<div class="op4-modal-sheet">' +
       '<div class="op4-modal-head"><div><h3>' + (isNew ? 'Nouveau personnage' : esc(ch.name)) + '</h3><div class="op4-sub">' + esc(roleLabel) + ' — Prompt positif & négatif dédiés</div></div><button type="button" class="op4-close-btn" data-close>×</button></div>' +
+      '<div class="op4-modal-body">' +
       (ch.sourceDesc ? '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Description détectée dans SillyTavern</div><pre>' + esc(ch.sourceDesc.slice(0, 320)) + '</pre></div>' : '') +
       '<div class="op4-grid2">' +
       '<label class="op4-field"><span>Nom</span><input id="op4_ce_name" class="op4-input" value="' + esc(ch.name) + '" /></label>' +
@@ -1169,7 +1172,8 @@
       '<input type="file" id="op4_ce_file" accept="image/*" class="op4-input" />' +
       (ch.preciseRefDataUrl ? '<img src="' + ch.preciseRefDataUrl + '" class="op4-bg-thumb" style="height:90px;object-fit:contain;" />' : '') +
       '</div>' +
-      '<div class="op4-grid2">' +
+      '</div>' +
+      '<div class="op4-modal-foot">' +
       (ch.role === 'npc' && !isNew ? '<button type="button" id="op4_ce_del" class="op4-btn op4-btn-danger">Supprimer</button>' : '<button type="button" class="op4-btn" data-close>Annuler</button>') +
       '<button type="button" id="op4_ce_save" class="op4-btn op4-btn-primary">Enregistrer</button>' +
       '</div>' +
@@ -1252,6 +1256,58 @@
       }
     }
     return Array.from(out);
+  }
+
+  let lastAnalyzedBgKey = '';
+
+  async function analyzeAndMaybeUpdateBackground(messageText, force = false) {
+    if (!state.enabled) return { changed: false, reason: 'disabled' };
+    if (!force && !state.settings.autoBackgroundEnabled) return { changed: false, reason: 'bg_auto_off' };
+    const text = String(messageText || '').trim();
+    if (!text) return { changed: false, reason: 'empty' };
+
+    const hasProxy = Boolean(state.proxyUrl && state.proxyKey && state.proxyModel);
+    if (hasProxy) {
+      const currentDesc = lastBgPreview?.name
+        ? lastBgPreview.name + (lastBgPreview.summary ? ' (' + lastBgPreview.summary + ')' : '')
+        : 'none yet';
+      const sysPrompt =
+        'You analyze roleplay scenes ONLY to decide if the background location, time of day, or weather changed.\n' +
+        'Current background: ' + currentDesc + '\n' +
+        'Reply ONLY with one valid JSON object (no markdown, no explanation):\n' +
+        '{"changed":true/false,"name":"short French label","weather":"weather/time","prompt":"pure scenery Danbooru tags, no humans, no character names, indoors or outdoors, lighting, weather, environment details"}\n' +
+        'If it is the first background (none yet) or the scene moved to a different place / weather / time of day, set "changed": true. Otherwise set "changed": false.';
+      const res = await callProxyLLM([
+        { role: 'system', content: sysPrompt },
+        { role: 'user', content: text.slice(0, 3000) },
+      ]);
+      const match = res.text.match(/\{[\s\S]*\}/);
+      if (!match) return { changed: false, reason: 'no_json' };
+      const parsed = JSON.parse(match[0]);
+      if ((force || parsed.changed) && parsed.prompt) {
+        const bgKey = String(parsed.name || parsed.prompt).toLowerCase().trim();
+        if (!force && bgKey === lastAnalyzedBgKey) return { changed: false, reason: 'same_bg' };
+        lastAnalyzedBgKey = bgKey;
+        const generated = await generateBackground({
+          name: parsed.name || 'Décor',
+          prompt: parsed.prompt,
+        });
+        if (lastBgPreview) lastBgPreview.summary = parsed.weather || '';
+        if (globalThis.toastr) {
+          globalThis.toastr.info('Décor mis à jour : ' + (parsed.name || 'Nouveau lieu'), 'Opus Pro v4');
+        }
+        return { changed: true, name: parsed.name, generated };
+      }
+      return { changed: false, reason: 'unchanged' };
+    }
+
+    // Fallback when no dedicated Proxy is filled yet: keyword matching on saved presets
+    const matchedBg = detectMatchingBackgroundPreset(text);
+    if (matchedBg && (force || lastBgPreview?.name !== matchedBg.name)) {
+      const generated = await generateBackground({ name: matchedBg.name, prompt: matchedBg.prompt });
+      return { changed: true, name: matchedBg.name, generated };
+    }
+    return { changed: false, reason: 'no_proxy_no_match' };
   }
 
   async function illustrateTextMessage(messageText, messageEl) {
@@ -1437,6 +1493,7 @@
         '</div>' +
         '<label class="op4-field"><span>Suffixe décor</span><input id="op4_bg_suffix" class="op4-input op4-mono" value="' + esc(s.backgroundStyleSuffix || '') + '" /></label>' +
         '<label class="op4-field"><span>Négatif décor</span><input id="op4_bg_neg" class="op4-input op4-mono" value="' + esc(s.backgroundNegativeExtra || '') + '" /></label>' +
+        '<button type="button" id="op4_bg_analyze_now" class="op4-btn op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Analyser le dernier message & créer le décor</button>' +
         '<button type="button" id="op4_bg_gen_now" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Générer & appliquer ce background</button>' +
         '<button type="button" id="op4_bg_save_settings" class="op4-btn op4-btn-full">Sauvegarder les réglages décor</button>' +
         (lastBgPreview?.dataUrl ? '<div><div class="op4-section-label">Dernier background</div><img src="' + lastBgPreview.dataUrl + '" class="op4-bg-thumb" id="op4_last_bg_img" style="cursor:zoom-in;margin-top:6px;" /></div>' : '') +
@@ -1476,8 +1533,8 @@
 
       (activeTab === 'proxy' ? (
         '<div class="op4-card">' +
-        '<div class="op4-card-title">Connexion Proxy (DeepSeek / OpenAI)</div>' +
-        '<div class="op4-hint">Utilise automatiquement <b>/v1/chat/completions</b> pour éliminer l’erreur <b>405 Method not allowed</b>.</div>' +
+        '<div class="op4-card-title">Connexion Proxy séparée de votre RP</div>' +
+        '<div class="op4-hint"><b>100 % indépendant de votre modèle de RP :</b> cette connexion sert uniquement à créer les prompts images et à analyser les changements de décor. Utilise <b>/v1/chat/completions</b> automatiquement (sans erreur 405).</div>' +
         '<label class="op4-field"><span>Protocole</span><select id="op4_proto" class="op4-select">' +
         '<option value="auto" ' + (state.proxyProtocol === 'auto' ? 'selected' : '') + '>Auto (OpenAI puis Gemini — recommandé)</option>' +
         '<option value="openai" ' + (state.proxyProtocol === 'openai' ? 'selected' : '') + '>OpenAI-compatible direct (DeepSeek, OpenRouter, proxy)</option>' +
@@ -1568,6 +1625,26 @@
       state.settings.backgroundNegativeExtra = root.querySelector('#op4_bg_neg').value.trim();
       saveState();
       setStatus('ok', 'Réglages background sauvegardés.');
+    });
+    root.querySelector('#op4_bg_analyze_now')?.addEventListener('click', async () => {
+      const ctx = getCtx();
+      const lastMsg = Array.isArray(ctx?.chat) ? [...ctx.chat].reverse().find(m => !m.is_system && !m.is_user) : null;
+      if (!lastMsg?.mes) {
+        setStatus('err', 'Aucun message du bot trouvé dans ce chat.');
+        return;
+      }
+      isBusy = true;
+      setStatus('info', 'Analyse du décor via votre proxy séparé…');
+      try {
+        const res = await analyzeAndMaybeUpdateBackground(lastMsg.mes, true);
+        if (res.changed) setStatus('ok', 'Décor généré et appliqué : ' + (res.name || 'Nouveau lieu'));
+        else setStatus('info', 'Aucun changement de décor détecté (' + res.reason + ').');
+      } catch (e) {
+        setStatus('err', e.message);
+      } finally {
+        isBusy = false;
+        renderPanel();
+      }
     });
     root.querySelector('#op4_bg_gen_now')?.addEventListener('click', async () => {
       state.settings.backgroundKeepMainArtist = root.querySelector('#op4_bg_same_artist').checked;
@@ -1688,10 +1765,9 @@
           }
         }
         if (state.settings.autoBackgroundEnabled) {
-          const matchedBg = detectMatchingBackgroundPreset(msg);
-          if (matchedBg && lastBgPreview?.name !== matchedBg.name) {
-            generateBackground({ name: matchedBg.name, prompt: matchedBg.prompt }).catch(() => {});
-          }
+          analyzeAndMaybeUpdateBackground(msg, false).catch(err => {
+            console.warn('[OpusPro v4] Auto-background error:', err?.message || err);
+          });
         }
         if (state.autoIllustrate && !document.querySelector('#chat .mes[mesid="' + mesId + '"] .op4-inline-wrap')) {
           const msgEl = document.querySelector('#chat .mes[mesid="' + mesId + '"]');
@@ -1712,11 +1788,12 @@
   }, 400);
 
   globalThis[MODULE_KEY] = {
-    version: '4.0.0',
+    version: '4.1.0',
     getState: () => state,
     syncBotAndPersona,
     buildNovelPayload,
     generateBackground,
+    analyzeAndMaybeUpdateBackground,
     openCharacterEditor,
     openPromptInspector,
   };
