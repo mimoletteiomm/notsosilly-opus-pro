@@ -1,7 +1,22 @@
-# Opus Pro v4.3.0 — Extension SillyTavern refaite à zéro
+# Opus Pro v4.5.0 — Extension SillyTavern
 
 Extension autonome en français, conçue spécialement pour téléphone et **NovelAI Opus**.
 Inspirée par **aceeenvw/notsosillynotsoimages** & **0xl0cal/sillyimages** (licence **AGPL-3.0-only**).
+
+## Nouveautés v4.5.0
+
+- **Sauvegarde permanente des images (IndexedDB)** : chaque illustration générée est conservée automatiquement même si Android recharge l’onglet SillyTavern. Fini les icônes d’image cassée !
+- **Versions multiples (swipes `‹ 1 / 3 ›`)** : cliquer sur **Régénérer** garde toutes les images précédentes et vous permet de naviguer librement entre elles dans le chat ou en plein écran.
+- **Suppression manuelle sécurisée** : bouton **Suppr.** (double confirmation) pour ne retirer que la version affichée quand vous le décidez.
+
+## Nouveautés v4.4.0
+
+- **Design chaleureux et humain** : refonte complète de l’interface (palette encre sombre / crème / terre cuite, onglets soulignés, typographie éditoriale, zéro look « tableau de bord IA »).
+- **Fini les doubles images** : verrou par message + file d’attente séquentielle pour NovelAI. Le décor est généré proprement après la scène sans collision.
+- **Analyse complète des tenues & coiffures** : lit les 4 derniers messages du chat et remplace automatiquement la tenue/coiffure par défaut dès que la scène les change (pyjama, torse nu, cheveux attachés/mouillés, etc.).
+- **Avatar Persona réparé** : détecte la vraie image sélectionnée dans SillyTavern (avec secours propre sur initiales).
+- **Chronomètre animé** : barre et carte de chargement animées avec compteur en temps réel (`0.0s`, `1.2s`…).
+- **Onglet Journal (Diagnostic)** : liste l’état de chaque composant et les dernières erreurs (sans aucune clé API) avec bouton **Copier le rapport**.
 
 ## Nouveautés v4.3.0
 

@@ -25,7 +25,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
   const manifestJson = JSON.stringify(
     {
-      display_name: '⊹ OPUS PRO v4 ⊹',
+      display_name: 'Opus Pro',
       loading_order: 100,
       requires: [],
       optional: [],
@@ -33,11 +33,11 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       css: 'style.css',
       author: 'mimoletteiomm (refonte inspirée de aceenvw & 0xl0cal)',
       license: 'AGPL-3.0-only',
-      version: '4.3.0',
+      version: '4.5.0',
       homePage: 'https://github.com/mimoletteiomm/notsosilly-opus-pro',
       auto_update: false,
       description:
-        'Extension SillyTavern refaite à zéro en français pour NovelAI Opus : détection auto Bot & Persona, fiches personnages cliquables avec prompt positif/négatif individuel (char_captions), inspecteur de prompt au clic sur chaque image, backgrounds dédiés avec artiste propre, détection NPC et proxy OpenAI/DeepSeek (sans erreur 405).',
+        'Extension SillyTavern en français pour NovelAI Opus : sauvegarde permanente des images (IndexedDB), versions multiples (< 1/3 >) à chaque régénération, restauration auto après rechargement téléphone, analyse complète (tenues/coiffures/manhwa BL), décors auto et journal de diagnostic.',
     },
     null,
     2
@@ -45,24 +45,45 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
   const styleCss = `/* =========================================================================
  * OPUS PRO v4 — Interface mobile-first refaite à zéro (Français)
- * Dark slate (#0E1116) · Surfaces (#151921) · Accent Ambre (#E09F3E)
+ * Encre sombre chaude (#181614) · Surfaces (#211E1B) · Terre cuite (#CF7D61)
  * ========================================================================= */
 
 .op4-drawer .inline-drawer-content {
   padding: 10px 4px 14px;
 }
 
+/* Opus Pro — Thème carnet d'artiste sombre, chaleureux et mobile-first */
+.op4-drawer {
+  margin-bottom: 10px;
+}
+
 .op4-app {
-  background: #0e1116;
-  border: 1px solid #242a35;
+  --op4-bg: #181614;
+  --op4-surface: #211e1b;
+  --op4-input: #141210;
+  --op4-line: #342f2a;
+  --op4-line-soft: #2a2622;
+  --op4-ink: #efe8df;
+  --op4-muted: #a3998d;
+  --op4-dim: #756c62;
+  --op4-accent: #cf7d61;
+  --op4-accent-soft: rgba(207, 125, 97, 0.14);
+  --op4-ok: #7fb08e;
+  --op4-ok-soft: rgba(127, 176, 142, 0.13);
+  --op4-err: #d16d66;
+  --op4-err-soft: rgba(209, 109, 102, 0.13);
+
+  background: var(--op4-bg);
+  border: 1px solid var(--op4-line);
   border-radius: 14px;
-  padding: 12px;
-  color: #e6e9ef;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  padding: 14px 13px 16px;
+  color: var(--op4-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 13px;
   box-sizing: border-box;
+  line-height: 1.42;
 }
 
 .op4-app *,
@@ -78,65 +99,110 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   gap: 10px;
 }
 
+.op4-brand-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
 .op4-brand {
-  font-size: 15px;
-  font-weight: 700;
-  color: #e6e9ef;
+  font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--op4-ink);
   letter-spacing: -0.01em;
+}
+
+.op4-ver {
+  font-size: 11px;
+  color: var(--op4-dim);
+  font-variant-numeric: tabular-nums;
 }
 
 .op4-sub {
   font-size: 12px;
-  color: #8e98a8;
-  margin-top: 2px;
+  color: var(--op4-muted);
+  margin-top: 1px;
 }
 
+/* Underline tabs — calm, scrollable on narrow phones */
 .op4-tabs {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 5px;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-bottom: 1px solid var(--op4-line-soft);
+  padding-bottom: 0;
+  scrollbar-width: none;
+}
+
+.op4-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .op4-tab {
-  min-height: 42px;
-  padding: 6px 4px;
-  border-radius: 9px;
-  border: 1px solid #242a35;
-  background: #151921;
-  color: #9ba5b5;
-  font-size: 12px;
-  font-weight: 600;
+  position: relative;
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 6px 10px 9px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--op4-muted);
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  transition: color 0.15s ease, border-color 0.15s ease;
 }
 
 .op4-tab.active {
-  background: #e09f3e;
-  border-color: #e09f3e;
-  color: #0e1116;
+  color: var(--op4-ink);
+  border-bottom-color: var(--op4-accent);
+  font-weight: 600;
 }
 
-.op4-card {
-  background: #151921;
-  border: 1px solid #242a35;
-  border-radius: 12px;
-  padding: 12px;
+.op4-tab-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--op4-err);
+  margin-left: 5px;
+  vertical-align: middle;
+}
+
+/* Open editorial sections instead of nested heavy boxes */
+.op4-section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 11px;
 }
 
-.op4-card-title {
-  font-size: 13px;
-  font-weight: 700;
-  color: #e6e9ef;
+.op4-section + .op4-section {
+  border-top: 1px solid var(--op4-line-soft);
+  padding-top: 13px;
+}
+
+.op4-section-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.op4-section-title {
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--op4-ink);
+}
+
+.op4-section-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--op4-dim);
+  margin-top: 4px;
 }
 
 .op4-field {
@@ -144,101 +210,113 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   flex-direction: column;
   gap: 5px;
   font-size: 12px;
-  color: #a9b3c3;
+  color: var(--op4-muted);
 }
 
 .op4-input,
 .op4-textarea,
 .op4-select {
   width: 100%;
-  min-height: 42px;
+  min-height: 41px;
   padding: 9px 11px;
   border-radius: 9px;
-  border: 1px solid #2b3342;
-  background: #0e1116;
-  color: #e6e9ef;
+  border: 1px solid var(--op4-line);
+  background: var(--op4-input);
+  color: var(--op4-ink);
   font-size: 13px;
   font-family: inherit;
   outline: none;
+  transition: border-color 0.15s ease;
 }
 
 .op4-textarea {
   min-height: 68px;
   resize: vertical;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .op4-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .op4-input:focus,
 .op4-textarea:focus,
 .op4-select:focus {
-  border-color: #e09f3e;
+  border-color: var(--op4-accent);
 }
 
 .op4-check {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 36px;
+  min-height: 34px;
   font-size: 13px;
-  color: #e6e9ef;
+  color: var(--op4-ink);
   cursor: pointer;
 }
 
 .op4-check input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  accent-color: #e09f3e;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--op4-accent);
   flex-shrink: 0;
 }
 
 .op4-grid2 {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
+  gap: 9px;
 }
 
 .op4-btn {
-  min-height: 44px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  border: 1px solid #323b4a;
-  background: #1b202b;
-  color: #e6e9ef;
+  min-height: 42px;
+  padding: 9px 14px;
+  border-radius: 9px;
+  border: 1px solid var(--op4-line);
+  background: var(--op4-surface);
+  color: var(--op4-ink);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  transition: opacity 0.15s ease, background 0.15s ease;
+  transition: background 0.15s ease, opacity 0.15s ease, transform 0.08s ease;
+}
+
+.op4-btn:active:not(:disabled) {
+  transform: scale(0.99);
 }
 
 .op4-btn:disabled {
-  opacity: 0.55;
+  opacity: 0.52;
   cursor: not-allowed;
 }
 
 .op4-btn-primary {
-  background: #e09f3e;
-  border-color: #e09f3e;
-  color: #0e1116;
+  background: var(--op4-accent);
+  border-color: var(--op4-accent);
+  color: #161210;
+  font-weight: 600;
 }
 
 .op4-btn-danger {
-  background: rgba(248, 113, 113, 0.12);
-  border-color: rgba(248, 113, 113, 0.35);
-  color: #fca5a5;
+  background: var(--op4-err-soft);
+  border-color: rgba(209, 109, 102, 0.35);
+  color: #ebb0ab;
+}
+
+.op4-btn-quiet {
+  background: transparent;
+  border-color: var(--op4-line);
+  color: var(--op4-muted);
 }
 
 .op4-btn-sm {
-  min-height: 34px;
-  padding: 6px 10px;
+  min-height: 32px;
+  padding: 5px 11px;
   font-size: 12px;
   border-radius: 8px;
 }
@@ -247,45 +325,60 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   width: 100%;
 }
 
+.op4-toggle-btn {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--op4-line);
+  background: transparent;
+  color: var(--op4-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.op4-toggle-btn.is-on {
+  border-color: rgba(127, 176, 142, 0.5);
+  background: var(--op4-ok-soft);
+  color: #b5d6bf;
+}
+
 .op4-status {
-  padding: 9px 12px;
+  padding: 9px 11px;
   border-radius: 9px;
   font-size: 12px;
-  line-height: 1.4;
-  border: 1px solid rgba(224, 159, 62, 0.35);
-  background: rgba(224, 159, 62, 0.12);
-  color: #f6dfaf;
+  line-height: 1.42;
+  border-left: 3px solid var(--op4-accent);
+  background: var(--op4-accent-soft);
+  color: #edd5c8;
 }
 
 .op4-status.ok {
-  border-color: rgba(34, 197, 94, 0.4);
-  background: rgba(34, 197, 94, 0.12);
-  color: #86efac;
+  border-left-color: var(--op4-ok);
+  background: var(--op4-ok-soft);
+  color: #cbe2d2;
 }
 
 .op4-status.err {
-  border-color: rgba(248, 113, 113, 0.4);
-  background: rgba(248, 113, 113, 0.12);
-  color: #fca5a5;
+  border-left-color: var(--op4-err);
+  background: var(--op4-err-soft);
+  color: #f0c2be;
 }
 
-.op4-section-label {
-  font-size: 11px;
-  font-weight: 700;
-  color: #8e98a8;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  margin-top: 2px;
+/* Character rows — clean list style with soft dividers */
+.op4-char-list {
+  display: flex;
+  flex-direction: column;
 }
 
 .op4-char-card {
   width: 100%;
   text-align: left;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid #242a35;
-  background: #0e1116;
-  color: #e6e9ef;
+  padding: 10px 4px;
+  border: none;
+  border-bottom: 1px solid var(--op4-line-soft);
+  background: transparent;
+  color: var(--op4-ink);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -294,31 +387,36 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   min-height: 58px;
 }
 
-.op4-char-card:hover,
+.op4-char-card:last-child {
+  border-bottom: none;
+}
+
 .op4-char-card:active {
-  border-color: #e09f3e;
+  background: rgba(255, 245, 235, 0.04);
+  border-radius: 8px;
 }
 
 .op4-char-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   min-width: 0;
   flex: 1;
 }
 
 .op4-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 9px;
-  background: #1b202b;
-  border: 1px solid #2f3847;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--op4-surface);
+  border: 1px solid var(--op4-line);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
-  font-weight: 700;
-  color: #e09f3e;
+  font-family: Georgia, serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--op4-accent);
   overflow: hidden;
   flex-shrink: 0;
 }
@@ -327,6 +425,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  display: block;
 }
 
 .op4-char-meta {
@@ -335,17 +434,17 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 }
 
 .op4-char-name {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: #e6e9ef;
+  color: var(--op4-ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .op4-char-desc {
-  font-size: 11px;
-  color: #8e98a8;
+  font-size: 11.5px;
+  color: var(--op4-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -353,8 +452,8 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 }
 
 .op4-chevron {
-  font-size: 16px;
-  color: #646e7e;
+  font-size: 18px;
+  color: var(--op4-dim);
   flex-shrink: 0;
 }
 
@@ -365,8 +464,8 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   margin: 10px 0;
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid #2b3342;
-  background: #0e1116;
+  border: 1px solid #342f2a;
+  background: #181614;
   max-width: 100%;
 }
 
@@ -376,38 +475,240 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   max-height: 75vh;
   object-fit: contain;
   cursor: zoom-in;
-  background: #0e1116;
+  background: #141210;
 }
 
 .op4-inline-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 10px;
-  background: #151921;
-  border-top: 1px solid #242a35;
+  padding: 7px 10px;
+  background: #211e1b;
+  border-top: 1px solid #2e2a26;
+  font-size: 11.5px;
+  color: #a3998d;
+}
+
+.op4-inline-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.op4-swipe-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #171513;
+  border: 1px solid #342f2a;
+  border-radius: 8px;
+  padding: 2px;
+}
+
+.op4-nav-btn {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #efe8df;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.op4-nav-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.op4-swipe-count {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
-  color: #8e98a8;
+  color: #cf7d61;
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
 }
 
 .op4-inline-bar-btns {
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.op4-btn-del-confirm {
+  background: rgba(209, 109, 102, 0.25) !important;
+  border-color: rgba(209, 109, 102, 0.6) !important;
+  color: #f6c9c5 !important;
+}
+
+/* Animated loading card with live timer */
+@keyframes op4-shimmer {
+  0% { background-position: -180% 0; }
+  100% { background-position: 180% 0; }
+}
+
+@keyframes op4-breathe {
+  0%, 100% { opacity: 0.45; transform: scale(0.88); }
+  50% { opacity: 1; transform: scale(1.12); }
 }
 
 .op4-inline-loading {
-  padding: 20px 14px;
-  text-align: center;
-  font-size: 13px;
-  color: #f6dfaf;
-  background: #151921;
-  border: 1px solid #2b3342;
+  margin: 10px 0;
+  padding: 18px 16px;
   border-radius: 12px;
-  margin: 8px 0;
+  border: 1px solid #342f2a;
+  background: linear-gradient(100deg, #1b1816 25%, #27221e 50%, #1b1816 75%);
+  background-size: 200% 100%;
+  animation: op4-shimmer 2.1s ease-in-out infinite;
+  color: #efe8df;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
-/* Fullscreen Modal / Sheet (Character editor, Prompt inspector) — Android/iOS safe */
+.op4-loader-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.op4-loader-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #efe8df;
+}
+
+.op4-loader-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #cf7d61;
+  animation: op4-breathe 1.3s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+.op4-loader-timer {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: #cf7d61;
+  font-variant-numeric: tabular-nums;
+}
+
+.op4-loader-sub {
+  font-size: 11.5px;
+  color: #9e9386;
+  padding-left: 18px;
+}
+
+.op4-inline-error {
+  margin: 10px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(209, 109, 102, 0.45);
+  background: rgba(209, 109, 102, 0.12);
+  color: #f0c2be;
+  font-size: 12.5px;
+  line-height: 1.45;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* Live panel busy strip */
+.op4-busy-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--op4-line);
+  background: linear-gradient(100deg, #1b1816 25%, #28231e 50%, #1b1816 75%);
+  background-size: 200% 100%;
+  animation: op4-shimmer 2s ease-in-out infinite;
+  font-size: 12px;
+  color: var(--op4-ink);
+}
+
+/* Diagnostic / Journal tab */
+.op4-diag-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.op4-diag-item {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--op4-line-soft);
+  background: var(--op4-surface);
+  font-size: 11.5px;
+}
+
+.op4-diag-k {
+  color: var(--op4-dim);
+  font-size: 10.5px;
+}
+
+.op4-diag-v {
+  margin-top: 2px;
+  font-weight: 600;
+  color: var(--op4-ink);
+  word-break: break-word;
+}
+
+.op4-diag-v.ok { color: var(--op4-ok); }
+.op4-diag-v.err { color: var(--op4-err); }
+
+.op4-log-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 280px;
+  overflow-y: auto;
+  border: 1px solid var(--op4-line-soft);
+  border-radius: 9px;
+  background: var(--op4-input);
+}
+
+.op4-log-row {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--op4-line-soft);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.op4-log-row:last-child {
+  border-bottom: none;
+}
+
+.op4-log-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+  font-size: 10.5px;
+  color: var(--op4-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.op4-log-tag {
+  font-weight: 700;
+  color: var(--op4-muted);
+}
+
+.op4-log-tag.ok { color: var(--op4-ok); }
+.op4-log-tag.err { color: var(--op4-err); }
+.op4-log-tag.info { color: var(--op4-accent); }
+
+/* Bottom-sheet Modals (Android/iOS safe) */
 .op4-modal {
   position: fixed;
   inset: 0;
@@ -416,11 +717,11 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   height: 100dvh;
   max-height: 100dvh;
   z-index: 99998;
-  background: rgba(8, 10, 14, 0.86);
+  background: rgba(12, 10, 9, 0.82);
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 16px 8px calc(10px + env(safe-area-inset-bottom, 0px));
+  padding: 14px 8px calc(10px + env(safe-area-inset-bottom, 0px));
   overflow: hidden;
   overscroll-behavior: contain;
 }
@@ -435,17 +736,18 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 .op4-modal-sheet {
   width: 100%;
   max-width: 520px;
-  max-height: calc(100vh - 36px);
-  max-height: calc(100dvh - 32px);
-  background: #151921;
-  border: 1px solid #2f3847;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 28px);
+  background: #211e1b;
+  border: 1px solid #3a342e;
   border-radius: 16px;
-  padding: 14px;
-  color: #e6e9ef;
+  padding: 15px;
+  color: #efe8df;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 11px;
   overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 .op4-modal-head {
@@ -454,8 +756,16 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  border-bottom: 1px solid #242a35;
+  border-bottom: 1px solid #302b26;
   padding-bottom: 10px;
+}
+
+.op4-modal-head h3 {
+  margin: 0;
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-size: 18px;
+  font-weight: 600;
+  color: #efe8df;
 }
 
 .op4-modal-body {
@@ -465,51 +775,45 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 11px;
   padding-right: 2px;
 }
 
 .op4-modal-foot {
   flex-shrink: 0;
-  border-top: 1px solid #242a35;
+  border-top: 1px solid #302b26;
   padding-top: 10px;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 8px;
 }
 
-.op4-modal-head h3 {
-  margin: 0;
-  font-size: 16px;
-  color: #e6e9ef;
-}
-
 .op4-close-btn {
-  min-width: 38px;
-  min-height: 38px;
-  border-radius: 9px;
-  border: 1px solid #323b4a;
-  background: #0e1116;
-  color: #e6e9ef;
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 50%;
+  border: 1px solid #3a342e;
+  background: #181614;
+  color: #efe8df;
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
 }
 
 .op4-prompt-block {
-  background: #0e1116;
-  border: 1px solid #242a35;
+  background: #171513;
+  border: 1px solid #302b26;
   border-radius: 10px;
   padding: 10px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
 }
 
 .op4-prompt-block-label {
-  font-size: 11px;
-  font-weight: 700;
-  color: #e09f3e;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #cf7d61;
 }
 
 .op4-prompt-block pre {
@@ -519,7 +823,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11.5px;
   line-height: 1.45;
-  color: #e6e9ef;
+  color: #efe8df;
 }
 
 .op4-prompt-head-row {
@@ -533,21 +837,17 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   min-height: 28px;
   padding: 0 9px;
   border-radius: 7px;
-  border: 1px solid #323b4a;
-  background: #151921;
-  color: #d6dce6;
+  border: 1px solid #3a342e;
+  background: #211e1b;
+  color: #e2dad0;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
 }
 
-.op4-mini-btn:active {
-  background: #232a36;
-}
-
 .op4-source-desc {
-  min-height: 120px;
+  min-height: 116px;
   max-height: 240px;
   resize: vertical;
   font-size: 12px;
@@ -555,13 +855,9 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 }
 
 .op4-btn-analyze {
-  border-color: rgba(224, 159, 62, 0.55);
-  background: rgba(224, 159, 62, 0.14);
-  color: #f3c87d;
-}
-
-.op4-btn-analyze:disabled {
-  opacity: 0.6;
+  border-color: rgba(207, 125, 97, 0.55);
+  background: rgba(207, 125, 97, 0.14);
+  color: #f0cbbd;
 }
 
 .op4-ce-status {
@@ -569,46 +865,51 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   border-radius: 9px;
   font-size: 12px;
   line-height: 1.4;
-  border: 1px solid #2b3342;
-  background: #0e1116;
-  color: #d6dce6;
+  border-left: 3px solid #cf7d61;
+  background: rgba(207, 125, 97, 0.12);
+  color: #f0cbbd;
 }
 
 .op4-ce-status.ok {
-  border-color: rgba(46, 204, 113, 0.45);
-  background: rgba(46, 204, 113, 0.1);
-  color: #96eab7;
+  border-left-color: #7fb08e;
+  background: rgba(127, 176, 142, 0.12);
+  color: #cbe2d2;
 }
 
 .op4-ce-status.err {
-  border-color: rgba(231, 76, 60, 0.5);
-  background: rgba(231, 76, 60, 0.12);
-  color: #f5b3ab;
+  border-left-color: #d16d66;
+  background: rgba(209, 109, 102, 0.13);
+  color: #f0c2be;
 }
 
-.op4-ce-status.info {
-  border-color: rgba(224, 159, 62, 0.45);
-  background: rgba(224, 159, 62, 0.1);
-  color: #f3c87d;
+.op4-ref-box {
+  background: #171513;
+  border: 1px solid #302b26;
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 /* Fullscreen Lightbox */
 .op4-lightbox {
   position: fixed;
   inset: 0;
+  height: 100dvh;
   z-index: 99999;
-  background: rgba(6, 8, 12, 0.94);
+  background: rgba(12, 10, 9, 0.95);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 14px;
+  padding: 14px 12px calc(14px + env(safe-area-inset-bottom, 0px));
   gap: 12px;
 }
 
 .op4-lightbox img {
   max-width: 100%;
-  max-height: 76vh;
+  max-height: 76dvh;
   object-fit: contain;
   border-radius: 10px;
 }
@@ -623,16 +924,16 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
 .op4-bg-thumb {
   width: 100%;
-  height: 110px;
+  height: 112px;
   border-radius: 9px;
   object-fit: cover;
-  border: 1px solid #2b3342;
+  border: 1px solid #342f2a;
 }
 
 .op4-hint {
   font-size: 11.5px;
-  color: #8e98a8;
-  line-height: 1.4;
+  color: #9e9386;
+  line-height: 1.42;
 }
 `;
 
@@ -678,12 +979,388 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     '16:9': [1344, 768],
   };
 
+  const DIAG_KEY = 'opus_pro_v4_diag';
   let state = loadState();
-  let activeTab = 'gen'; // 'gen' | 'chars' | 'bg' | 'style' | 'proxy'
+  let activeTab = 'gen'; // 'gen' | 'chars' | 'bg' | 'style' | 'proxy' | 'diag'
   let uiStatus = null; // { kind: 'info'|'ok'|'err', text: string }
   let isBusy = false;
+  let busyPhase = '';
+  let busyStartedAt = 0;
+  let busyTimerHandle = null;
   let lastBgPreview = null; // { name, dataUrl, prompt }
   let promptHistory = loadPromptMap();
+  let diagLogs = loadDiagLogs();
+  let hooksRegistered = false;
+  let novelQueue = Promise.resolve();
+  const inFlightMesIds = new Set();
+  const processedBgMesIds = new Set();
+
+  function loadDiagLogs() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(DIAG_KEY) || '[]');
+      return Array.isArray(arr) ? arr.slice(0, 40) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function addDiag(scope, level, message) {
+    const safeMsg = String(message || '').replace(/pst-[A-Za-z0-9_-]+/g, 'pst-***').replace(/sk-[A-Za-z0-9_-]+/g, 'sk-***').slice(0, 320);
+    const entry = {
+      time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      scope: String(scope || 'Système'),
+      level: level === 'err' || level === 'ok' ? level : 'info',
+      message: safeMsg,
+    };
+    diagLogs.unshift(entry);
+    if (diagLogs.length > 40) diagLogs = diagLogs.slice(0, 40);
+    try { localStorage.setItem(DIAG_KEY, JSON.stringify(diagLogs)); } catch (_) {}
+    if (level === 'err') console.warn('[OpusPro]', scope, safeMsg);
+  }
+
+  function enqueueNovelTask(fn) {
+    const next = novelQueue.then(() => fn(), () => fn());
+    novelQueue = next.catch(() => {});
+    return next;
+  }
+
+  // -------------------------------------------------------------------------
+  // GALERIE PERSISTANTE INDEXEDDB (SAUVEGARDE PERMANENTE + VERSIONS / SWIPES)
+  // -------------------------------------------------------------------------
+  const GALLERY_DB_NAME = 'opus_pro_v4_gallery';
+  const GALLERY_STORE = 'messages';
+  let galleryDbPromise = null;
+  let galleryStats = { messages: 0, images: 0 };
+
+  function getCurrentChatId() {
+    const ctx = getCtx();
+    const raw = ctx?.getCurrentChatId?.() || ctx?.chatId || ctx?.characterId;
+    return String(raw ?? 'global');
+  }
+
+  function makeGalleryKey(chatId, mesId) {
+    return String(chatId) + '::' + String(mesId);
+  }
+
+  function openGalleryDB() {
+    if (galleryDbPromise) return galleryDbPromise;
+    galleryDbPromise = new Promise((resolve) => {
+      if (!globalThis.indexedDB) {
+        addDiag('Galerie', 'err', 'IndexedDB indisponible sur ce navigateur.');
+        resolve(null);
+        return;
+      }
+      try {
+        const req = indexedDB.open(GALLERY_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(GALLERY_STORE)) {
+            const store = db.createObjectStore(GALLERY_STORE, { keyPath: 'key' });
+            store.createIndex('chatId', 'chatId', { unique: false });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => {
+          addDiag('Galerie', 'err', 'Impossible d’ouvrir IndexedDB.');
+          resolve(null);
+        };
+      } catch (e) {
+        addDiag('Galerie', 'err', e?.message || 'Erreur ouverture IndexedDB');
+        resolve(null);
+      }
+    });
+    return galleryDbPromise;
+  }
+
+  async function galleryGetRecord(chatId, mesId) {
+    const db = await openGalleryDB();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(GALLERY_STORE, 'readonly');
+        const req = tx.objectStore(GALLERY_STORE).get(makeGalleryKey(chatId, mesId));
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      } catch (_) {
+        resolve(null);
+      }
+    });
+  }
+
+  async function galleryPutRecord(rec) {
+    const db = await openGalleryDB();
+    if (!db) return false;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(GALLERY_STORE, 'readwrite');
+        tx.objectStore(GALLERY_STORE).put(rec);
+        tx.oncomplete = () => {
+          refreshGalleryStats().catch(() => {});
+          resolve(true);
+        };
+        tx.onerror = () => {
+          addDiag('Galerie', 'err', 'Échec sauvegarde image (stockage plein ?).');
+          resolve(false);
+        };
+      } catch (e) {
+        addDiag('Galerie', 'err', e?.message || 'Erreur sauvegarde galerie');
+        resolve(false);
+      }
+    });
+  }
+
+  async function galleryDeleteRecord(chatId, mesId) {
+    const db = await openGalleryDB();
+    if (!db) return false;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(GALLERY_STORE, 'readwrite');
+        tx.objectStore(GALLERY_STORE).delete(makeGalleryKey(chatId, mesId));
+        tx.oncomplete = () => {
+          refreshGalleryStats().catch(() => {});
+          resolve(true);
+        };
+        tx.onerror = () => resolve(false);
+      } catch (_) {
+        resolve(false);
+      }
+    });
+  }
+
+  async function galleryGetAllForChat(chatId) {
+    const db = await openGalleryDB();
+    if (!db) return [];
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(GALLERY_STORE, 'readonly');
+        const store = tx.objectStore(GALLERY_STORE);
+        const target = String(chatId);
+        const req = store.indexNames.contains('chatId') ? store.index('chatId').getAll(target) : store.getAll();
+        req.onsuccess = () => {
+          const rows = Array.isArray(req.result) ? req.result : [];
+          resolve(rows.filter(r => r && r.chatId === target && Array.isArray(r.items) && r.items.length > 0));
+        };
+        req.onerror = () => resolve([]);
+      } catch (_) {
+        resolve([]);
+      }
+    });
+  }
+
+  async function refreshGalleryStats() {
+    const db = await openGalleryDB();
+    if (!db) return galleryStats;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(GALLERY_STORE, 'readonly');
+        const req = tx.objectStore(GALLERY_STORE).getAll();
+        req.onsuccess = () => {
+          const rows = Array.isArray(req.result) ? req.result : [];
+          let imgs = 0;
+          rows.forEach(r => { if (Array.isArray(r.items)) imgs += r.items.length; });
+          galleryStats = { messages: rows.length, images: imgs };
+          resolve(galleryStats);
+        };
+        req.onerror = () => resolve(galleryStats);
+      } catch (_) {
+        resolve(galleryStats);
+      }
+    });
+  }
+
+  async function galleryClearAll() {
+    const db = await openGalleryDB();
+    if (!db) return false;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(GALLERY_STORE, 'readwrite');
+        tx.objectStore(GALLERY_STORE).clear();
+        tx.oncomplete = () => {
+          galleryStats = { messages: 0, images: 0 };
+          resolve(true);
+        };
+        tx.onerror = () => resolve(false);
+      } catch (_) {
+        resolve(false);
+      }
+    });
+  }
+
+  async function galleryAddImage(chatId, mesId, dataUrl, meta) {
+    const cid = String(chatId);
+    const mid = String(mesId);
+    const existing = await galleryGetRecord(cid, mid);
+    const items = existing && Array.isArray(existing.items) ? [...existing.items] : [];
+    items.push({
+      id: meta.id,
+      dataUrl,
+      meta,
+      createdAt: meta.createdAt || new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+    });
+    const rec = {
+      key: makeGalleryKey(cid, mid),
+      chatId: cid,
+      mesId: mid,
+      activeIndex: items.length - 1,
+      items,
+    };
+    await galleryPutRecord(rec);
+    return rec;
+  }
+
+  async function gallerySetActiveIndex(chatId, mesId, nextIndex) {
+    const rec = await galleryGetRecord(chatId, mesId);
+    if (!rec || !Array.isArray(rec.items) || rec.items.length === 0) return null;
+    rec.activeIndex = Math.max(0, Math.min(rec.items.length - 1, nextIndex));
+    await galleryPutRecord(rec);
+    return rec;
+  }
+
+  async function galleryDeleteActiveVersion(chatId, mesId) {
+    const rec = await galleryGetRecord(chatId, mesId);
+    if (!rec || !Array.isArray(rec.items) || rec.items.length === 0) return null;
+    const idx = Math.max(0, Math.min(rec.items.length - 1, rec.activeIndex || 0));
+    rec.items.splice(idx, 1);
+    if (rec.items.length === 0) {
+      await galleryDeleteRecord(chatId, mesId);
+      return null;
+    }
+    rec.activeIndex = Math.max(0, Math.min(rec.items.length - 1, idx));
+    await galleryPutRecord(rec);
+    return rec;
+  }
+
+  async function restoreImagesForVisibleChat() {
+    const chatId = getCurrentChatId();
+    const records = await galleryGetAllForChat(chatId);
+    if (!records.length) return 0;
+
+    let restored = 0;
+    for (const rec of records) {
+      const msgEl = document.querySelector('#chat .mes[mesid="' + rec.mesId + '"]');
+      if (!msgEl) continue;
+      const mesText = msgEl.querySelector('.mes_text');
+      if (!mesText) continue;
+
+      // Avoid duplicating if card is already mounted for this message
+      const existingCard = mesText.querySelector('.op4-inline-wrap[data-op4-key="' + rec.key + '"]');
+      if (existingCard) continue;
+
+      // Remove/replace any broken [IMG:GEN] sun placeholder left after reload
+      const broken = mesText.querySelector('img[data-iig-instruction], img[src="[IMG:GEN]"]');
+      if (broken) {
+        renderInlineImageCardFromRecord(rec, broken);
+      } else {
+        const holder = document.createElement('div');
+        mesText.appendChild(holder);
+        renderInlineImageCardFromRecord(rec, holder);
+      }
+      restored++;
+    }
+    if (restored > 0) addDiag('Galerie', 'ok', restored + ' image(s) restaurée(s) dans le chat.');
+    return restored;
+  }
+
+  function startPanelBusy(phase) {
+    isBusy = true;
+    busyPhase = phase || 'En cours…';
+    busyStartedAt = Date.now();
+    clearInterval(busyTimerHandle);
+    busyTimerHandle = setInterval(() => {
+      const el = document.getElementById('op4_busy_timer');
+      if (el) el.textContent = ((Date.now() - busyStartedAt) / 1000).toFixed(1) + 's';
+      const ph = document.getElementById('op4_busy_phase');
+      if (ph) ph.textContent = busyPhase;
+    }, 100);
+    renderPanel();
+  }
+
+  function setPanelBusyPhase(phase) {
+    busyPhase = phase;
+    const ph = document.getElementById('op4_busy_phase');
+    if (ph) ph.textContent = phase;
+  }
+
+  function stopPanelBusy() {
+    isBusy = false;
+    busyPhase = '';
+    clearInterval(busyTimerHandle);
+    busyTimerHandle = null;
+  }
+
+  function createLoadingCard(initialPhase, subText) {
+    const started = Date.now();
+    const el = document.createElement('div');
+    el.className = 'op4-inline-loading';
+    el.innerHTML =
+      '<div class="op4-loader-top">' +
+      '<div class="op4-loader-label"><span class="op4-loader-dot"></span><span class="op4-loader-text">' + esc(initialPhase || 'Préparation…') + '</span></div>' +
+      '<span class="op4-loader-timer">0.0s</span>' +
+      '</div>' +
+      '<div class="op4-loader-sub">' + esc(subText || 'Ton illustration arrive…') + '</div>';
+
+    const textEl = el.querySelector('.op4-loader-text');
+    const subEl = el.querySelector('.op4-loader-sub');
+    const timerEl = el.querySelector('.op4-loader-timer');
+
+    const iv = setInterval(() => {
+      if (!el.isConnected) {
+        clearInterval(iv);
+        return;
+      }
+      if (timerEl) timerEl.textContent = ((Date.now() - started) / 1000).toFixed(1) + 's';
+    }, 100);
+
+    return {
+      el,
+      setPhase(phase, sub) {
+        if (textEl) textEl.textContent = phase;
+        if (sub !== undefined && subEl) subEl.textContent = sub;
+      },
+      stop() {
+        clearInterval(iv);
+      },
+    };
+  }
+
+  function normalizeAvatarSrc(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    if (/^(https?:|data:|\\/)/i.test(s)) return s;
+    if (/^User Avatars\\//i.test(s)) return '/' + s;
+    return '/User Avatars/' + encodeURIComponent(s);
+  }
+
+  function resolvePersonaAvatarUrl(ctx) {
+    // 1. Live selected persona thumbnail in SillyTavern DOM
+    const domSelected = document.querySelector('#user_avatar_block .avatar.selected img, .persona_management_current_avatar img, #avatar_load_preview');
+    if (domSelected) {
+      const src = domSelected.getAttribute('src') || domSelected.src || '';
+      if (src && !/ai4\\.png|default/i.test(src)) return src;
+    }
+    // 2. Last user message avatar in active chat
+    const userMsgImgs = document.querySelectorAll('#chat .mes[is_user="true"] .avatar img');
+    if (userMsgImgs.length > 0) {
+      const last = userMsgImgs[userMsgImgs.length - 1];
+      const src = last.getAttribute('src') || last.src || '';
+      if (src) return src;
+    }
+    // 3. SillyTavern context fields
+    const candidates = [
+      ctx?.powerUserSettings?.persona_selected,
+      ctx?.user_avatar,
+      globalThis.user_avatar,
+    ];
+    for (const c of candidates) {
+      if (c && String(c).trim()) return normalizeAvatarSrc(c);
+    }
+    // 4. Fallback to whatever selected img exists even if generic
+    if (domSelected) {
+      const src = domSelected.getAttribute('src') || domSelected.src || '';
+      if (src) return src;
+    }
+    return '';
+  }
 
   function splitTags(text) {
     return String(text || '').split(',').map(t => t.trim()).filter(Boolean);
@@ -861,8 +1538,8 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       ctx.powerUserSettings?.persona_description ||
       document.getElementById('persona_description')?.value ||
       '';
-    const userAvatarId = ctx.user_avatar || globalThis.user_avatar || '';
-    const personaAvatarUrl = userAvatarId ? '/User Avatars/' + encodeURIComponent(userAvatarId) : '';
+    const userAvatarUrl = resolvePersonaAvatarUrl(ctx);
+    const personaAvatarUrl = userAvatarUrl;
 
     let userChar = state.characters.find(c => c.role === 'user');
     if (!userChar) {
@@ -994,16 +1671,57 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
   function buildCharPositive(sheet, castItem) {
     const parts = [];
+    const combinedDynamic = [
+      castItem?.outfit || '',
+      castItem?.pose || '',
+      castItem?.expression || '',
+      castItem?.tags || '',
+    ].filter(Boolean).join(', ');
+
+    const isFullyNude = Boolean(
+      castItem?.undressed && /\\b(completely nude|naked|full nudity)\\b/i.test(combinedDynamic)
+    ) || /\\b(completely nude|naked)\\b/i.test(combinedDynamic);
+
+    const hasAlternateGarmentHint = /\\b(shirtless|topless|bath towel|towel only|wrapped in towel|underwear|boxers|briefs|panties|pajamas|sleepwear|nightgown|bathrobe|robe|swimsuit|bikini|lingerie|apron|nude|undressed|unbuttoned shirt|no shirt|bare chest)\\b/i.test(combinedDynamic);
+    const outfitChanged = Boolean(
+      isFullyNude ||
+      castItem?.undressed ||
+      castItem?.outfit_changed ||
+      String(castItem?.outfit || '').trim() ||
+      hasAlternateGarmentHint
+    );
+    const hairChanged = Boolean(
+      castItem?.hair_changed ||
+      String(castItem?.hair || '').trim()
+    );
+
     if (sheet) {
       if (sheet.origin === 'known_anime_game' && sheet.canonicalTag) {
         parts.push(...splitTags(sheet.canonicalTag));
       }
       parts.push(...splitTags(sheet.appearanceTags));
-      const hair = castItem?.hair || sheet.defaultHairstyle;
-      if (hair) parts.push(...splitTags(hair));
-      const isUndressed = /\\b(completely nude|naked|nude)\\b/i.test(castItem?.tags || '');
-      if (!isUndressed && sheet.outfitTags) parts.push(...splitTags(sheet.outfitTags));
+      // Hairstyle: strictly use dynamic hair if changed or specified
+      if (hairChanged) {
+        if (castItem?.hair) parts.push(...splitTags(castItem.hair));
+      } else if (sheet.defaultHairstyle) {
+        parts.push(...splitTags(sheet.defaultHairstyle));
+      }
+      // Outfit: NEVER force default outfit when message specifies a different outfit or undressing
+      if (isFullyNude) {
+        parts.push('completely nude', 'naked');
+      } else if (outfitChanged) {
+        if (castItem?.outfit) parts.push(...splitTags(castItem.outfit));
+      } else if (sheet.outfitTags) {
+        parts.push(...splitTags(sheet.outfitTags));
+      }
+    } else {
+      if (castItem?.hair) parts.push(...splitTags(castItem.hair));
+      if (isFullyNude) parts.push('completely nude', 'naked');
+      else if (castItem?.outfit) parts.push(...splitTags(castItem.outfit));
     }
+
+    if (castItem?.pose) parts.push(...splitTags(castItem.pose));
+    if (castItem?.expression) parts.push(...splitTags(castItem.expression));
     if (castItem?.tags) parts.push(...splitTags(castItem.tags));
     return dedupeTags(parts).join(', ');
   }
@@ -1237,13 +1955,17 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     });
     if (!res.ok) {
       const txt = await res.text().catch(() => '');
-      throw new Error('NovelAI HTTP ' + res.status + (txt ? ' — ' + txt.slice(0, 160) : ''));
+      const err = new Error('NovelAI HTTP ' + res.status + (txt ? ' — ' + txt.slice(0, 160) : ''));
+      addDiag('NovelAI', 'err', err.message);
+      throw err;
     }
     const data = await res.json();
     const b64 = data?.images?.[0]?.image;
     if (typeof b64 !== 'string' || !b64.startsWith('iVBORw0KGgo')) {
+      addDiag('NovelAI', 'err', 'Réponse PNG invalide reçue de NovelAI.');
       throw new Error('NovelAI n’a pas renvoyé d’image PNG valide.');
     }
+    addDiag('NovelAI', 'ok', 'Image générée (' + request.parameters.width + 'x' + request.parameters.height + ', ' + request.model + ').');
     return 'data:image/png;base64,' + b64;
   }
 
@@ -1322,8 +2044,9 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       },
     };
 
-    const dataUrl = await sendNovelAIRequest(request, [], false);
+    const dataUrl = await enqueueNovelTask(() => sendNovelAIRequest(request, [], false));
     applyChatBackgroundCss(dataUrl);
+    addDiag('Décor', 'ok', 'Background appliqué : ' + (name || 'Décor'));
 
     const slug = String(name || 'decor').toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 32) || 'decor';
     const filename = 'opus_bg_' + slug + '.png';
@@ -1485,60 +2208,194 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   }
 
   // -------------------------------------------------------------------------
-  // 5. AFFICHAGE INLINE DANS LE CHAT + LIGHTBOX + INSPECTEUR DE PROMPT
+  // 5. AFFICHAGE INLINE DANS LE CHAT + SWIPES + LIGHTBOX + INSPECTEUR
   // -------------------------------------------------------------------------
-  function renderInlineImageCard(dataUrl, meta, targetEl) {
+  function renderInlineImageCardFromRecord(record, targetEl) {
+    let rec = record;
+    const chatId = rec.chatId;
+    const mesId = rec.mesId;
+
     const wrap = document.createElement('div');
     wrap.className = 'op4-inline-wrap';
-    wrap.dataset.op4Id = meta.id;
+    wrap.dataset.op4Key = rec.key;
 
     const img = document.createElement('img');
     img.className = 'op4-inline-img';
-    img.src = dataUrl;
     img.alt = 'Illustration générée';
-    img.onclick = () => openLightbox(dataUrl, meta, img, wrap);
 
     const bar = document.createElement('div');
     bar.className = 'op4-inline-bar';
-    bar.innerHTML = '<span>' + esc(meta.ratio) + ' · ' + esc(meta.characters.length) + ' perso(s)</span>';
+
+    const left = document.createElement('div');
+    left.className = 'op4-inline-left';
+
+    const nav = document.createElement('div');
+    nav.className = 'op4-swipe-nav';
+
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.className = 'op4-nav-btn';
+    prevBtn.title = 'Version précédente';
+    prevBtn.textContent = '‹';
+
+    const countEl = document.createElement('span');
+    countEl.className = 'op4-swipe-count';
+
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'op4-nav-btn';
+    nextBtn.title = 'Version suivante';
+    nextBtn.textContent = '›';
+
+    nav.appendChild(prevBtn);
+    nav.appendChild(countEl);
+    nav.appendChild(nextBtn);
+
+    const infoEl = document.createElement('span');
+    left.appendChild(nav);
+    left.appendChild(infoEl);
 
     const btns = document.createElement('div');
     btns.className = 'op4-inline-bar-btns';
 
     const viewBtn = document.createElement('button');
     viewBtn.type = 'button';
-    viewBtn.className = 'op4-btn op4-btn-sm';
-    viewBtn.textContent = 'Voir prompt';
-    viewBtn.onclick = () => openPromptInspector(meta);
+    viewBtn.className = 'op4-btn op4-btn-sm op4-btn-quiet';
+    viewBtn.textContent = 'Prompt';
 
     const regenBtn = document.createElement('button');
     regenBtn.type = 'button';
     regenBtn.className = 'op4-btn op4-btn-sm';
     regenBtn.textContent = 'Régénérer';
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'op4-btn op4-btn-sm op4-btn-quiet';
+    delBtn.textContent = 'Suppr.';
+
+    let deleteArmTimer = null;
+    let deleteArmed = false;
+    const resetDeleteArm = () => {
+      deleteArmed = false;
+      clearTimeout(deleteArmTimer);
+      delBtn.classList.remove('op4-btn-del-confirm');
+      delBtn.textContent = 'Suppr.';
+    };
+
+    const getCurrentItem = () => {
+      const idx = Math.max(0, Math.min(rec.items.length - 1, rec.activeIndex || 0));
+      rec.activeIndex = idx;
+      return rec.items[idx];
+    };
+
+    const syncView = () => {
+      const cur = getCurrentItem();
+      if (!cur) return;
+      wrap.dataset.op4Id = cur.meta.id;
+      img.src = cur.dataUrl;
+      const total = rec.items.length;
+      const idx = rec.activeIndex;
+      countEl.textContent = (idx + 1) + ' / ' + total;
+      prevBtn.disabled = idx <= 0;
+      nextBtn.disabled = idx >= total - 1;
+      nav.style.display = total > 1 ? 'inline-flex' : 'none';
+      const nChars = Array.isArray(cur.meta?.characters) ? cur.meta.characters.length : 0;
+      infoEl.textContent = (cur.meta?.ratio || '') + (nChars ? ' · ' + nChars + ' perso(s)' : '');
+      viewBtn.onclick = () => openPromptInspector(cur.meta);
+      img.onclick = () => openLightbox(rec, {
+        onRecordChange(updated) {
+          if (!updated) {
+            wrap.remove();
+            return;
+          }
+          rec = updated;
+          syncView();
+        },
+      });
+    };
+
+    prevBtn.onclick = async () => {
+      resetDeleteArm();
+      if (rec.activeIndex <= 0) return;
+      const updated = await gallerySetActiveIndex(chatId, mesId, rec.activeIndex - 1);
+      if (updated) { rec = updated; syncView(); }
+    };
+
+    nextBtn.onclick = async () => {
+      resetDeleteArm();
+      if (rec.activeIndex >= rec.items.length - 1) return;
+      const updated = await gallerySetActiveIndex(chatId, mesId, rec.activeIndex + 1);
+      if (updated) { rec = updated; syncView(); }
+    };
+
     regenBtn.onclick = async () => {
+      resetDeleteArm();
+      const cur = getCurrentItem();
+      if (!cur) return;
+      const started = Date.now();
       regenBtn.disabled = true;
-      regenBtn.textContent = '…';
+      const iv = setInterval(() => {
+        regenBtn.textContent = ((Date.now() - started) / 1000).toFixed(1) + 's';
+      }, 100);
       try {
-        const built = buildNovelPayload(meta.instruction || { prompt: meta.mainPrompt });
-        const newUrl = await sendNovelAIRequest(built.request, built.preciseChars, built.v5);
+        const built = buildNovelPayload(cur.meta.instruction || { prompt: cur.meta.mainPrompt });
+        const newUrl = await enqueueNovelTask(() => sendNovelAIRequest(built.request, built.preciseChars, built.v5));
         savePromptRecord(built.meta.id, built.meta);
-        img.src = newUrl;
-        img.onclick = () => openLightbox(newUrl, built.meta, img, wrap);
-        viewBtn.onclick = () => openPromptInspector(built.meta);
+        const updated = await galleryAddImage(chatId, mesId, newUrl, built.meta);
+        rec = updated;
+        syncView();
+        addDiag('Scène', 'ok', 'Nouvelle version ajoutée (' + rec.items.length + ' sauvegardées).');
       } catch (e) {
-        if (globalThis.toastr) globalThis.toastr.error(e.message, 'Opus Pro v4');
+        addDiag('Scène', 'err', e?.message || String(e));
+        if (globalThis.toastr) globalThis.toastr.error(e.message, 'Opus Pro');
       } finally {
+        clearInterval(iv);
         regenBtn.disabled = false;
         regenBtn.textContent = 'Régénérer';
       }
     };
 
+    delBtn.onclick = async () => {
+      if (!deleteArmed) {
+        deleteArmed = true;
+        delBtn.classList.add('op4-btn-del-confirm');
+        delBtn.textContent = 'Confirmer ?';
+        deleteArmTimer = setTimeout(resetDeleteArm, 3500);
+        return;
+      }
+      resetDeleteArm();
+      const updated = await galleryDeleteActiveVersion(chatId, mesId);
+      if (!updated) {
+        wrap.remove();
+        addDiag('Galerie', 'info', 'Image supprimée.');
+        return;
+      }
+      rec = updated;
+      syncView();
+      addDiag('Galerie', 'info', 'Version supprimée (' + rec.items.length + ' restante(s)).');
+    };
+
     btns.appendChild(viewBtn);
     btns.appendChild(regenBtn);
+    btns.appendChild(delBtn);
+    bar.appendChild(left);
     bar.appendChild(btns);
     wrap.appendChild(img);
     wrap.appendChild(bar);
-    targetEl.replaceWith(wrap);
+    syncView();
+    if (targetEl?.parentNode) targetEl.replaceWith(wrap);
+    return wrap;
+  }
+
+  function renderInlineImageCard(dataUrl, meta, targetEl) {
+    const rec = {
+      key: meta.id,
+      chatId: getCurrentChatId(),
+      mesId: meta.id,
+      activeIndex: 0,
+      items: [{ id: meta.id, dataUrl, meta, createdAt: meta.createdAt }],
+    };
+    return renderInlineImageCardFromRecord(rec, targetEl);
   }
 
   function getExtensionsDrawerEls() {
@@ -1585,46 +2442,152 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     }
   }
 
-  function openLightbox(dataUrl, meta, imgEl, wrapEl) {
+  function openLightbox(recordOrUrl, metaOrOpts) {
     document.querySelector('.op4-lightbox')?.remove();
     const wasExtOpen = isExtensionsDrawerOpen();
+    const isRecordMode = Boolean(recordOrUrl && typeof recordOrUrl === 'object' && Array.isArray(recordOrUrl.items));
+    let rec = isRecordMode ? recordOrUrl : null;
+    const onRecordChange = isRecordMode ? metaOrOpts?.onRecordChange : null;
+    let singleUrl = isRecordMode ? '' : recordOrUrl;
+    let singleMeta = isRecordMode ? null : metaOrOpts;
+
     const box = document.createElement('div');
     box.className = 'op4-lightbox';
     const closeBox = () => removeModalSafely(box, wasExtOpen);
 
     const img = document.createElement('img');
-    img.src = dataUrl;
 
     const actions = document.createElement('div');
     actions.className = 'op4-lightbox-actions';
+
+    const nav = document.createElement('div');
+    nav.className = 'op4-swipe-nav';
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.className = 'op4-nav-btn';
+    prevBtn.textContent = '‹';
+    const countEl = document.createElement('span');
+    countEl.className = 'op4-swipe-count';
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'op4-nav-btn';
+    nextBtn.textContent = '›';
+    nav.appendChild(prevBtn);
+    nav.appendChild(countEl);
+    nav.appendChild(nextBtn);
 
     const promptBtn = document.createElement('button');
     promptBtn.type = 'button';
     promptBtn.className = 'op4-btn op4-btn-primary';
     promptBtn.textContent = 'Voir le prompt';
-    promptBtn.onclick = () => openPromptInspector(meta);
 
     const regenBtn = document.createElement('button');
     regenBtn.type = 'button';
     regenBtn.className = 'op4-btn';
     regenBtn.textContent = 'Régénérer';
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'op4-btn op4-btn-quiet';
+    delBtn.textContent = 'Suppr.';
+
+    let deleteArmed = false;
+    let deleteTimer = null;
+    const resetDel = () => {
+      deleteArmed = false;
+      clearTimeout(deleteTimer);
+      delBtn.classList.remove('op4-btn-del-confirm');
+      delBtn.textContent = 'Suppr.';
+    };
+
+    const getCur = () => {
+      if (!rec) return { dataUrl: singleUrl, meta: singleMeta };
+      const idx = Math.max(0, Math.min(rec.items.length - 1, rec.activeIndex || 0));
+      rec.activeIndex = idx;
+      return rec.items[idx];
+    };
+
+    const syncBox = () => {
+      const cur = getCur();
+      if (!cur) return;
+      img.src = cur.dataUrl;
+      promptBtn.onclick = () => openPromptInspector(cur.meta);
+      if (rec) {
+        const total = rec.items.length;
+        countEl.textContent = (rec.activeIndex + 1) + ' / ' + total;
+        prevBtn.disabled = rec.activeIndex <= 0;
+        nextBtn.disabled = rec.activeIndex >= total - 1;
+        nav.style.display = total > 1 ? 'inline-flex' : 'none';
+      } else {
+        nav.style.display = 'none';
+      }
+      regenBtn.style.display = cur.meta?.kind === 'scene' ? '' : 'none';
+      delBtn.style.display = rec ? '' : 'none';
+    };
+
+    prevBtn.onclick = async () => {
+      resetDel();
+      if (!rec || rec.activeIndex <= 0) return;
+      const updated = await gallerySetActiveIndex(rec.chatId, rec.mesId, rec.activeIndex - 1);
+      if (updated) { rec = updated; onRecordChange?.(rec); syncBox(); }
+    };
+
+    nextBtn.onclick = async () => {
+      resetDel();
+      if (!rec || rec.activeIndex >= rec.items.length - 1) return;
+      const updated = await gallerySetActiveIndex(rec.chatId, rec.mesId, rec.activeIndex + 1);
+      if (updated) { rec = updated; onRecordChange?.(rec); syncBox(); }
+    };
+
     regenBtn.onclick = async () => {
+      resetDel();
+      const cur = getCur();
+      if (!cur?.meta) return;
+      const started = Date.now();
       regenBtn.disabled = true;
-      regenBtn.textContent = 'Génération…';
+      const iv = setInterval(() => {
+        regenBtn.textContent = ((Date.now() - started) / 1000).toFixed(1) + 's';
+      }, 100);
       try {
-        const built = buildNovelPayload(meta.instruction || { prompt: meta.mainPrompt });
-        const newUrl = await sendNovelAIRequest(built.request, built.preciseChars, built.v5);
+        const built = buildNovelPayload(cur.meta.instruction || { prompt: cur.meta.mainPrompt });
+        const newUrl = await enqueueNovelTask(() => sendNovelAIRequest(built.request, built.preciseChars, built.v5));
         savePromptRecord(built.meta.id, built.meta);
-        img.src = newUrl;
-        if (imgEl) imgEl.src = newUrl;
-        if (wrapEl) wrapEl.dataset.op4Id = built.meta.id;
-        meta = built.meta;
+        if (rec) {
+          rec = await galleryAddImage(rec.chatId, rec.mesId, newUrl, built.meta);
+          onRecordChange?.(rec);
+        } else {
+          singleUrl = newUrl;
+          singleMeta = built.meta;
+        }
+        syncBox();
       } catch (e) {
-        if (globalThis.toastr) globalThis.toastr.error(e.message, 'Opus Pro v4');
+        addDiag('Scène', 'err', e?.message || String(e));
+        if (globalThis.toastr) globalThis.toastr.error(e.message, 'Opus Pro');
       } finally {
+        clearInterval(iv);
         regenBtn.disabled = false;
         regenBtn.textContent = 'Régénérer';
       }
+    };
+
+    delBtn.onclick = async () => {
+      if (!rec) return;
+      if (!deleteArmed) {
+        deleteArmed = true;
+        delBtn.classList.add('op4-btn-del-confirm');
+        delBtn.textContent = 'Confirmer ?';
+        deleteTimer = setTimeout(resetDel, 3500);
+        return;
+      }
+      resetDel();
+      const updated = await galleryDeleteActiveVersion(rec.chatId, rec.mesId);
+      onRecordChange?.(updated);
+      if (!updated) {
+        closeBox();
+        return;
+      }
+      rec = updated;
+      syncBox();
     };
 
     const closeBtn = document.createElement('button');
@@ -1633,13 +2596,16 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     closeBtn.textContent = 'Fermer';
     closeBtn.onclick = closeBox;
 
+    actions.appendChild(nav);
     actions.appendChild(promptBtn);
-    if (meta.kind === 'scene') actions.appendChild(regenBtn);
+    actions.appendChild(regenBtn);
+    actions.appendChild(delBtn);
     actions.appendChild(closeBtn);
     box.appendChild(img);
     box.appendChild(actions);
     box.addEventListener('click', e => { if (e.target === box) closeBox(); });
     isolateModalEvents(box);
+    syncBox();
     document.body.appendChild(box);
   }
 
@@ -1820,7 +2786,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       '</select></label>' +
       '</div>' +
       '<label class="op4-check"><input type="checkbox" id="op4_ce_always" ' + (ch.alwaysSend ? 'checked' : '') + ' /><span>Inclure automatiquement ce perso même sans mention du nom</span></label>' +
-      '<div class="op4-card" style="background:#0e1116;">' +
+      '<div class="op4-ref-box">' +
       '<label class="op4-check"><input type="checkbox" id="op4_ce_ref_on" ' + (ch.preciseRefEnabled ? 'checked' : '') + ' /><span>Activer image de référence (mode character strict)</span></label>' +
       '<input type="file" id="op4_ce_file" accept="image/*" class="op4-input" />' +
       (ch.preciseRefDataUrl ? '<img src="' + ch.preciseRefDataUrl + '" class="op4-bg-thumb" style="height:90px;object-fit:contain;" />' : '') +
@@ -2063,69 +3029,166 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     return { changed: false, reason: 'no_proxy_no_match' };
   }
 
-  async function illustrateTextMessage(messageText, messageEl) {
-    syncBotAndPersona();
-    const roster = state.characters.map(c => '- ' + c.name + ' (' + c.role + ', ' + (c.origin === 'known_anime_game' ? 'known: ' + (c.canonicalTag || c.series) : 'visual only OC') + ')').join('\\n');
-    const systemPrompt = (state.settings.customPromptRules || '') + '\\n\\nACTIVE CHARACTERS:\\n' + roster + '\\n\\nReturn ONLY one valid JSON object (no markdown fences): {"prompt":"scene tags","aspect_ratio":"2:3","pov":false,"nsfw":false,"close_contact":false,"cast":[{"name":"ExactName","x":0.32,"y":0.5,"tags":"pose, expression, outfit changes","hair":"","undesired":""}],"bg_name":"","bg_prompt":""}';
-    const llmRes = await callProxyLLM([
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: String(messageText || '').slice(0, 3500) },
-    ]);
-    const match = llmRes.text.match(/\\{[\\s\\S]*\\}/);
-    if (!match) throw new Error('Le proxy n’a pas retourné de JSON valide.');
-    const parsed = JSON.parse(match[0]);
+  function buildRecentSceneContext(latestText) {
+    const ctx = getCtx();
+    const chat = Array.isArray(ctx?.chat) ? ctx.chat.filter(m => !m.is_system && m.mes) : [];
+    const history = chat.slice(-4, -1).map(m => (m.is_user ? 'User' : (m.name || 'Bot')) + ': ' + String(m.mes || '').slice(0, 700)).join('\\n---\\n');
+    const parts = [];
+    if (history) parts.push('[HISTORIQUE RÉCENT POUR CONTINUITÉ DES VÊTEMENTS, COIFFURE ET LIEU]\\n' + history);
+    parts.push('[DERNIER MESSAGE À ILLUSTRER]\\n' + String(latestText || '').slice(0, 3500));
+    return parts.join('\\n\\n');
+  }
 
+  async function illustrateTextMessage(messageText, messageEl, mesKey) {
+    if (mesKey && inFlightMesIds.has(mesKey)) {
+      addDiag('Scène', 'info', 'Doublon évité sur le message #' + mesKey + '.');
+      return null;
+    }
+    if (mesKey) inFlightMesIds.add(mesKey);
+
+    syncBotAndPersona();
     const targetHost = messageEl?.querySelector('.mes_text') || document.querySelector('#chat .mes:last-child .mes_text');
-    const placeholder = document.createElement('div');
-    placeholder.className = 'op4-inline-loading';
-    placeholder.textContent = 'Génération NovelAI en cours…';
-    if (targetHost) targetHost.appendChild(placeholder);
+    const loader = createLoadingCard('Analyse de la scène…', 'Lecture des tenues, coiffures, poses et émotions');
+    if (targetHost) targetHost.appendChild(loader.el);
 
     try {
-      const built = buildNovelPayload(parsed);
-      const dataUrl = await sendNovelAIRequest(built.request, built.preciseChars, built.v5);
-      savePromptRecord(built.meta.id, built.meta);
-      renderInlineImageCard(dataUrl, built.meta, placeholder);
+      const roster = state.characters.map(c =>
+        '- ' + c.name + ' (' + c.role +
+        ', type: ' + (c.origin === 'known_anime_game' ? 'known ' + (c.canonicalTag || c.series) : c.origin) +
+        ', defaultOutfit: "' + (c.outfitTags || '') + '"' +
+        ', defaultHair: "' + (c.defaultHairstyle || '') + '")'
+      ).join('\\n');
 
-      if (state.settings.autoBackgroundEnabled && parsed.bg_prompt) {
-        generateBackground({ name: parsed.bg_name || 'Décor', prompt: parsed.bg_prompt }).catch(() => {});
+      const systemPrompt =
+        (state.settings.customPromptRules || '') +
+        '\\n\\nCRITICAL CONTINUITY CHECK (READ CAREFULLY):\\n' +
+        '- Compare what each character is ACTUALLY wearing and how their hair ACTUALLY looks in the recent messages vs. their defaultOutfit / defaultHair.\\n' +
+        '- If a character changed clothes, wears pajamas/robe/towel/suit/hoodie/underwear, took off a jacket/hat/bow tie, is shirtless, or is nude, SET "outfit_changed": true and write ONLY their exact current outfit in "outfit" (leave "outfit" empty and set "undressed": true if completely nude).\\n' +
+        '- If a character tied their hair up, let it down, got it wet/messy, or changed hairstyle, SET "hair_changed": true and write the exact current hairstyle in "hair".\\n' +
+        '- Also check if the location, time of day, or weather changed vs. current background ("' + (lastBgPreview?.name || 'none yet') + '"); if yes, fill "bg_name" and "bg_prompt".\\n' +
+        '\\nACTIVE CHARACTERS:\\n' + roster +
+        '\\n\\nReturn ONLY one valid JSON object (no markdown fences):\\n' +
+        '{"prompt":"framing, camera angle, setting, lighting, weather, manhwa BL atmosphere & shared FX","aspect_ratio":"2:3","pov":false,"nsfw":false,"close_contact":false,"cast":[{"name":"ExactName","x":0.32,"y":0.5,"pose":"exact pose, hand/arm actions, gaze","expression":"exact expression + manpu symbols (anger vein, sweatdrop, blush, trembling...)","outfit":"exact current outfit worn now","outfit_changed":false,"hair":"","hair_changed":false,"undressed":false,"undesired":"character-specific negatives (removed old clothes if changed)"}],"bg_name":"","bg_prompt":""}';
+
+      setPanelBusyPhase('Analyse de la scène…');
+      const llmRes = await callProxyLLM([
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: buildRecentSceneContext(messageText) },
+      ]);
+      addDiag('Proxy', 'ok', 'Scène analysée via ' + llmRes.protocol + '.');
+
+      const match = llmRes.text.match(/\\{[\\s\\S]*\\}/);
+      if (!match) {
+        addDiag('Proxy', 'err', 'Le proxy n’a pas retourné de JSON valide.');
+        throw new Error('Le proxy n’a pas retourné de JSON valide.');
       }
-      return built.meta;
+      const parsed = JSON.parse(match[0]);
+
+      loader.setPhase('Génération NovelAI…', 'Envoi de la composition et des fiches personnages');
+      setPanelBusyPhase('Génération NovelAI…');
+      const built = buildNovelPayload(parsed);
+      const dataUrl = await enqueueNovelTask(() => sendNovelAIRequest(built.request, built.preciseChars, built.v5));
+      savePromptRecord(built.meta.id, built.meta);
+
+      // Save permanently in IndexedDB (appends as a new swipe/version without deleting older ones!)
+      const chatId = getCurrentChatId();
+      const targetMesKey = mesKey || String(document.querySelector('#chat .mes:last-child')?.getAttribute('mesid') || built.meta.id);
+      const rec = await galleryAddImage(chatId, targetMesKey, dataUrl, built.meta);
+      loader.stop();
+
+      // If this message already had an image card, update it cleanly with the new version; else replace loader
+      const existingCard = targetHost?.querySelector('.op4-inline-wrap[data-op4-key="' + rec.key + '"]');
+      if (existingCard) {
+        renderInlineImageCardFromRecord(rec, existingCard);
+        loader.el.remove();
+      } else {
+        renderInlineImageCardFromRecord(rec, loader.el);
+      }
+      addDiag('Scène', 'ok', 'Illustration sauvegardée (version ' + rec.items.length + ').');
+
+      // Sequential background update (after scene finishes so NovelAI doesn't 429)
+      if (state.settings.autoBackgroundEnabled && parsed.bg_prompt) {
+        if (mesKey) processedBgMesIds.add(mesKey);
+        setPanelBusyPhase('Création du décor…');
+        try {
+          await generateBackground({ name: parsed.bg_name || 'Décor', prompt: parsed.bg_prompt });
+          if (globalThis.toastr) globalThis.toastr.info('Décor mis à jour : ' + (parsed.bg_name || 'Nouveau lieu'), 'Opus Pro');
+        } catch (bgErr) {
+          addDiag('Décor', 'err', bgErr?.message || String(bgErr));
+        }
+      }
+      return { meta: built.meta, bgHandled: Boolean(parsed.bg_prompt) };
     } catch (err) {
-      placeholder.remove();
+      loader.stop();
+      addDiag('Scène', 'err', err?.message || String(err));
+      const errBox = document.createElement('div');
+      errBox.className = 'op4-inline-error';
+      errBox.textContent = 'Impossible de générer : ' + (err?.message || err) + ' (voir l’onglet Journal).';
+      if (loader.el.parentNode) loader.el.replaceWith(errBox);
       throw err;
+    } finally {
+      if (mesKey) inFlightMesIds.delete(mesKey);
     }
   }
 
   async function processInlineTagsInMessage(mesId) {
-    if (!state.enabled) return;
+    if (!state.enabled) return false;
     const msgEl = document.querySelector('#chat .mes[mesid="' + mesId + '"]');
-    if (!msgEl) return;
+    if (!msgEl) return false;
     const imgs = Array.from(msgEl.querySelectorAll('img[data-iig-instruction]'));
-    for (const img of imgs) {
-      if (img.dataset.op4Done) continue;
-      img.dataset.op4Done = '1';
-      let instruction;
-      try {
-        instruction = JSON.parse(img.getAttribute('data-iig-instruction') || '{}');
-      } catch (_) {
-        continue;
+    if (imgs.length === 0) return false;
+
+    const mesKey = String(mesId);
+    if (inFlightMesIds.has(mesKey)) return true;
+    inFlightMesIds.add(mesKey);
+
+    try {
+      // If we already have saved images for this message, restore them instead of regenerating!
+      const chatId = getCurrentChatId();
+      const savedRec = await galleryGetRecord(chatId, mesKey);
+      if (savedRec && Array.isArray(savedRec.items) && savedRec.items.length > 0) {
+        renderInlineImageCardFromRecord(savedRec, imgs[0]);
+        for (let i = 1; i < imgs.length; i++) imgs[i].remove();
+        return true;
       }
-      const placeholder = document.createElement('div');
-      placeholder.className = 'op4-inline-loading';
-      placeholder.textContent = 'Génération de l’illustration…';
-      img.replaceWith(placeholder);
-      try {
-        const built = buildNovelPayload(instruction);
-        const dataUrl = await sendNovelAIRequest(built.request, built.preciseChars, built.v5);
-        savePromptRecord(built.meta.id, built.meta);
-        renderInlineImageCard(dataUrl, built.meta, placeholder);
-        if (state.settings.autoBackgroundEnabled && instruction.bg_prompt) {
-          generateBackground({ name: instruction.bg_name || 'Décor', prompt: instruction.bg_prompt }).catch(() => {});
+
+      for (const img of imgs) {
+        if (img.dataset.op4Done) continue;
+        img.dataset.op4Done = '1';
+        let instruction;
+        try {
+          instruction = JSON.parse(img.getAttribute('data-iig-instruction') || '{}');
+        } catch (_) {
+          continue;
         }
-      } catch (e) {
-        placeholder.textContent = 'Erreur : ' + e.message;
+        const loader = createLoadingCard('Génération NovelAI…', 'Illustration demandée dans le message');
+        img.replaceWith(loader.el);
+        try {
+          const built = buildNovelPayload(instruction);
+          const dataUrl = await enqueueNovelTask(() => sendNovelAIRequest(built.request, built.preciseChars, built.v5));
+          savePromptRecord(built.meta.id, built.meta);
+          const rec = await galleryAddImage(chatId, mesKey, dataUrl, built.meta);
+          loader.stop();
+          renderInlineImageCardFromRecord(rec, loader.el);
+          addDiag('Scène', 'ok', 'Illustration inline sauvegardée.');
+          if (state.settings.autoBackgroundEnabled && instruction.bg_prompt) {
+            processedBgMesIds.add(mesKey);
+            await generateBackground({ name: instruction.bg_name || 'Décor', prompt: instruction.bg_prompt }).catch(e => {
+              addDiag('Décor', 'err', e?.message || String(e));
+            });
+          }
+        } catch (e) {
+          loader.stop();
+          addDiag('Scène', 'err', e?.message || String(e));
+          const errBox = document.createElement('div');
+          errBox.className = 'op4-inline-error';
+          errBox.textContent = 'Erreur : ' + (e?.message || e);
+          loader.el.replaceWith(errBox);
+        }
       }
+      return true;
+    } finally {
+      inFlightMesIds.delete(mesKey);
     }
   }
 
@@ -2144,7 +3207,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     wrapper.className = 'inline-drawer op4-drawer';
     wrapper.innerHTML =
       '<div class="inline-drawer-toggle inline-drawer-header">' +
-      '<b>⊹ OPUS PRO v4 ⊹</b>' +
+      '<b>Opus Pro</b>' +
       '<div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>' +
       '</div>' +
       '<div class="inline-drawer-content"><div id="op4_app" class="op4-app"></div></div>';
@@ -2161,83 +3224,117 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     const userChar = state.characters.find(c => c.role === 'user');
     const botChar = state.characters.find(c => c.role === 'bot');
     const npcs = state.characters.filter(c => c.role === 'npc');
-    const refLabel = s.referenceMode === 'multi_precise' ? 'Multi-images (Anlas)' : '0 Anlas (Gratuit)';
+    const refLabel = s.referenceMode === 'multi_precise' ? 'Réf. images' : '0 Anlas';
+    const errCount = diagLogs.filter(l => l.level === 'err').length;
 
     const renderCharCard = (ch) => {
       if (!ch) return '';
       const sub = ch.origin === 'known_anime_game'
-        ? (ch.series || 'Connu') + ' · tag canonique'
+        ? (ch.series || 'Œuvre connue') + ' · tag officiel'
         : ch.origin === 'live_action'
-        ? 'Film/Série · visuel'
-        : 'OC · visuel';
+        ? 'Film / Série · visuel'
+        : 'Personnage original';
+      const initials = esc((ch.name || '?').slice(0, 2).toUpperCase());
       const av = ch.avatarUrl
-        ? '<img src="' + esc(ch.avatarUrl) + '" alt="" />'
-        : esc((ch.name || '?').slice(0, 2).toUpperCase());
+        ? '<img src="' + esc(ch.avatarUrl) + '" alt="" data-fallback="' + initials + '" />'
+        : initials;
       return '<button type="button" class="op4-char-card" data-open-char="' + esc(ch.id) + '">' +
         '<div class="op4-char-left">' +
         '<div class="op4-avatar">' + av + '</div>' +
-        '<div class="op4-char-meta"><div class="op4-char-name">' + esc(ch.name) + '</div><div class="op4-char-desc">' + esc(sub) + (ch.extraNegatives ? ' · UC défini' : '') + '</div></div>' +
+        '<div class="op4-char-meta"><div class="op4-char-name">' + esc(ch.name) + '</div><div class="op4-char-desc">' + esc(sub) + (ch.outfitTags ? ' · tenue' : '') + (ch.extraNegatives ? ' · négatif' : '') + '</div></div>' +
         '</div><span class="op4-chevron">›</span></button>';
+    };
+
+    const elapsedText = busyStartedAt ? ((Date.now() - busyStartedAt) / 1000).toFixed(1) + 's' : '0.0s';
+
+    const buildDiagReportText = () => {
+      const lines = [
+        '=== Rapport Opus Pro 4.5.0 ===',
+        'État: ' + (state.enabled ? 'Actif' : 'Pause'),
+        'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
+        'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
+        'Modèle NovelAI: ' + (s.model || '-'),
+        'Images sauvegardées: ' + galleryStats.images + ' (sur ' + galleryStats.messages + ' message(s))',
+        'Auto-illustration: ' + (state.autoIllustrate ? 'Oui' : 'Non'),
+        'Auto-décor: ' + (s.autoBackgroundEnabled ? 'Oui' : 'Non'),
+        'Persona: ' + (userChar?.name || 'absent') + ' | Avatar: ' + (userChar?.avatarUrl ? 'OK' : 'MANQUANT'),
+        'Bot: ' + (botChar?.name || 'absent') + ' | Avatar: ' + (botChar?.avatarUrl ? 'OK' : 'MANQUANT'),
+        'Persos enregistrés: ' + state.characters.length,
+        'Dernier décor: ' + (lastBgPreview?.name || 'aucun'),
+        '',
+        '=== Journal récent (' + diagLogs.length + ') ===',
+        ...diagLogs.map(l => '[' + l.time + '] [' + l.level.toUpperCase() + '] ' + l.scope + ': ' + l.message),
+      ];
+      return lines.join('\\n');
     };
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand">Opus Pro v4</div><div class="op4-sub">' + esc(refLabel) + ' · ' + state.characters.length + ' fiches</div></div>' +
-      '<button type="button" id="op4_toggle_on" class="op4-btn op4-btn-sm ' + (state.enabled ? 'op4-btn-primary' : '') + '">' + (state.enabled ? 'ON' : 'OFF') + '</button>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.5</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + state.characters.length + ' fiche(s)</div></div>' +
+      '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
       '<div class="op4-tabs">' +
-      '<button type="button" class="op4-tab ' + (activeTab === 'gen' ? 'active' : '') + '" data-tab="gen">Générer</button>' +
+      '<button type="button" class="op4-tab ' + (activeTab === 'gen' ? 'active' : '') + '" data-tab="gen">Scène</button>' +
       '<button type="button" class="op4-tab ' + (activeTab === 'chars' ? 'active' : '') + '" data-tab="chars">Persos</button>' +
       '<button type="button" class="op4-tab ' + (activeTab === 'bg' ? 'active' : '') + '" data-tab="bg">Décor</button>' +
       '<button type="button" class="op4-tab ' + (activeTab === 'style' ? 'active' : '') + '" data-tab="style">Style</button>' +
       '<button type="button" class="op4-tab ' + (activeTab === 'proxy' ? 'active' : '') + '" data-tab="proxy">Proxy</button>' +
+      '<button type="button" class="op4-tab ' + (activeTab === 'diag' ? 'active' : '') + '" data-tab="diag">Journal' + (errCount > 0 ? '<span class="op4-tab-dot"></span>' : '') + '</button>' +
       '</div>' +
+
+      (isBusy ? (
+        '<div class="op4-busy-strip">' +
+        '<div class="op4-loader-label"><span class="op4-loader-dot"></span><span id="op4_busy_phase">' + esc(busyPhase || 'Génération en cours…') + '</span></div>' +
+        '<span id="op4_busy_timer" class="op4-loader-timer">' + esc(elapsedText) + '</span>' +
+        '</div>'
+      ) : '') +
 
       (uiStatus ? '<div class="op4-status ' + esc(uiStatus.kind) + '">' + esc(uiStatus.text) + '</div>' : '') +
 
       (activeTab === 'gen' ? (
-        '<div class="op4-card">' +
-        '<div class="op4-card-title">Actions rapides</div>' +
-        '<button type="button" id="op4_btn_illustrate" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>' + (isBusy ? 'Génération en cours…' : 'Illustrer le dernier message') + '</button>' +
-        '<button type="button" id="op4_btn_quick_bg" class="op4-btn op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Générer un décor (background)</button>' +
-        '<div class="op4-hint">Touchez n’importe quelle image dans le chat pour l’agrandir et voir son prompt complet (main + chaque personnage).</div>' +
+        '<div class="op4-section">' +
+        '<button type="button" id="op4_btn_illustrate" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>' + (isBusy ? 'Création en cours…' : 'Illustrer le dernier message') + '</button>' +
+        '<button type="button" id="op4_btn_quick_bg" class="op4-btn op4-btn-quiet op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Changer ou créer le décor</button>' +
+        '<div class="op4-hint">Touche une image dans le chat pour l’ouvrir en grand et voir son prompt exact.</div>' +
         '</div>' +
-        '<div class="op4-card">' +
+        '<div class="op4-section">' +
+        '<div class="op4-section-title">Réglages essentiels</div>' +
         '<label class="op4-field"><span>Token NovelAI (API)</span><input id="op4_token" type="password" class="op4-input op4-mono" placeholder="pst-..." value="' + esc(state.novelToken) + '" /></label>' +
         '<label class="op4-field"><span>Mode de référence</span><select id="op4_ref_mode" class="op4-select">' +
-        '<option value="tags_only" ' + (s.referenceMode !== 'multi_precise' ? 'selected' : '') + '>0 Anlas — Prompts Character natifs (recommandé)</option>' +
-        '<option value="multi_precise" ' + (s.referenceMode === 'multi_precise' ? 'selected' : '') + '>Multi-Precise Reference (+5 Anlas / réf.)</option>' +
+        '<option value="tags_only" ' + (s.referenceMode !== 'multi_precise' ? 'selected' : '') + '>0 Anlas — Prompts Character natifs</option>' +
+        '<option value="multi_precise" ' + (s.referenceMode === 'multi_precise' ? 'selected' : '') + '>Images de référence (+5 Anlas / réf.)</option>' +
         '</select></label>' +
-        '<label class="op4-check"><input type="checkbox" id="op4_auto_illus" ' + (state.autoIllustrate ? 'checked' : '') + ' /><span>Illustrer automatiquement chaque réponse</span></label>' +
-        '<label class="op4-check"><input type="checkbox" id="op4_auto_npc" ' + (s.autoDetectNpc ? 'checked' : '') + ' /><span>Détecter les nouveaux NPC automatiquement</span></label>' +
+        '<label class="op4-check"><input type="checkbox" id="op4_auto_illus" ' + (state.autoIllustrate ? 'checked' : '') + ' /><span>Illustrer chaque nouvelle réponse</span></label>' +
+        '<label class="op4-check"><input type="checkbox" id="op4_auto_npc" ' + (s.autoDetectNpc ? 'checked' : '') + ' /><span>Proposer de créer les nouveaux NPC</span></label>' +
         '<button type="button" id="op4_save_gen" class="op4-btn op4-btn-full">Enregistrer</button>' +
         '</div>'
       ) : '') +
 
       (activeTab === 'chars' ? (
-        '<div class="op4-card">' +
-        '<div class="op4-card-title"><span>Fiches personnages</span><button type="button" id="op4_sync_st" class="op4-btn op4-btn-sm">Sync Bot/Persona</button></div>' +
-        '<div class="op4-hint">Appuyez sur une fiche pour voir ou modifier son prompt positif, son prompt négatif individuel et sa position X.</div>' +
+        '<div class="op4-section">' +
+        '<div class="op4-section-head"><span class="op4-section-title">Personnages</span><button type="button" id="op4_sync_st" class="op4-btn op4-btn-sm op4-btn-quiet">Synchroniser</button></div>' +
+        '<div class="op4-hint">Ouvre une fiche pour adapter son prompt positif, ses vêtements par défaut ou son négatif.</div>' +
         '<div class="op4-section-label">Mon Persona</div>' +
-        renderCharCard(userChar) +
-        '<div class="op4-section-label">Bot actuel</div>' +
-        (botChar ? renderCharCard(botChar) : '<div class="op4-hint">Ouvrez un chat pour détecter automatiquement le bot.</div>') +
-        '<div class="op4-section-label">NPCs (' + npcs.length + ')</div>' +
-        npcs.map(renderCharCard).join('') +
-        '<button type="button" id="op4_add_npc" class="op4-btn op4-btn-primary op4-btn-full">+ Ajouter un personnage / NPC</button>' +
+        '<div class="op4-char-list">' + renderCharCard(userChar) + '</div>' +
+        '<div class="op4-section-label">Bot actif</div>' +
+        '<div class="op4-char-list">' + (botChar ? renderCharCard(botChar) : '<div class="op4-hint">Ouvre un chat pour détecter le bot.</div>') + '</div>' +
+        '<div class="op4-section-label">Autres personnages (' + npcs.length + ')</div>' +
+        '<div class="op4-char-list">' + (npcs.length ? npcs.map(renderCharCard).join('') : '<div class="op4-hint">Aucun NPC enregistré pour le moment.</div>') + '</div>' +
+        '<button type="button" id="op4_add_npc" class="op4-btn op4-btn-primary op4-btn-full">+ Ajouter un personnage</button>' +
         '</div>'
       ) : '') +
 
       (activeTab === 'bg' ? (
-        '<div class="op4-card">' +
-        '<div class="op4-card-title">Background (décor du chat)</div>' +
-        '<label class="op4-check"><input type="checkbox" id="op4_bg_auto" ' + (s.autoBackgroundEnabled ? 'checked' : '') + ' /><span>Générer automatiquement sur changement de lieu/météo</span></label>' +
-        '<label class="op4-check"><input type="checkbox" id="op4_bg_same_artist" ' + (s.backgroundKeepMainArtist !== false ? 'checked' : '') + ' /><span>Utiliser le même artiste que les personnages</span></label>' +
+        '<div class="op4-section">' +
+        '<div class="op4-section-title">Décor du chat</div>' +
+        '<label class="op4-check"><input type="checkbox" id="op4_bg_auto" ' + (s.autoBackgroundEnabled ? 'checked' : '') + ' /><span>Mettre à jour auto sur changement de lieu ou météo</span></label>' +
+        '<label class="op4-check"><input type="checkbox" id="op4_bg_same_artist" ' + (s.backgroundKeepMainArtist !== false ? 'checked' : '') + ' /><span>Garder le même artiste que les persos</span></label>' +
         (s.backgroundKeepMainArtist === false
-          ? '<label class="op4-field"><span>Artiste / préfixe propre aux backgrounds</span><textarea id="op4_bg_artist" class="op4-textarea op4-mono" placeholder="0.9::artist:autre_artiste::, masterpiece, no text">' + esc(s.backgroundArtistPrefix || '') + '</textarea></label>'
+          ? '<label class="op4-field"><span>Artiste dédié aux décors</span><textarea id="op4_bg_artist" class="op4-textarea op4-mono" placeholder="0.9::artist:autre_artiste::, masterpiece, no text">' + esc(s.backgroundArtistPrefix || '') + '</textarea></label>'
           : '') +
-        '<label class="op4-field"><span>Prompt décor (ex: ruelle sous la pluie, nuit)</span><textarea id="op4_bg_prompt_now" class="op4-textarea op4-mono" placeholder="outdoors, rainy alleyway, wet asphalt, warm streetlights, night"></textarea></label>' +
+        '<button type="button" id="op4_bg_analyze_now" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Analyser le dernier message & créer le décor</button>' +
+        '<label class="op4-field"><span>Ou décrire un décor manuellement</span><textarea id="op4_bg_prompt_now" class="op4-textarea op4-mono" placeholder="outdoors, rainy alleyway, wet asphalt, warm streetlights, night"></textarea></label>' +
         '<div class="op4-grid2">' +
         '<label class="op4-field"><span>Nom du lieu</span><input id="op4_bg_name_now" class="op4-input" placeholder="Ruelle pluie" /></label>' +
         '<label class="op4-field"><span>Format</span><select id="op4_bg_ratio" class="op4-select">' +
@@ -2246,24 +3343,26 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         '</div>' +
         '<label class="op4-field"><span>Suffixe décor</span><input id="op4_bg_suffix" class="op4-input op4-mono" value="' + esc(s.backgroundStyleSuffix || '') + '" /></label>' +
         '<label class="op4-field"><span>Négatif décor</span><input id="op4_bg_neg" class="op4-input op4-mono" value="' + esc(s.backgroundNegativeExtra || '') + '" /></label>' +
-        '<button type="button" id="op4_bg_analyze_now" class="op4-btn op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Analyser le dernier message & créer le décor</button>' +
-        '<button type="button" id="op4_bg_gen_now" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Générer & appliquer ce background</button>' +
-        '<button type="button" id="op4_bg_save_settings" class="op4-btn op4-btn-full">Sauvegarder les réglages décor</button>' +
-        (lastBgPreview?.dataUrl ? '<div><div class="op4-section-label">Dernier background</div><img src="' + lastBgPreview.dataUrl + '" class="op4-bg-thumb" id="op4_last_bg_img" style="cursor:zoom-in;margin-top:6px;" /></div>' : '') +
+        '<div class="op4-grid2">' +
+        '<button type="button" id="op4_bg_gen_now" class="op4-btn" ' + (isBusy ? 'disabled' : '') + '>Générer ce décor</button>' +
+        '<button type="button" id="op4_bg_save_settings" class="op4-btn op4-btn-quiet">Sauvegarder</button>' +
         '</div>' +
-        '<div class="op4-card">' +
-        '<div class="op4-card-title">Lieux enregistrés (' + state.backgrounds.length + ')</div>' +
+        (lastBgPreview?.dataUrl ? '<div><div class="op4-section-label">Décor actuel</div><img src="' + lastBgPreview.dataUrl + '" class="op4-bg-thumb" id="op4_last_bg_img" style="cursor:zoom-in;margin-top:6px;" /></div>' : '') +
+        '</div>' +
+        '<div class="op4-section">' +
+        '<div class="op4-section-title">Lieux enregistrés (' + state.backgrounds.length + ')</div>' +
+        '<div class="op4-char-list">' +
         state.backgrounds.map(bg =>
           '<button type="button" class="op4-char-card" data-use-bg="' + esc(bg.id) + '">' +
           '<div class="op4-char-meta"><div class="op4-char-name">' + esc(bg.name) + '</div><div class="op4-char-desc">' + esc(bg.keywords || bg.prompt) + '</div></div>' +
           '<span class="op4-chevron">↻</span></button>'
         ).join('') +
-        '</div>'
+        '</div></div>'
       ) : '') +
 
       (activeTab === 'style' ? (
-        '<div class="op4-card">' +
-        '<div class="op4-card-title">Style verrouillé & NovelAI Opus</div>' +
+        '<div class="op4-section">' +
+        '<div class="op4-section-title">Style & NovelAI Opus</div>' +
         '<label class="op4-field"><span>Modèle</span><select id="op4_model" class="op4-select">' +
         ['nai-diffusion-4-5-full', 'nai-diffusion-4-5-curated', 'nai-diffusion-5-full', 'nai-diffusion-5-curated']
           .map(m => '<option value="' + m + '" ' + (s.model === m ? 'selected' : '') + '>' + m + '</option>').join('') +
@@ -2272,33 +3371,121 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         '<label class="op4-field"><span>Prompt négatif global</span><textarea id="op4_neg" class="op4-textarea op4-mono">' + esc(s.negativePrompt) + '</textarea></label>' +
         '<div class="op4-grid2">' +
         '<label class="op4-field"><span>Steps</span><input id="op4_steps" type="number" class="op4-input op4-mono" value="' + esc(s.steps) + '" /></label>' +
-        '<label class="op4-field"><span>Prompt guidance</span><input id="op4_cfg" type="number" step="0.5" class="op4-input op4-mono" value="' + esc(s.promptGuidance) + '" /></label>' +
-        '<label class="op4-field"><span>Guidance rescale</span><input id="op4_rescale" type="number" step="0.05" class="op4-input op4-mono" value="' + esc(s.guidanceRescale) + '" /></label>' +
+        '<label class="op4-field"><span>Guidance</span><input id="op4_cfg" type="number" step="0.5" class="op4-input op4-mono" value="' + esc(s.promptGuidance) + '" /></label>' +
+        '<label class="op4-field"><span>Rescale</span><input id="op4_rescale" type="number" step="0.05" class="op4-input op4-mono" value="' + esc(s.guidanceRescale) + '" /></label>' +
         '<label class="op4-field"><span>UC preset</span><input id="op4_uc" type="number" min="0" max="3" class="op4-input op4-mono" value="' + esc(s.ucPreset) + '" /></label>' +
         '</div>' +
         '<label class="op4-field"><span>Format par défaut</span><select id="op4_ratio" class="op4-select">' +
         Object.keys(NOVEL_SIZES).map(r => '<option value="' + r + '" ' + (s.defaultRatio === r ? 'selected' : '') + '>' + r + '</option>').join('') +
         '</select></label>' +
-        '<label class="op4-check"><input type="checkbox" id="op4_lock_style" ' + (s.lockStyleIgnoreLlm ? 'checked' : '') + ' /><span>Ignorer le style inventé par le LLM</span></label>' +
+        '<label class="op4-check"><input type="checkbox" id="op4_lock_style" ' + (s.lockStyleIgnoreLlm ? 'checked' : '') + ' /><span>Ignorer le style inventé par le modèle de prompt</span></label>' +
         '<button type="button" id="op4_save_style" class="op4-btn op4-btn-primary op4-btn-full">Sauvegarder le style</button>' +
         '</div>'
       ) : '') +
 
       (activeTab === 'proxy' ? (
-        '<div class="op4-card">' +
-        '<div class="op4-card-title">Connexion Proxy séparée de votre RP</div>' +
-        '<div class="op4-hint"><b>100 % indépendant de votre modèle de RP :</b> cette connexion sert uniquement à créer les prompts images et à analyser les changements de décor. Utilise <b>/v1/chat/completions</b> automatiquement (sans erreur 405).</div>' +
+        '<div class="op4-section">' +
+        '<div class="op4-section-title">Proxy séparé de ton RP</div>' +
+        '<div class="op4-hint">Utilisé uniquement pour écrire les prompts images, analyser les tenues/coiffures et détecter les décors. Ton modèle de RP n’est jamais appelé.</div>' +
         '<label class="op4-field"><span>Protocole</span><select id="op4_proto" class="op4-select">' +
-        '<option value="auto" ' + (state.proxyProtocol === 'auto' ? 'selected' : '') + '>Auto (OpenAI puis Gemini — recommandé)</option>' +
-        '<option value="openai" ' + (state.proxyProtocol === 'openai' ? 'selected' : '') + '>OpenAI-compatible direct (DeepSeek, OpenRouter, proxy)</option>' +
+        '<option value="auto" ' + (state.proxyProtocol === 'auto' ? 'selected' : '') + '>Auto (OpenAI puis Gemini — conseillé)</option>' +
+        '<option value="openai" ' + (state.proxyProtocol === 'openai' ? 'selected' : '') + '>OpenAI-compatible direct (DeepSeek, OpenRouter)</option>' +
         '<option value="gemini" ' + (state.proxyProtocol === 'gemini' ? 'selected' : '') + '>Gemini natif uniquement</option>' +
         '</select></label>' +
         '<label class="op4-field"><span>URL du proxy</span><input id="op4_proxy_url" class="op4-input op4-mono" placeholder="https://mon-proxy.com/v1" value="' + esc(state.proxyUrl) + '" /></label>' +
         '<label class="op4-field"><span>Clé API</span><input id="op4_proxy_key" type="password" class="op4-input op4-mono" placeholder="sk-..." value="' + esc(state.proxyKey) + '" /></label>' +
         '<label class="op4-field"><span>Modèle</span><input id="op4_proxy_model" class="op4-input op4-mono" placeholder="deepseek-chat / deepseek-v4.1-flash" value="' + esc(state.proxyModel) + '" /></label>' +
-        '<button type="button" id="op4_test_proxy" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Enregistrer & Tester la connexion</button>' +
+        '<button type="button" id="op4_test_proxy" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Enregistrer & tester</button>' +
+        '</div>'
+      ) : '') +
+
+      (activeTab === 'diag' ? (
+        '<div class="op4-section">' +
+        '<div class="op4-section-title">Diagnostic</div>' +
+        '<div class="op4-hint">Si quelque chose ne marche pas, copie ce rapport et colle-le tel quel pour que je puisse voir exactement ce qui bloque. (Aucune clé API n’est incluse.)</div>' +
+        '<div class="op4-diag-grid">' +
+        '<div class="op4-diag-item"><div class="op4-diag-k">NovelAI</div><div class="op4-diag-v ' + (state.novelToken ? 'ok' : 'err') + '">' + (state.novelToken ? 'Token prêt' : 'Manquant') + '</div></div>' +
+        '<div class="op4-diag-item"><div class="op4-diag-k">Proxy séparé</div><div class="op4-diag-v ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? 'ok' : 'err') + '">' + (state.proxyUrl && state.proxyKey && state.proxyModel ? esc(state.proxyModel) : 'Incomplet') + '</div></div>' +
+        '<div class="op4-diag-item"><div class="op4-diag-k">Avatar Persona</div><div class="op4-diag-v ' + (userChar?.avatarUrl ? 'ok' : 'err') + '">' + (userChar?.avatarUrl ? 'Détecté' : 'Non trouvé') + '</div></div>' +
+        '<div class="op4-diag-item"><div class="op4-diag-k">Avatar Bot</div><div class="op4-diag-v ' + (botChar?.avatarUrl ? 'ok' : 'err') + '">' + (botChar?.avatarUrl ? 'Détecté' : 'Non trouvé') + '</div></div>' +
+        '<div class="op4-diag-item" style="grid-column:span 2;"><div class="op4-diag-k">Images sauvegardées (IndexedDB)</div><div class="op4-diag-v ok">' + galleryStats.images + ' image(s) sur ' + galleryStats.messages + ' message(s)</div></div>' +
+        '</div>' +
+        '<div class="op4-grid2">' +
+        '<button type="button" id="op4_diag_restore" class="op4-btn">Recharger les images</button>' +
+        '<button type="button" id="op4_diag_copy" class="op4-btn op4-btn-primary">Copier le rapport</button>' +
+        '</div>' +
+        '<div class="op4-grid2">' +
+        '<button type="button" id="op4_diag_clear" class="op4-btn op4-btn-quiet">Vider le journal</button>' +
+        '<button type="button" id="op4_gallery_clear" class="op4-btn op4-btn-quiet">Suppr. galerie</button>' +
+        '</div>' +
+        '<div class="op4-log-list">' +
+        (diagLogs.length
+          ? diagLogs.map(l =>
+            '<div class="op4-log-row">' +
+            '<div class="op4-log-meta"><span class="op4-log-tag ' + esc(l.level) + '">' + esc(l.scope) + '</span><span>' + esc(l.time) + '</span></div>' +
+            '<div>' + esc(l.message) + '</div></div>'
+          ).join('')
+          : '<div class="op4-log-row" style="color:#756c62;">Aucune activité enregistrée pour le moment.</div>') +
+        '</div>' +
         '</div>'
       ) : '');
+
+    // Graceful fallback if an avatar image fails to load
+    root.querySelectorAll('.op4-avatar img').forEach(img => {
+      img.onerror = () => {
+        const fb = img.getAttribute('data-fallback') || '?';
+        const parent = img.parentNode;
+        if (parent) parent.textContent = fb;
+      };
+    });
+
+    // Store helper on root click
+    root.querySelector('#op4_diag_copy')?.addEventListener('click', async () => {
+      const text = buildDiagReportText();
+      try {
+        await navigator.clipboard.writeText(text);
+        setStatus('ok', 'Rapport copié ! Tu peux me le coller directement.');
+      } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (__) {}
+        ta.remove();
+        setStatus('ok', 'Rapport copié !');
+      }
+    });
+    root.querySelector('#op4_diag_restore')?.addEventListener('click', async () => {
+      const n = await restoreImagesForVisibleChat();
+      await refreshGalleryStats();
+      setStatus(n > 0 ? 'ok' : 'info', n > 0 ? n + ' image(s) restaurée(s) dans ce chat.' : 'Aucune image manquante à restaurer ici.');
+    });
+    let wipeArmed = false;
+    let wipeTimer = null;
+    root.querySelector('#op4_gallery_clear')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      if (!wipeArmed) {
+        wipeArmed = true;
+        btn.classList.add('op4-btn-del-confirm');
+        btn.textContent = 'Confirmer tout ?';
+        wipeTimer = setTimeout(() => {
+          wipeArmed = false;
+          btn.classList.remove('op4-btn-del-confirm');
+          btn.textContent = 'Suppr. galerie';
+        }, 3500);
+        return;
+      }
+      clearTimeout(wipeTimer);
+      wipeArmed = false;
+      await galleryClearAll();
+      document.querySelectorAll('#chat .op4-inline-wrap').forEach(el => el.remove());
+      setStatus('info', 'Galerie locale vidée.');
+    });
+    root.querySelector('#op4_diag_clear')?.addEventListener('click', () => {
+      diagLogs = [];
+      try { localStorage.removeItem(DIAG_KEY); } catch (_) {}
+      renderPanel();
+    });
 
     // Event bindings
     root.querySelector('#op4_toggle_on').onclick = () => {
@@ -2310,6 +3497,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       btn.onclick = () => {
         activeTab = btn.getAttribute('data-tab');
         uiStatus = null;
+        if (activeTab === 'diag') refreshGalleryStats().then(() => renderPanel());
         renderPanel();
       };
     });
@@ -2328,33 +3516,47 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       const tok = root.querySelector('#op4_token')?.value?.trim();
       if (tok) { state.novelToken = tok; saveState(); }
       const ctx = getCtx();
-      const lastMsg = Array.isArray(ctx?.chat) ? [...ctx.chat].reverse().find(m => !m.is_system && !m.is_user) : null;
-      if (!lastMsg?.mes) {
+      const chatArr = Array.isArray(ctx?.chat) ? ctx.chat : [];
+      let lastIdx = -1;
+      for (let i = chatArr.length - 1; i >= 0; i--) {
+        if (!chatArr[i]?.is_system && !chatArr[i]?.is_user && chatArr[i]?.mes) {
+          lastIdx = i;
+          break;
+        }
+      }
+      if (lastIdx < 0) {
         setStatus('err', 'Aucun message du bot trouvé dans ce chat.');
         return;
       }
-      isBusy = true;
-      setStatus('info', 'Création du prompt via proxy puis génération NovelAI…');
+      const lastMsg = chatArr[lastIdx];
+      const msgEl = document.querySelector('#chat .mes[mesid="' + lastIdx + '"]');
+      startPanelBusy('Analyse de la scène…');
+      uiStatus = null;
       try {
-        await illustrateTextMessage(lastMsg.mes);
-        setStatus('ok', 'Illustration ajoutée dans le chat ! Touchez-la pour voir le prompt.');
+        await illustrateTextMessage(lastMsg.mes, msgEl, String(lastIdx));
+        setStatus('ok', 'Illustration sauvegardée et ajoutée dans le chat !');
       } catch (e) {
+        addDiag('Scène', 'err', e.message);
         setStatus('err', e.message);
       } finally {
-        isBusy = false;
+        stopPanelBusy();
         renderPanel();
       }
     });
 
     root.querySelector('#op4_btn_quick_bg')?.addEventListener('click', () => {
       activeTab = 'bg';
-      uiStatus = { kind: 'info', text: 'Choisissez un lieu ou tapez votre décor ci-dessous.' };
+      uiStatus = { kind: 'info', text: 'Choisis un lieu ou lance l’analyse du dernier message.' };
       renderPanel();
     });
 
     // Persos tab
     root.querySelector('#op4_sync_st')?.addEventListener('click', () => {
       const res = syncBotAndPersona(true);
+      const u = state.characters.find(c => c.role === 'user');
+      const b = state.characters.find(c => c.role === 'bot');
+      addDiag('Avatar', u?.avatarUrl ? 'ok' : 'info', 'Persona ' + (u?.name || '?') + ' — avatar: ' + (u?.avatarUrl || 'non trouvé'));
+      addDiag('Avatar', b?.avatarUrl ? 'ok' : 'info', 'Bot ' + (b?.name || '?') + ' — avatar: ' + (b?.avatarUrl || 'non trouvé'));
       setStatus('ok', 'Synchronisé : ' + (res.personaName || 'Persona') + ' & ' + (res.botName || 'aucun bot actif') + '.');
     });
     root.querySelector('#op4_add_npc')?.addEventListener('click', () => openCharacterEditor(null));
@@ -2377,7 +3579,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       state.settings.backgroundStyleSuffix = root.querySelector('#op4_bg_suffix').value.trim();
       state.settings.backgroundNegativeExtra = root.querySelector('#op4_bg_neg').value.trim();
       saveState();
-      setStatus('ok', 'Réglages background sauvegardés.');
+      setStatus('ok', 'Réglages décor enregistrés.');
     });
     root.querySelector('#op4_bg_analyze_now')?.addEventListener('click', async () => {
       const ctx = getCtx();
@@ -2386,16 +3588,17 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         setStatus('err', 'Aucun message du bot trouvé dans ce chat.');
         return;
       }
-      isBusy = true;
-      setStatus('info', 'Analyse du décor via votre proxy séparé…');
+      startPanelBusy('Analyse du décor…');
+      uiStatus = null;
       try {
         const res = await analyzeAndMaybeUpdateBackground(lastMsg.mes, true);
-        if (res.changed) setStatus('ok', 'Décor généré et appliqué : ' + (res.name || 'Nouveau lieu'));
+        if (res.changed) setStatus('ok', 'Décor appliqué : ' + (res.name || 'Nouveau lieu'));
         else setStatus('info', 'Aucun changement de décor détecté (' + res.reason + ').');
       } catch (e) {
+        addDiag('Décor', 'err', e.message);
         setStatus('err', e.message);
       } finally {
-        isBusy = false;
+        stopPanelBusy();
         renderPanel();
       }
     });
@@ -2410,15 +3613,16 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
       const p = root.querySelector('#op4_bg_prompt_now').value.trim();
       const n = root.querySelector('#op4_bg_name_now').value.trim() || 'Décor personnalisé';
-      isBusy = true;
-      setStatus('info', 'Génération du background en cours…');
+      startPanelBusy('Création du décor…');
+      uiStatus = null;
       try {
         const res = await generateBackground({ name: n, prompt: p, saveToPresets: true });
-        setStatus('ok', 'Background appliqué au chat !' + (res.uploaded ? ' (sauvegardé dans /backgrounds)' : ''));
+        setStatus('ok', 'Décor appliqué au chat !' + (res.uploaded ? ' (sauvegardé)' : ''));
       } catch (e) {
+        addDiag('Décor', 'err', e.message);
         setStatus('err', e.message);
       } finally {
-        isBusy = false;
+        stopPanelBusy();
         renderPanel();
       }
     });
@@ -2429,15 +3633,16 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       btn.onclick = async () => {
         const bg = state.backgrounds.find(b => b.id === btn.getAttribute('data-use-bg'));
         if (!bg) return;
-        isBusy = true;
-        setStatus('info', 'Génération de « ' + bg.name + ' »…');
+        startPanelBusy('Création de « ' + bg.name + ' »…');
+        uiStatus = null;
         try {
           await generateBackground({ name: bg.name, prompt: bg.prompt });
-          setStatus('ok', 'Décor « ' + bg.name + ' » appliqué au chat !');
+          setStatus('ok', 'Décor « ' + bg.name + ' » appliqué !');
         } catch (e) {
+          addDiag('Décor', 'err', e.message);
           setStatus('err', e.message);
         } finally {
-          isBusy = false;
+          stopPanelBusy();
           renderPanel();
         }
       };
@@ -2455,7 +3660,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       state.settings.defaultRatio = root.querySelector('#op4_ratio').value;
       state.settings.lockStyleIgnoreLlm = root.querySelector('#op4_lock_style').checked;
       saveState();
-      setStatus('ok', 'Style & paramètres NovelAI Opus enregistrés.');
+      setStatus('ok', 'Style & réglages enregistrés.');
     });
 
     // Proxy tab
@@ -2465,15 +3670,17 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       state.proxyKey = root.querySelector('#op4_proxy_key').value.trim();
       state.proxyModel = root.querySelector('#op4_proxy_model').value.trim();
       saveState();
-      isBusy = true;
-      setStatus('info', 'Test de connexion en cours…');
+      startPanelBusy('Test du proxy…');
+      uiStatus = null;
       try {
         const res = await callProxyLLM([{ role: 'user', content: 'Reply OK' }], true);
-        setStatus('ok', 'Connecté avec succès en ' + res.protocol + ' ! (' + res.endpoint + ')');
+        addDiag('Proxy', 'ok', 'Connexion réussie (' + res.protocol + ').');
+        setStatus('ok', 'Connecté en ' + res.protocol + ' !');
       } catch (e) {
+        addDiag('Proxy', 'err', e.message);
         setStatus('err', e.message);
       } finally {
-        isBusy = false;
+        stopPanelBusy();
         renderPanel();
       }
     });
@@ -2487,14 +3694,18 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     restoreChatBackground();
     mountUI();
 
+    if (hooksRegistered) return;
     const ctx = getCtx();
     if (!ctx?.eventSource || !ctx?.event_types) return;
+    hooksRegistered = true;
 
     if (ctx.event_types.APP_READY) {
       ctx.eventSource.on(ctx.event_types.APP_READY, () => {
         syncBotAndPersona();
         restoreChatBackground();
         mountUI();
+        restoreImagesForVisibleChat().catch(() => {});
+        setTimeout(() => restoreImagesForVisibleChat().catch(() => {}), 900);
       });
     }
 
@@ -2503,31 +3714,79 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         syncBotAndPersona();
         restoreChatBackground();
         renderPanel();
+        setTimeout(() => restoreImagesForVisibleChat().catch(() => {}), 250);
+        setTimeout(() => restoreImagesForVisibleChat().catch(() => {}), 1000);
+      });
+    }
+
+    if (ctx.event_types.MORE_MESSAGES_LOADED) {
+      ctx.eventSource.on(ctx.event_types.MORE_MESSAGES_LOADED, () => {
+        setTimeout(() => restoreImagesForVisibleChat().catch(() => {}), 150);
       });
     }
 
     if (ctx.event_types.CHARACTER_MESSAGE_RENDERED) {
-      ctx.eventSource.on(ctx.event_types.CHARACTER_MESSAGE_RENDERED, (mesId) => {
+      ctx.eventSource.on(ctx.event_types.CHARACTER_MESSAGE_RENDERED, async (mesId) => {
         if (!state.enabled) return;
-        processInlineTagsInMessage(mesId);
+        const mesKey = String(mesId);
+        const msgEl = document.querySelector('#chat .mes[mesid="' + mesKey + '"]');
         const msg = ctx.chat?.[mesId]?.mes || '';
+
+        // Restore saved gallery images for this message if present (prevents sun placeholder & double gen)
+        const existingSaved = await galleryGetRecord(getCurrentChatId(), mesKey);
+        if (existingSaved && Array.isArray(existingSaved.items) && existingSaved.items.length > 0) {
+          const mesText = msgEl?.querySelector('.mes_text');
+          if (mesText && !mesText.querySelector('.op4-inline-wrap[data-op4-key="' + existingSaved.key + '"]')) {
+            const broken = mesText.querySelector('img[data-iig-instruction], img[src="[IMG:GEN]"]');
+            if (broken) renderInlineImageCardFromRecord(existingSaved, broken);
+            else {
+              const holder = document.createElement('div');
+              mesText.appendChild(holder);
+              renderInlineImageCardFromRecord(existingSaved, holder);
+            }
+          }
+          return;
+        }
+
         if (state.settings.autoDetectNpc) {
           const unknowns = detectUnknownNpcs(msg);
           if (unknowns.length > 0 && !document.querySelector('.op4-modal')) {
             openCharacterEditor(null, unknowns[0]);
           }
         }
-        if (state.settings.autoBackgroundEnabled) {
-          analyzeAndMaybeUpdateBackground(msg, false).catch(err => {
-            console.warn('[OpusPro v4] Auto-background error:', err?.message || err);
-          });
+
+        // 1. Handle inline <img data-iig-instruction> tags first (wait before deciding autoIllustrate!)
+        const handledInline = await processInlineTagsInMessage(mesId);
+        let bgHandled = processedBgMesIds.has(mesKey);
+
+        // 2. Only auto-illustrate if NO inline tag & NO existing image/loader exists on this message
+        const alreadyHasVisual = Boolean(msgEl?.querySelector('.op4-inline-wrap, .op4-inline-loading, img[data-iig-instruction]'));
+        if (!handledInline && state.autoIllustrate && !alreadyHasVisual && !inFlightMesIds.has(mesKey)) {
+          try {
+            const res = await illustrateTextMessage(msg, msgEl, mesKey);
+            if (res?.bgHandled) bgHandled = true;
+          } catch (err) {
+            addDiag('Scène', 'err', err?.message || String(err));
+          }
         }
-        if (state.autoIllustrate && !document.querySelector('#chat .mes[mesid="' + mesId + '"] .op4-inline-wrap')) {
-          const msgEl = document.querySelector('#chat .mes[mesid="' + mesId + '"]');
-          illustrateTextMessage(msg, msgEl).catch(() => {});
+
+        // 3. Analyze background sequentially AFTER any scene image (prevents concurrent NovelAI 429 & proxy clashes)
+        if (!bgHandled && state.settings.autoBackgroundEnabled && !processedBgMesIds.has(mesKey)) {
+          processedBgMesIds.add(mesKey);
+          try {
+            const bgRes = await analyzeAndMaybeUpdateBackground(msg, false);
+            if (bgRes?.changed) addDiag('Décor', 'ok', 'Décor auto : ' + (bgRes.name || 'Nouveau lieu'));
+          } catch (err) {
+            addDiag('Décor', 'err', err?.message || String(err));
+          }
         }
       });
     }
+
+    // Immediate restore pass on boot (covers Android tab reloads!)
+    refreshGalleryStats().catch(() => {});
+    setTimeout(() => restoreImagesForVisibleChat().catch(() => {}), 350);
+    setTimeout(() => restoreImagesForVisibleChat().catch(() => {}), 1400);
   }
 
   // Mount safely whether APP_READY already fired or not
@@ -2541,8 +3800,11 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   }, 400);
 
   globalThis[MODULE_KEY] = {
-    version: '4.3.0',
+    version: '4.5.0',
     getState: () => state,
+    getDiagLogs: () => diagLogs,
+    restoreImagesForVisibleChat,
+    refreshGalleryStats,
     syncBotAndPersona,
     buildNovelPayload,
     generateBackground,
@@ -2554,10 +3816,25 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 })();
 `;
 
-  const readmeFr = `# Opus Pro v4.3.0 — Extension SillyTavern refaite à zéro
+  const readmeFr = `# Opus Pro v4.5.0 — Extension SillyTavern
 
 Extension autonome en français, conçue spécialement pour téléphone et **NovelAI Opus**.
 Inspirée par **aceeenvw/notsosillynotsoimages** & **0xl0cal/sillyimages** (licence **AGPL-3.0-only**).
+
+## Nouveautés v4.5.0
+
+- **Sauvegarde permanente des images (IndexedDB)** : chaque illustration générée est conservée automatiquement même si Android recharge l’onglet SillyTavern. Fini les icônes d’image cassée !
+- **Versions multiples (swipes \`‹ 1 / 3 ›\`)** : cliquer sur **Régénérer** garde toutes les images précédentes et vous permet de naviguer librement entre elles dans le chat ou en plein écran.
+- **Suppression manuelle sécurisée** : bouton **Suppr.** (double confirmation) pour ne retirer que la version affichée quand vous le décidez.
+
+## Nouveautés v4.4.0
+
+- **Design chaleureux et humain** : refonte complète de l’interface (palette encre sombre / crème / terre cuite, onglets soulignés, typographie éditoriale, zéro look « tableau de bord IA »).
+- **Fini les doubles images** : verrou par message + file d’attente séquentielle pour NovelAI. Le décor est généré proprement après la scène sans collision.
+- **Analyse complète des tenues & coiffures** : lit les 4 derniers messages du chat et remplace automatiquement la tenue/coiffure par défaut dès que la scène les change (pyjama, torse nu, cheveux attachés/mouillés, etc.).
+- **Avatar Persona réparé** : détecte la vraie image sélectionnée dans SillyTavern (avec secours propre sur initiales).
+- **Chronomètre animé** : barre et carte de chargement animées avec compteur en temps réel (\`0.0s\`, \`1.2s\`…).
+- **Onglet Journal (Diagnostic)** : liste l’état de chaque composant et les dernières erreurs (sans aucune clé API) avec bouton **Copier le rapport**.
 
 ## Nouveautés v4.3.0
 

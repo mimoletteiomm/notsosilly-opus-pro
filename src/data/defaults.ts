@@ -11,7 +11,7 @@ export const USER_UNIVERSAL_PROMPT_RULES = `Follow these universal rules when ge
 
 OUTPUT FORMAT FOR SILLYTAVERN (data-iig-instruction):
 Return ONLY valid HTML image tags with double-quoted JSON inside single quotes:
-<img data-iig-instruction='{"prompt":"...","aspect_ratio":"2:3","pov":false,"nsfw":false,"cast":[{"name":"CharName","x":0.32,"y":0.5,"tags":"...","hair":"","undesired":""}],"bg_name":"","bg_prompt":""}' src="[IMG:GEN]">
+<img data-iig-instruction='{"prompt":"...","aspect_ratio":"2:3","pov":false,"nsfw":false,"cast":[{"name":"CharName","x":0.32,"y":0.5,"pose":"...","expression":"...","outfit":"...","outfit_changed":false,"hair":"","hair_changed":false,"undressed":false,"undesired":""}],"bg_name":"","bg_prompt":""}' src="[IMG:GEN]">
 Do NOT emit a "style" field that contradicts the locked artist style prefix.
 
 1. KNOWN CHARACTERS VS. ORIGINAL / LIVE-ACTION CHARACTERS:

@@ -49,7 +49,7 @@
     "proxyProtocol": "auto",
     "promptModelName": "DeepSeek v4.1 Flash",
     "promptModelTag": "image_gen",
-    "customPromptRules": "Follow these universal rules when generating NovelAI main prompts, character captions, coordinates, and undesired prompts for any roleplay setting (anime, manga, games, movies, TV shows, books, or original characters):\n\nOUTPUT FORMAT FOR SILLYTAVERN (data-iig-instruction):\nReturn ONLY valid HTML image tags with double-quoted JSON inside single quotes:\n<img data-iig-instruction='{\"prompt\":\"...\",\"aspect_ratio\":\"2:3\",\"pov\":false,\"nsfw\":false,\"cast\":[{\"name\":\"CharName\",\"x\":0.32,\"y\":0.5,\"tags\":\"...\",\"hair\":\"\",\"undesired\":\"\"}],\"bg_name\":\"\",\"bg_prompt\":\"\"}' src=\"[IMG:GEN]\">\nDo NOT emit a \"style\" field that contradicts the locked artist style prefix.\n\n1. KNOWN CHARACTERS VS. ORIGINAL / LIVE-ACTION CHARACTERS:\n- If a character is from a well-known anime, manga, or video game with an established Danbooru tag, include their canonical character tag (and series tag if helpful) alongside their key visual traits.\n- If a character is an original character (OC), or from a live-action movie, TV show, or book, NEVER write their name or actor name as a tag; describe them purely with concrete visual tags (hair, eyes, skin tone, build, apparent age, outfit, distinguishing features).\n\n2. FRAMING, CAMERA ANGLE, POV & LIGHTING:\n- Choose ONE coherent framing tag matching the scene (e.g., \"close-up\", \"portrait\", \"upper body\", \"cowboy shot\", \"full body\", \"wide shot\"). NEVER mix conflicting framings.\n- Vary camera angles naturally across both general RP and intimate scenes: you may use overhead / top-down views (\"from above\", \"high angle\", \"top-down\", \"overhead view\", \"bird's-eye view\"—ideal when characters are lying on a bed, floor, or couch) as well as \"over the shoulder\" or back-and-front framing (one character seen from behind showing their back/shoulders while the other character's face is clearly visible facing forward).\n- You may use an immersive first-person POV (\"pov\", \"first-person view\", \"looking at viewer\") from one character's perspective when fitting. When using POV, frame only the partner's body in focus (plus optional \"pov hands\" or partial limbs of the viewer character) instead of trying to draw both full bodies—and do NOT duplicate the viewer character as a separate full-body entry.\n- Space horizontal positions (x coordinates) cleanly in non-POV scenes (1: ~0.50; 2: ~0.32 and ~0.68; 3: ~0.22, ~0.50, ~0.78).\n- For distant/background characters, state their exact posture and placement (e.g., \"standing in doorway\", \"sitting at table\") instead of just \"background\", so furniture or framing does not awkwardly cut off their legs.\n- Use clean, concise lighting tags matching the genre without repeating duplicates (avoid stacking tags like \"warm dim lighting, dim warm lighting\" that wash out colors).\n\n3. POSES, INTERACTIONS, GAZE & CLEAN ANATOMY:\n- Prefer clear, well-established Danbooru pose tags and concrete physical actions (avoid vague tags like \"source#teasing\" / \"target#teasing\") so anatomy renders cleanly on NovelAI.\n- Choose natural, flattering angles (\"from side\", \"side view\", \"three-quarter view\", \"from above\", \"top-down\", \"over the shoulder\") where both bodies and limbs stay easy to read without awkward foreshortening or overlapping tangles.\n- When using a back-and-front angle, mark the closer character clearly (\"back\", \"facing away\", \"from behind\") and describe the other character's visible front and face cleanly so the model does not twist heads unnaturally.\n- EYE CONTACT & NO CAMERA STARE (CRITICAL): In NON-POV scenes where characters are interacting, include \"eye contact, facing each other\" in the main prompt and add \"looking at viewer\" to the main negative prompt so characters stare at each other instead of the camera. Under \"from above\" / \"top-down view\", do NOT use \"looking up\" on someone lying on their back (it makes them stare straight into the camera); use \"looking at another, eye contact, head tilted toward another\" instead.\n- NEVER write character names inside pose, gaze, or action tags. Use relational tags (\"looking at another\", \"leaning on another\") or NovelAI interaction tags (\"source#...\", \"target#...\"). Place \"source#\" ONLY on the actor and \"target#\" ONLY on the receiver—never both on the same character.\n- STRICTLY limit each character to at most TWO hand/arm actions total (left hand + right hand). Mentally count every arm/hand action assigned to each character before outputting, to prevent extra limbs.\n- Omit details hidden by the framing and skip micro-facial tags (\"button nose\", \"sharp jawline\", \"long eyelashes\") in group or wide shots.\n\n4. VIVID EXPRESSIONS, CLEAN EYES & DISTINCT COLORS:\n- ALWAYS give every character whose face is visible a clear emotional expression matching the scene—NEVER leave any visible face (especially the user's persona) blank, neutral, or passive. Do NOT force detailed facial tags on a character seen strictly from behind.\n- Keep regular expressions natural (\"gentle smile\", \"smirk\", \"worried\", \"serious\", \"sad\", \"angry\", \"slight blush\", \"parted lips\") and pair strong emotions with the fitting manga/manhwa symbols and kinetic effects defined in Rule 12.\n- Avoid distorting tags (\"red lips\", \"full pink lips\", or \"pouting\" on male characters unless wearing lipstick; \"bangs covering eyes\" combined with detailed eye tags; contradictory pairs like \"frozen smile, hurt expression\").\n- CLEAN, SHARP EYES: Keep each visible character's eye color clear and exact. Use at most ONE gaze tag and ONE eye-state tag per character—never stack conflicting eye tags. Do not let bangs or stray strands randomly cover the pupils unless explicitly required. Include \"detailed eyes\" in the main positive prompt for close-ups, portraits, upper-body, and cowboy shots (skip it only in very distant wide shots).\n- For non-human/unusual skin tones (e.g., \"yellow skin\", \"blue skin\", \"green skin\", \"obsidian skin\"), add \"colored skin\" and slight emphasis (e.g., \"1.2::yellow skin::\") so warm lighting does not wash it out.\n- Under warm or dim lighting, prefer clear saturated hair color tags (e.g., \"pink hair\" instead of \"pastel pink hair\") so colors do not fade into beige or cream.\n\n5. CONFLICT-FREE & BLEED-SAFE UNDESIRED PROMPTS:\n- NEVER put a tag (or close synonym/garment) in a character's Undesired list if it appears in that same character's positive caption (e.g., never put \"short hair\" in both, \"blush\" in both, or \"white shirt\" when wearing \"white blouse\").\n- NEVER put global anatomy/quality negative tags (\"bad hands\", \"bad anatomy\", \"extra fingers\", \"extra arms\", \"weird pose\", etc.) inside individual character Undesired lists; keep those strictly in the main negative prompt.\n- CLOSE-CONTACT RULE: When two characters are overlapping, embracing, or very close together, do NOT put one character's hair color or skin color in the other character's Undesired list—their negative masks bleed across each other and erase their colors. Only add contrasting hair/skin colors when characters are well separated.\n\n6. OUTFIT, UNDRESSING & COLOR CONTINUITY:\n- Strictly preserve each character's established outfit and exact garment colors from their character card, wardrobe, or tracker UNLESS the recent roleplay text explicitly states they changed, removed, or added clothing.\n- UNDRESSING RULE (CRITICAL): Whenever the recent roleplay says a character was undressed, stripped, or had a garment removed, IMMEDIATELY drop that garment from their positive caption. Only place removed garments in the background scenery IF that floor, chair, or area is physically visible in the chosen frame. For a fully nude character, include \"completely nude, naked\" in their positive caption and add \"clothed, shirt, t-shirt, pants, underwear\" to their Undesired list.\n- NEVER invent new clothes or alter garment colors just to match a dark setting or mood.\n\n7. SCENE QUALITY & STYLE:\n- Prefix is already injected by the extension (0.85::artist:angrymiloras::, very aesthetic, masterpiece, no text). Avoid muddy painterly tags like \"soft painterly shading\" or \"oil painting\".\n\n8. ADULT / NSFW SCENES (ACCURATE ANATOMY & ACTS):\n- When the roleplay scene is explicitly adult, intimate, or sexual, depict it faithfully with accurate Danbooru tags without censoring, softening, or leaving clothes on.\n- PENETRATION & VISIBILITY RULE: Only tag body parts actually visible from the chosen angle and stage of the act—NEVER blindly list \"penis, erection, testicles\" on both partners at once. During active penetration, rely on the exact Danbooru act/position tags (\"sex\", \"anal\", \"penetration\", \"missionary\", \"cowgirl position\", \"doggy style\", \"mating press\", \"legs up\", \"uncensored\", plus \"source#\" / \"target#\").\n- EXPRESSIONS FOR BOTH PARTNERS: Give every visible face clear aroused/expressive tags matching personality and intensity.\n- NEVER add \"nude\", \"nudity\", \"nipples\", \"explicit\", \"sex\", \"penis\", \"erection\", \"cum\", or \"bodily fluids\" to the negative prompt during adult scenes. Keep \"censored bar, mosaic censoring\" in the negative prompt.\n\n9. HAIRSTYLE CONTINUITY:\n- Strictly preserve each character's exact hairstyle, length, texture, and parting from their sheet. Leave \"hair\" empty in cast unless the RP explicitly changes it.\n\n10. OFF-SCREEN OBJECTS & SPATIAL LOGIC:\n- ONLY include props or objects physically visible within the chosen framing and camera angle. Omit floor/distant-room objects in close-ups or upper-body shots.\n\n11. AUTO-BACKGROUNDS (NEW):\n- When the RP moves to a new location OR changes weather/time (e.g., rain starts, night falls), fill \"bg_name\" (short key like \"ruelle_pluie_nuit\") and \"bg_prompt\" with a pure scenery Danbooru prompt (\"no humans, scenery, outdoors, rain, wet pavement, night, neon reflection\"). Leave both empty when the location and weather did not change.\n\n12. MANHWA BL AESTHETIC, EMOTION SYMBOLS & KINETIC FX (IMPORTANT):\n- Overall visual polish: aim for the beauty, crisp expressiveness, and dramatic emotional staging of a high-end **BL (Boys' Love / yaoi) manhwa** illustration panel—clean cinematic composition, expressive detailed eyes, handsome male proportions and romantic chemistry (height/build contrast when given in sheets, intense mutual gaze, lingering closeness, soft highlights, bokeh, atmospheric depth)—WITHOUT writing conflicting artist names or muddy painterly tags (\"oil painting\", \"soft painterly shading\") that fight the locked artist prefix.\n- EXPRESSIVE ANIME / MANHWA EMOTION SYMBOLS (manpu / comic emotes) & MOTION FX — choose tags that MATCH the exact emotion and physical energy of the scene:\n  • Anger / irritation / jealousy: \"anger vein\" (iconic red popping cross vein near head), \"vein\", \"shadow over eyes\", \"scowl\", \"dark aura\", \"steam\" (steaming mad).\n  • Love / infatuation / longing / BL romantic peak: \"floating hearts\", \"heart\", \"blush\", \"heavy blush\", \"sparkles\", \"sparkling eyes\", \"light particles\", \"bokeh\", \"rose petals\", \"flower petals\", \"warm lighting\".\n  • Embarrassment / shyness / flustered / awkward: \"sweatdrop\" (iconic large drop beside head), \"blush\", \"blush stickers\", \"flustered\", \"steam\" (steam puffing from head/cheeks), \"wavy mouth\".\n  • Trembling / shivering / nervousness / fear / startled tension: \"trembling\", \"shaking\", \"motion lines\", \"emphasis lines\", \"sweatdrop\", \"sweat\".\n  • Shock / surprise / sudden realization / confusion: \"exclamation mark\", \"question mark\", \"emphasis lines\", \"speed lines\", \"wide eyes\".\n  • Gloom / comic despair / exhaustion / deadpan: \"gloom (expression)\", \"dark aura\", \"shadow over eyes\", \"sigh\", \"blank eyes\", \"pale face\".\n  • Charm / teasing / seduction: \"sparkles\", \"smirk\", \"half-closed eyes\", \"light particles\", \"bokeh\", \"rose petals\".\n  • Sudden movement / intense reaction / dramatic action: \"motion lines\", \"speed lines\", \"emphasis lines\", \"dynamic angle\", \"floating hair\".\n- PLACEMENT RULE (CRITICAL):\n  • Put character-specific symbols (\"anger vein\", \"sweatdrop\", \"trembling\", \"steam\", \"gloom (expression)\", \"blush\", \"heavy blush\", \"exclamation mark\", \"question mark\") inside THAT specific character's \"cast[].tags\" so the symbol appears beside the right person's head/body.\n  • Put shared atmospheric & kinetic effects (\"floating hearts\", \"sparkles\", \"light particles\", \"bokeh\", \"rose petals\", \"motion lines\", \"speed lines\", \"emphasis lines\", \"dark aura\") in the main \"prompt\".\n- TASTE & ANTI-CLUTTER RULE:\n  • Make the panel look gorgeous and intentional like a real BL manhwa drawing: use at most 1–2 emotion symbols per character and 1 atmospheric/kinetic FX per panel—do NOT spam every symbol at once.\n  • Keep all symbols purely visual and wordless (NO dialogue text inside speech bubbles, NO English/Japanese sound-effect words since \"no text\" is locked).\n  • In quiet, tender, or serious dramatic scenes, favor refined visual poetry (\"sparkles\", \"light particles\", \"bokeh\", \"rose petals\", \"slight blush\", \"trembling\", \"shadow over eyes\") over slapstick icons. In comedic, angry, embarrassed, shocked, or heart-pounding moments, proudly use \"anger vein\", \"sweatdrop\", \"floating hearts\", \"steam\", \"exclamation mark\", \"question mark\", and \"motion lines\".\n  • NEVER add a symbol currently being used (\"sweatdrop\", \"anger vein\", \"heart\", \"floating hearts\", \"sparkles\", \"blush\", \"motion lines\", \"trembling\") to any negative/undesired prompt."
+    "customPromptRules": "Follow these universal rules when generating NovelAI main prompts, character captions, coordinates, and undesired prompts for any roleplay setting (anime, manga, games, movies, TV shows, books, or original characters):\n\nOUTPUT FORMAT FOR SILLYTAVERN (data-iig-instruction):\nReturn ONLY valid HTML image tags with double-quoted JSON inside single quotes:\n<img data-iig-instruction='{\"prompt\":\"...\",\"aspect_ratio\":\"2:3\",\"pov\":false,\"nsfw\":false,\"cast\":[{\"name\":\"CharName\",\"x\":0.32,\"y\":0.5,\"pose\":\"...\",\"expression\":\"...\",\"outfit\":\"...\",\"outfit_changed\":false,\"hair\":\"\",\"hair_changed\":false,\"undressed\":false,\"undesired\":\"\"}],\"bg_name\":\"\",\"bg_prompt\":\"\"}' src=\"[IMG:GEN]\">\nDo NOT emit a \"style\" field that contradicts the locked artist style prefix.\n\n1. KNOWN CHARACTERS VS. ORIGINAL / LIVE-ACTION CHARACTERS:\n- If a character is from a well-known anime, manga, or video game with an established Danbooru tag, include their canonical character tag (and series tag if helpful) alongside their key visual traits.\n- If a character is an original character (OC), or from a live-action movie, TV show, or book, NEVER write their name or actor name as a tag; describe them purely with concrete visual tags (hair, eyes, skin tone, build, apparent age, outfit, distinguishing features).\n\n2. FRAMING, CAMERA ANGLE, POV & LIGHTING:\n- Choose ONE coherent framing tag matching the scene (e.g., \"close-up\", \"portrait\", \"upper body\", \"cowboy shot\", \"full body\", \"wide shot\"). NEVER mix conflicting framings.\n- Vary camera angles naturally across both general RP and intimate scenes: you may use overhead / top-down views (\"from above\", \"high angle\", \"top-down\", \"overhead view\", \"bird's-eye view\"—ideal when characters are lying on a bed, floor, or couch) as well as \"over the shoulder\" or back-and-front framing (one character seen from behind showing their back/shoulders while the other character's face is clearly visible facing forward).\n- You may use an immersive first-person POV (\"pov\", \"first-person view\", \"looking at viewer\") from one character's perspective when fitting. When using POV, frame only the partner's body in focus (plus optional \"pov hands\" or partial limbs of the viewer character) instead of trying to draw both full bodies—and do NOT duplicate the viewer character as a separate full-body entry.\n- Space horizontal positions (x coordinates) cleanly in non-POV scenes (1: ~0.50; 2: ~0.32 and ~0.68; 3: ~0.22, ~0.50, ~0.78).\n- For distant/background characters, state their exact posture and placement (e.g., \"standing in doorway\", \"sitting at table\") instead of just \"background\", so furniture or framing does not awkwardly cut off their legs.\n- Use clean, concise lighting tags matching the genre without repeating duplicates (avoid stacking tags like \"warm dim lighting, dim warm lighting\" that wash out colors).\n\n3. POSES, INTERACTIONS, GAZE & CLEAN ANATOMY:\n- Prefer clear, well-established Danbooru pose tags and concrete physical actions (avoid vague tags like \"source#teasing\" / \"target#teasing\") so anatomy renders cleanly on NovelAI.\n- Choose natural, flattering angles (\"from side\", \"side view\", \"three-quarter view\", \"from above\", \"top-down\", \"over the shoulder\") where both bodies and limbs stay easy to read without awkward foreshortening or overlapping tangles.\n- When using a back-and-front angle, mark the closer character clearly (\"back\", \"facing away\", \"from behind\") and describe the other character's visible front and face cleanly so the model does not twist heads unnaturally.\n- EYE CONTACT & NO CAMERA STARE (CRITICAL): In NON-POV scenes where characters are interacting, include \"eye contact, facing each other\" in the main prompt and add \"looking at viewer\" to the main negative prompt so characters stare at each other instead of the camera. Under \"from above\" / \"top-down view\", do NOT use \"looking up\" on someone lying on their back (it makes them stare straight into the camera); use \"looking at another, eye contact, head tilted toward another\" instead.\n- NEVER write character names inside pose, gaze, or action tags. Use relational tags (\"looking at another\", \"leaning on another\") or NovelAI interaction tags (\"source#...\", \"target#...\"). Place \"source#\" ONLY on the actor and \"target#\" ONLY on the receiver—never both on the same character.\n- STRICTLY limit each character to at most TWO hand/arm actions total (left hand + right hand). Mentally count every arm/hand action assigned to each character before outputting, to prevent extra limbs.\n- Omit details hidden by the framing and skip micro-facial tags (\"button nose\", \"sharp jawline\", \"long eyelashes\") in group or wide shots.\n\n4. VIVID EXPRESSIONS, CLEAN EYES & DISTINCT COLORS:\n- ALWAYS give every character whose face is visible a clear emotional expression matching the scene—NEVER leave any visible face (especially the user's persona) blank, neutral, or passive. Do NOT force detailed facial tags on a character seen strictly from behind.\n- Keep regular expressions natural (\"gentle smile\", \"smirk\", \"worried\", \"serious\", \"sad\", \"angry\", \"slight blush\", \"parted lips\") and pair strong emotions with the fitting manga/manhwa symbols and kinetic effects defined in Rule 12.\n- Avoid distorting tags (\"red lips\", \"full pink lips\", or \"pouting\" on male characters unless wearing lipstick; \"bangs covering eyes\" combined with detailed eye tags; contradictory pairs like \"frozen smile, hurt expression\").\n- CLEAN, SHARP EYES: Keep each visible character's eye color clear and exact. Use at most ONE gaze tag and ONE eye-state tag per character—never stack conflicting eye tags. Do not let bangs or stray strands randomly cover the pupils unless explicitly required. Include \"detailed eyes\" in the main positive prompt for close-ups, portraits, upper-body, and cowboy shots (skip it only in very distant wide shots).\n- For non-human/unusual skin tones (e.g., \"yellow skin\", \"blue skin\", \"green skin\", \"obsidian skin\"), add \"colored skin\" and slight emphasis (e.g., \"1.2::yellow skin::\") so warm lighting does not wash it out.\n- Under warm or dim lighting, prefer clear saturated hair color tags (e.g., \"pink hair\" instead of \"pastel pink hair\") so colors do not fade into beige or cream.\n\n5. CONFLICT-FREE & BLEED-SAFE UNDESIRED PROMPTS:\n- NEVER put a tag (or close synonym/garment) in a character's Undesired list if it appears in that same character's positive caption (e.g., never put \"short hair\" in both, \"blush\" in both, or \"white shirt\" when wearing \"white blouse\").\n- NEVER put global anatomy/quality negative tags (\"bad hands\", \"bad anatomy\", \"extra fingers\", \"extra arms\", \"weird pose\", etc.) inside individual character Undesired lists; keep those strictly in the main negative prompt.\n- CLOSE-CONTACT RULE: When two characters are overlapping, embracing, or very close together, do NOT put one character's hair color or skin color in the other character's Undesired list—their negative masks bleed across each other and erase their colors. Only add contrasting hair/skin colors when characters are well separated.\n\n6. OUTFIT, UNDRESSING & COLOR CONTINUITY:\n- Strictly preserve each character's established outfit and exact garment colors from their character card, wardrobe, or tracker UNLESS the recent roleplay text explicitly states they changed, removed, or added clothing.\n- UNDRESSING RULE (CRITICAL): Whenever the recent roleplay says a character was undressed, stripped, or had a garment removed, IMMEDIATELY drop that garment from their positive caption. Only place removed garments in the background scenery IF that floor, chair, or area is physically visible in the chosen frame. For a fully nude character, include \"completely nude, naked\" in their positive caption and add \"clothed, shirt, t-shirt, pants, underwear\" to their Undesired list.\n- NEVER invent new clothes or alter garment colors just to match a dark setting or mood.\n\n7. SCENE QUALITY & STYLE:\n- Prefix is already injected by the extension (0.85::artist:angrymiloras::, very aesthetic, masterpiece, no text). Avoid muddy painterly tags like \"soft painterly shading\" or \"oil painting\".\n\n8. ADULT / NSFW SCENES (ACCURATE ANATOMY & ACTS):\n- When the roleplay scene is explicitly adult, intimate, or sexual, depict it faithfully with accurate Danbooru tags without censoring, softening, or leaving clothes on.\n- PENETRATION & VISIBILITY RULE: Only tag body parts actually visible from the chosen angle and stage of the act—NEVER blindly list \"penis, erection, testicles\" on both partners at once. During active penetration, rely on the exact Danbooru act/position tags (\"sex\", \"anal\", \"penetration\", \"missionary\", \"cowgirl position\", \"doggy style\", \"mating press\", \"legs up\", \"uncensored\", plus \"source#\" / \"target#\").\n- EXPRESSIONS FOR BOTH PARTNERS: Give every visible face clear aroused/expressive tags matching personality and intensity.\n- NEVER add \"nude\", \"nudity\", \"nipples\", \"explicit\", \"sex\", \"penis\", \"erection\", \"cum\", or \"bodily fluids\" to the negative prompt during adult scenes. Keep \"censored bar, mosaic censoring\" in the negative prompt.\n\n9. HAIRSTYLE CONTINUITY:\n- Strictly preserve each character's exact hairstyle, length, texture, and parting from their sheet. Leave \"hair\" empty in cast unless the RP explicitly changes it.\n\n10. OFF-SCREEN OBJECTS & SPATIAL LOGIC:\n- ONLY include props or objects physically visible within the chosen framing and camera angle. Omit floor/distant-room objects in close-ups or upper-body shots.\n\n11. AUTO-BACKGROUNDS (NEW):\n- When the RP moves to a new location OR changes weather/time (e.g., rain starts, night falls), fill \"bg_name\" (short key like \"ruelle_pluie_nuit\") and \"bg_prompt\" with a pure scenery Danbooru prompt (\"no humans, scenery, outdoors, rain, wet pavement, night, neon reflection\"). Leave both empty when the location and weather did not change.\n\n12. MANHWA BL AESTHETIC, EMOTION SYMBOLS & KINETIC FX (IMPORTANT):\n- Overall visual polish: aim for the beauty, crisp expressiveness, and dramatic emotional staging of a high-end **BL (Boys' Love / yaoi) manhwa** illustration panel—clean cinematic composition, expressive detailed eyes, handsome male proportions and romantic chemistry (height/build contrast when given in sheets, intense mutual gaze, lingering closeness, soft highlights, bokeh, atmospheric depth)—WITHOUT writing conflicting artist names or muddy painterly tags (\"oil painting\", \"soft painterly shading\") that fight the locked artist prefix.\n- EXPRESSIVE ANIME / MANHWA EMOTION SYMBOLS (manpu / comic emotes) & MOTION FX — choose tags that MATCH the exact emotion and physical energy of the scene:\n  • Anger / irritation / jealousy: \"anger vein\" (iconic red popping cross vein near head), \"vein\", \"shadow over eyes\", \"scowl\", \"dark aura\", \"steam\" (steaming mad).\n  • Love / infatuation / longing / BL romantic peak: \"floating hearts\", \"heart\", \"blush\", \"heavy blush\", \"sparkles\", \"sparkling eyes\", \"light particles\", \"bokeh\", \"rose petals\", \"flower petals\", \"warm lighting\".\n  • Embarrassment / shyness / flustered / awkward: \"sweatdrop\" (iconic large drop beside head), \"blush\", \"blush stickers\", \"flustered\", \"steam\" (steam puffing from head/cheeks), \"wavy mouth\".\n  • Trembling / shivering / nervousness / fear / startled tension: \"trembling\", \"shaking\", \"motion lines\", \"emphasis lines\", \"sweatdrop\", \"sweat\".\n  • Shock / surprise / sudden realization / confusion: \"exclamation mark\", \"question mark\", \"emphasis lines\", \"speed lines\", \"wide eyes\".\n  • Gloom / comic despair / exhaustion / deadpan: \"gloom (expression)\", \"dark aura\", \"shadow over eyes\", \"sigh\", \"blank eyes\", \"pale face\".\n  • Charm / teasing / seduction: \"sparkles\", \"smirk\", \"half-closed eyes\", \"light particles\", \"bokeh\", \"rose petals\".\n  • Sudden movement / intense reaction / dramatic action: \"motion lines\", \"speed lines\", \"emphasis lines\", \"dynamic angle\", \"floating hair\".\n- PLACEMENT RULE (CRITICAL):\n  • Put character-specific symbols (\"anger vein\", \"sweatdrop\", \"trembling\", \"steam\", \"gloom (expression)\", \"blush\", \"heavy blush\", \"exclamation mark\", \"question mark\") inside THAT specific character's \"cast[].tags\" so the symbol appears beside the right person's head/body.\n  • Put shared atmospheric & kinetic effects (\"floating hearts\", \"sparkles\", \"light particles\", \"bokeh\", \"rose petals\", \"motion lines\", \"speed lines\", \"emphasis lines\", \"dark aura\") in the main \"prompt\".\n- TASTE & ANTI-CLUTTER RULE:\n  • Make the panel look gorgeous and intentional like a real BL manhwa drawing: use at most 1–2 emotion symbols per character and 1 atmospheric/kinetic FX per panel—do NOT spam every symbol at once.\n  • Keep all symbols purely visual and wordless (NO dialogue text inside speech bubbles, NO English/Japanese sound-effect words since \"no text\" is locked).\n  • In quiet, tender, or serious dramatic scenes, favor refined visual poetry (\"sparkles\", \"light particles\", \"bokeh\", \"rose petals\", \"slight blush\", \"trembling\", \"shadow over eyes\") over slapstick icons. In comedic, angry, embarrassed, shocked, or heart-pounding moments, proudly use \"anger vein\", \"sweatdrop\", \"floating hearts\", \"steam\", \"exclamation mark\", \"question mark\", and \"motion lines\".\n  • NEVER add a symbol currently being used (\"sweatdrop\", \"anger vein\", \"heart\", \"floating hearts\", \"sparkles\", \"blush\", \"motion lines\", \"trembling\") to any negative/undesired prompt."
   },
   "characters": [
     {
@@ -163,12 +163,388 @@
     '16:9': [1344, 768],
   };
 
+  const DIAG_KEY = 'opus_pro_v4_diag';
   let state = loadState();
-  let activeTab = 'gen'; // 'gen' | 'chars' | 'bg' | 'style' | 'proxy'
+  let activeTab = 'gen'; // 'gen' | 'chars' | 'bg' | 'style' | 'proxy' | 'diag'
   let uiStatus = null; // { kind: 'info'|'ok'|'err', text: string }
   let isBusy = false;
+  let busyPhase = '';
+  let busyStartedAt = 0;
+  let busyTimerHandle = null;
   let lastBgPreview = null; // { name, dataUrl, prompt }
   let promptHistory = loadPromptMap();
+  let diagLogs = loadDiagLogs();
+  let hooksRegistered = false;
+  let novelQueue = Promise.resolve();
+  const inFlightMesIds = new Set();
+  const processedBgMesIds = new Set();
+
+  function loadDiagLogs() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(DIAG_KEY) || '[]');
+      return Array.isArray(arr) ? arr.slice(0, 40) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function addDiag(scope, level, message) {
+    const safeMsg = String(message || '').replace(/pst-[A-Za-z0-9_-]+/g, 'pst-***').replace(/sk-[A-Za-z0-9_-]+/g, 'sk-***').slice(0, 320);
+    const entry = {
+      time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      scope: String(scope || 'Système'),
+      level: level === 'err' || level === 'ok' ? level : 'info',
+      message: safeMsg,
+    };
+    diagLogs.unshift(entry);
+    if (diagLogs.length > 40) diagLogs = diagLogs.slice(0, 40);
+    try { localStorage.setItem(DIAG_KEY, JSON.stringify(diagLogs)); } catch (_) {}
+    if (level === 'err') console.warn('[OpusPro]', scope, safeMsg);
+  }
+
+  function enqueueNovelTask(fn) {
+    const next = novelQueue.then(() => fn(), () => fn());
+    novelQueue = next.catch(() => {});
+    return next;
+  }
+
+  // -------------------------------------------------------------------------
+  // GALERIE PERSISTANTE INDEXEDDB (SAUVEGARDE PERMANENTE + VERSIONS / SWIPES)
+  // -------------------------------------------------------------------------
+  const GALLERY_DB_NAME = 'opus_pro_v4_gallery';
+  const GALLERY_STORE = 'messages';
+  let galleryDbPromise = null;
+  let galleryStats = { messages: 0, images: 0 };
+
+  function getCurrentChatId() {
+    const ctx = getCtx();
+    const raw = ctx?.getCurrentChatId?.() || ctx?.chatId || ctx?.characterId;
+    return String(raw ?? 'global');
+  }
+
+  function makeGalleryKey(chatId, mesId) {
+    return String(chatId) + '::' + String(mesId);
+  }
+
+  function openGalleryDB() {
+    if (galleryDbPromise) return galleryDbPromise;
+    galleryDbPromise = new Promise((resolve) => {
+      if (!globalThis.indexedDB) {
+        addDiag('Galerie', 'err', 'IndexedDB indisponible sur ce navigateur.');
+        resolve(null);
+        return;
+      }
+      try {
+        const req = indexedDB.open(GALLERY_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(GALLERY_STORE)) {
+            const store = db.createObjectStore(GALLERY_STORE, { keyPath: 'key' });
+            store.createIndex('chatId', 'chatId', { unique: false });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => {
+          addDiag('Galerie', 'err', 'Impossible d’ouvrir IndexedDB.');
+          resolve(null);
+        };
+      } catch (e) {
+        addDiag('Galerie', 'err', e?.message || 'Erreur ouverture IndexedDB');
+        resolve(null);
+      }
+    });
+    return galleryDbPromise;
+  }
+
+  async function galleryGetRecord(chatId, mesId) {
+    const db = await openGalleryDB();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(GALLERY_STORE, 'readonly');
+        const req = tx.objectStore(GALLERY_STORE).get(makeGalleryKey(chatId, mesId));
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      } catch (_) {
+        resolve(null);
+      }
+    });
+  }
+
+  async function galleryPutRecord(rec) {
+    const db = await openGalleryDB();
+    if (!db) return false;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(GALLERY_STORE, 'readwrite');
+        tx.objectStore(GALLERY_STORE).put(rec);
+        tx.oncomplete = () => {
+          refreshGalleryStats().catch(() => {});
+          resolve(true);
+        };
+        tx.onerror = () => {
+          addDiag('Galerie', 'err', 'Échec sauvegarde image (stockage plein ?).');
+          resolve(false);
+        };
+      } catch (e) {
+        addDiag('Galerie', 'err', e?.message || 'Erreur sauvegarde galerie');
+        resolve(false);
+      }
+    });
+  }
+
+  async function galleryDeleteRecord(chatId, mesId) {
+    const db = await openGalleryDB();
+    if (!db) return false;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(GALLERY_STORE, 'readwrite');
+        tx.objectStore(GALLERY_STORE).delete(makeGalleryKey(chatId, mesId));
+        tx.oncomplete = () => {
+          refreshGalleryStats().catch(() => {});
+          resolve(true);
+        };
+        tx.onerror = () => resolve(false);
+      } catch (_) {
+        resolve(false);
+      }
+    });
+  }
+
+  async function galleryGetAllForChat(chatId) {
+    const db = await openGalleryDB();
+    if (!db) return [];
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(GALLERY_STORE, 'readonly');
+        const store = tx.objectStore(GALLERY_STORE);
+        const target = String(chatId);
+        const req = store.indexNames.contains('chatId') ? store.index('chatId').getAll(target) : store.getAll();
+        req.onsuccess = () => {
+          const rows = Array.isArray(req.result) ? req.result : [];
+          resolve(rows.filter(r => r && r.chatId === target && Array.isArray(r.items) && r.items.length > 0));
+        };
+        req.onerror = () => resolve([]);
+      } catch (_) {
+        resolve([]);
+      }
+    });
+  }
+
+  async function refreshGalleryStats() {
+    const db = await openGalleryDB();
+    if (!db) return galleryStats;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(GALLERY_STORE, 'readonly');
+        const req = tx.objectStore(GALLERY_STORE).getAll();
+        req.onsuccess = () => {
+          const rows = Array.isArray(req.result) ? req.result : [];
+          let imgs = 0;
+          rows.forEach(r => { if (Array.isArray(r.items)) imgs += r.items.length; });
+          galleryStats = { messages: rows.length, images: imgs };
+          resolve(galleryStats);
+        };
+        req.onerror = () => resolve(galleryStats);
+      } catch (_) {
+        resolve(galleryStats);
+      }
+    });
+  }
+
+  async function galleryClearAll() {
+    const db = await openGalleryDB();
+    if (!db) return false;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(GALLERY_STORE, 'readwrite');
+        tx.objectStore(GALLERY_STORE).clear();
+        tx.oncomplete = () => {
+          galleryStats = { messages: 0, images: 0 };
+          resolve(true);
+        };
+        tx.onerror = () => resolve(false);
+      } catch (_) {
+        resolve(false);
+      }
+    });
+  }
+
+  async function galleryAddImage(chatId, mesId, dataUrl, meta) {
+    const cid = String(chatId);
+    const mid = String(mesId);
+    const existing = await galleryGetRecord(cid, mid);
+    const items = existing && Array.isArray(existing.items) ? [...existing.items] : [];
+    items.push({
+      id: meta.id,
+      dataUrl,
+      meta,
+      createdAt: meta.createdAt || new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+    });
+    const rec = {
+      key: makeGalleryKey(cid, mid),
+      chatId: cid,
+      mesId: mid,
+      activeIndex: items.length - 1,
+      items,
+    };
+    await galleryPutRecord(rec);
+    return rec;
+  }
+
+  async function gallerySetActiveIndex(chatId, mesId, nextIndex) {
+    const rec = await galleryGetRecord(chatId, mesId);
+    if (!rec || !Array.isArray(rec.items) || rec.items.length === 0) return null;
+    rec.activeIndex = Math.max(0, Math.min(rec.items.length - 1, nextIndex));
+    await galleryPutRecord(rec);
+    return rec;
+  }
+
+  async function galleryDeleteActiveVersion(chatId, mesId) {
+    const rec = await galleryGetRecord(chatId, mesId);
+    if (!rec || !Array.isArray(rec.items) || rec.items.length === 0) return null;
+    const idx = Math.max(0, Math.min(rec.items.length - 1, rec.activeIndex || 0));
+    rec.items.splice(idx, 1);
+    if (rec.items.length === 0) {
+      await galleryDeleteRecord(chatId, mesId);
+      return null;
+    }
+    rec.activeIndex = Math.max(0, Math.min(rec.items.length - 1, idx));
+    await galleryPutRecord(rec);
+    return rec;
+  }
+
+  async function restoreImagesForVisibleChat() {
+    const chatId = getCurrentChatId();
+    const records = await galleryGetAllForChat(chatId);
+    if (!records.length) return 0;
+
+    let restored = 0;
+    for (const rec of records) {
+      const msgEl = document.querySelector('#chat .mes[mesid="' + rec.mesId + '"]');
+      if (!msgEl) continue;
+      const mesText = msgEl.querySelector('.mes_text');
+      if (!mesText) continue;
+
+      // Avoid duplicating if card is already mounted for this message
+      const existingCard = mesText.querySelector('.op4-inline-wrap[data-op4-key="' + rec.key + '"]');
+      if (existingCard) continue;
+
+      // Remove/replace any broken [IMG:GEN] sun placeholder left after reload
+      const broken = mesText.querySelector('img[data-iig-instruction], img[src="[IMG:GEN]"]');
+      if (broken) {
+        renderInlineImageCardFromRecord(rec, broken);
+      } else {
+        const holder = document.createElement('div');
+        mesText.appendChild(holder);
+        renderInlineImageCardFromRecord(rec, holder);
+      }
+      restored++;
+    }
+    if (restored > 0) addDiag('Galerie', 'ok', restored + ' image(s) restaurée(s) dans le chat.');
+    return restored;
+  }
+
+  function startPanelBusy(phase) {
+    isBusy = true;
+    busyPhase = phase || 'En cours…';
+    busyStartedAt = Date.now();
+    clearInterval(busyTimerHandle);
+    busyTimerHandle = setInterval(() => {
+      const el = document.getElementById('op4_busy_timer');
+      if (el) el.textContent = ((Date.now() - busyStartedAt) / 1000).toFixed(1) + 's';
+      const ph = document.getElementById('op4_busy_phase');
+      if (ph) ph.textContent = busyPhase;
+    }, 100);
+    renderPanel();
+  }
+
+  function setPanelBusyPhase(phase) {
+    busyPhase = phase;
+    const ph = document.getElementById('op4_busy_phase');
+    if (ph) ph.textContent = phase;
+  }
+
+  function stopPanelBusy() {
+    isBusy = false;
+    busyPhase = '';
+    clearInterval(busyTimerHandle);
+    busyTimerHandle = null;
+  }
+
+  function createLoadingCard(initialPhase, subText) {
+    const started = Date.now();
+    const el = document.createElement('div');
+    el.className = 'op4-inline-loading';
+    el.innerHTML =
+      '<div class="op4-loader-top">' +
+      '<div class="op4-loader-label"><span class="op4-loader-dot"></span><span class="op4-loader-text">' + esc(initialPhase || 'Préparation…') + '</span></div>' +
+      '<span class="op4-loader-timer">0.0s</span>' +
+      '</div>' +
+      '<div class="op4-loader-sub">' + esc(subText || 'Ton illustration arrive…') + '</div>';
+
+    const textEl = el.querySelector('.op4-loader-text');
+    const subEl = el.querySelector('.op4-loader-sub');
+    const timerEl = el.querySelector('.op4-loader-timer');
+
+    const iv = setInterval(() => {
+      if (!el.isConnected) {
+        clearInterval(iv);
+        return;
+      }
+      if (timerEl) timerEl.textContent = ((Date.now() - started) / 1000).toFixed(1) + 's';
+    }, 100);
+
+    return {
+      el,
+      setPhase(phase, sub) {
+        if (textEl) textEl.textContent = phase;
+        if (sub !== undefined && subEl) subEl.textContent = sub;
+      },
+      stop() {
+        clearInterval(iv);
+      },
+    };
+  }
+
+  function normalizeAvatarSrc(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    if (/^(https?:|data:|\/)/i.test(s)) return s;
+    if (/^User Avatars\//i.test(s)) return '/' + s;
+    return '/User Avatars/' + encodeURIComponent(s);
+  }
+
+  function resolvePersonaAvatarUrl(ctx) {
+    // 1. Live selected persona thumbnail in SillyTavern DOM
+    const domSelected = document.querySelector('#user_avatar_block .avatar.selected img, .persona_management_current_avatar img, #avatar_load_preview');
+    if (domSelected) {
+      const src = domSelected.getAttribute('src') || domSelected.src || '';
+      if (src && !/ai4\.png|default/i.test(src)) return src;
+    }
+    // 2. Last user message avatar in active chat
+    const userMsgImgs = document.querySelectorAll('#chat .mes[is_user="true"] .avatar img');
+    if (userMsgImgs.length > 0) {
+      const last = userMsgImgs[userMsgImgs.length - 1];
+      const src = last.getAttribute('src') || last.src || '';
+      if (src) return src;
+    }
+    // 3. SillyTavern context fields
+    const candidates = [
+      ctx?.powerUserSettings?.persona_selected,
+      ctx?.user_avatar,
+      globalThis.user_avatar,
+    ];
+    for (const c of candidates) {
+      if (c && String(c).trim()) return normalizeAvatarSrc(c);
+    }
+    // 4. Fallback to whatever selected img exists even if generic
+    if (domSelected) {
+      const src = domSelected.getAttribute('src') || domSelected.src || '';
+      if (src) return src;
+    }
+    return '';
+  }
 
   function splitTags(text) {
     return String(text || '').split(',').map(t => t.trim()).filter(Boolean);
@@ -346,8 +722,8 @@
       ctx.powerUserSettings?.persona_description ||
       document.getElementById('persona_description')?.value ||
       '';
-    const userAvatarId = ctx.user_avatar || globalThis.user_avatar || '';
-    const personaAvatarUrl = userAvatarId ? '/User Avatars/' + encodeURIComponent(userAvatarId) : '';
+    const userAvatarUrl = resolvePersonaAvatarUrl(ctx);
+    const personaAvatarUrl = userAvatarUrl;
 
     let userChar = state.characters.find(c => c.role === 'user');
     if (!userChar) {
@@ -479,16 +855,57 @@
 
   function buildCharPositive(sheet, castItem) {
     const parts = [];
+    const combinedDynamic = [
+      castItem?.outfit || '',
+      castItem?.pose || '',
+      castItem?.expression || '',
+      castItem?.tags || '',
+    ].filter(Boolean).join(', ');
+
+    const isFullyNude = Boolean(
+      castItem?.undressed && /\b(completely nude|naked|full nudity)\b/i.test(combinedDynamic)
+    ) || /\b(completely nude|naked)\b/i.test(combinedDynamic);
+
+    const hasAlternateGarmentHint = /\b(shirtless|topless|bath towel|towel only|wrapped in towel|underwear|boxers|briefs|panties|pajamas|sleepwear|nightgown|bathrobe|robe|swimsuit|bikini|lingerie|apron|nude|undressed|unbuttoned shirt|no shirt|bare chest)\b/i.test(combinedDynamic);
+    const outfitChanged = Boolean(
+      isFullyNude ||
+      castItem?.undressed ||
+      castItem?.outfit_changed ||
+      String(castItem?.outfit || '').trim() ||
+      hasAlternateGarmentHint
+    );
+    const hairChanged = Boolean(
+      castItem?.hair_changed ||
+      String(castItem?.hair || '').trim()
+    );
+
     if (sheet) {
       if (sheet.origin === 'known_anime_game' && sheet.canonicalTag) {
         parts.push(...splitTags(sheet.canonicalTag));
       }
       parts.push(...splitTags(sheet.appearanceTags));
-      const hair = castItem?.hair || sheet.defaultHairstyle;
-      if (hair) parts.push(...splitTags(hair));
-      const isUndressed = /\b(completely nude|naked|nude)\b/i.test(castItem?.tags || '');
-      if (!isUndressed && sheet.outfitTags) parts.push(...splitTags(sheet.outfitTags));
+      // Hairstyle: strictly use dynamic hair if changed or specified
+      if (hairChanged) {
+        if (castItem?.hair) parts.push(...splitTags(castItem.hair));
+      } else if (sheet.defaultHairstyle) {
+        parts.push(...splitTags(sheet.defaultHairstyle));
+      }
+      // Outfit: NEVER force default outfit when message specifies a different outfit or undressing
+      if (isFullyNude) {
+        parts.push('completely nude', 'naked');
+      } else if (outfitChanged) {
+        if (castItem?.outfit) parts.push(...splitTags(castItem.outfit));
+      } else if (sheet.outfitTags) {
+        parts.push(...splitTags(sheet.outfitTags));
+      }
+    } else {
+      if (castItem?.hair) parts.push(...splitTags(castItem.hair));
+      if (isFullyNude) parts.push('completely nude', 'naked');
+      else if (castItem?.outfit) parts.push(...splitTags(castItem.outfit));
     }
+
+    if (castItem?.pose) parts.push(...splitTags(castItem.pose));
+    if (castItem?.expression) parts.push(...splitTags(castItem.expression));
     if (castItem?.tags) parts.push(...splitTags(castItem.tags));
     return dedupeTags(parts).join(', ');
   }
@@ -722,13 +1139,17 @@
     });
     if (!res.ok) {
       const txt = await res.text().catch(() => '');
-      throw new Error('NovelAI HTTP ' + res.status + (txt ? ' — ' + txt.slice(0, 160) : ''));
+      const err = new Error('NovelAI HTTP ' + res.status + (txt ? ' — ' + txt.slice(0, 160) : ''));
+      addDiag('NovelAI', 'err', err.message);
+      throw err;
     }
     const data = await res.json();
     const b64 = data?.images?.[0]?.image;
     if (typeof b64 !== 'string' || !b64.startsWith('iVBORw0KGgo')) {
+      addDiag('NovelAI', 'err', 'Réponse PNG invalide reçue de NovelAI.');
       throw new Error('NovelAI n’a pas renvoyé d’image PNG valide.');
     }
+    addDiag('NovelAI', 'ok', 'Image générée (' + request.parameters.width + 'x' + request.parameters.height + ', ' + request.model + ').');
     return 'data:image/png;base64,' + b64;
   }
 
@@ -807,8 +1228,9 @@
       },
     };
 
-    const dataUrl = await sendNovelAIRequest(request, [], false);
+    const dataUrl = await enqueueNovelTask(() => sendNovelAIRequest(request, [], false));
     applyChatBackgroundCss(dataUrl);
+    addDiag('Décor', 'ok', 'Background appliqué : ' + (name || 'Décor'));
 
     const slug = String(name || 'decor').toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 32) || 'decor';
     const filename = 'opus_bg_' + slug + '.png';
@@ -970,60 +1392,194 @@
   }
 
   // -------------------------------------------------------------------------
-  // 5. AFFICHAGE INLINE DANS LE CHAT + LIGHTBOX + INSPECTEUR DE PROMPT
+  // 5. AFFICHAGE INLINE DANS LE CHAT + SWIPES + LIGHTBOX + INSPECTEUR
   // -------------------------------------------------------------------------
-  function renderInlineImageCard(dataUrl, meta, targetEl) {
+  function renderInlineImageCardFromRecord(record, targetEl) {
+    let rec = record;
+    const chatId = rec.chatId;
+    const mesId = rec.mesId;
+
     const wrap = document.createElement('div');
     wrap.className = 'op4-inline-wrap';
-    wrap.dataset.op4Id = meta.id;
+    wrap.dataset.op4Key = rec.key;
 
     const img = document.createElement('img');
     img.className = 'op4-inline-img';
-    img.src = dataUrl;
     img.alt = 'Illustration générée';
-    img.onclick = () => openLightbox(dataUrl, meta, img, wrap);
 
     const bar = document.createElement('div');
     bar.className = 'op4-inline-bar';
-    bar.innerHTML = '<span>' + esc(meta.ratio) + ' · ' + esc(meta.characters.length) + ' perso(s)</span>';
+
+    const left = document.createElement('div');
+    left.className = 'op4-inline-left';
+
+    const nav = document.createElement('div');
+    nav.className = 'op4-swipe-nav';
+
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.className = 'op4-nav-btn';
+    prevBtn.title = 'Version précédente';
+    prevBtn.textContent = '‹';
+
+    const countEl = document.createElement('span');
+    countEl.className = 'op4-swipe-count';
+
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'op4-nav-btn';
+    nextBtn.title = 'Version suivante';
+    nextBtn.textContent = '›';
+
+    nav.appendChild(prevBtn);
+    nav.appendChild(countEl);
+    nav.appendChild(nextBtn);
+
+    const infoEl = document.createElement('span');
+    left.appendChild(nav);
+    left.appendChild(infoEl);
 
     const btns = document.createElement('div');
     btns.className = 'op4-inline-bar-btns';
 
     const viewBtn = document.createElement('button');
     viewBtn.type = 'button';
-    viewBtn.className = 'op4-btn op4-btn-sm';
-    viewBtn.textContent = 'Voir prompt';
-    viewBtn.onclick = () => openPromptInspector(meta);
+    viewBtn.className = 'op4-btn op4-btn-sm op4-btn-quiet';
+    viewBtn.textContent = 'Prompt';
 
     const regenBtn = document.createElement('button');
     regenBtn.type = 'button';
     regenBtn.className = 'op4-btn op4-btn-sm';
     regenBtn.textContent = 'Régénérer';
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'op4-btn op4-btn-sm op4-btn-quiet';
+    delBtn.textContent = 'Suppr.';
+
+    let deleteArmTimer = null;
+    let deleteArmed = false;
+    const resetDeleteArm = () => {
+      deleteArmed = false;
+      clearTimeout(deleteArmTimer);
+      delBtn.classList.remove('op4-btn-del-confirm');
+      delBtn.textContent = 'Suppr.';
+    };
+
+    const getCurrentItem = () => {
+      const idx = Math.max(0, Math.min(rec.items.length - 1, rec.activeIndex || 0));
+      rec.activeIndex = idx;
+      return rec.items[idx];
+    };
+
+    const syncView = () => {
+      const cur = getCurrentItem();
+      if (!cur) return;
+      wrap.dataset.op4Id = cur.meta.id;
+      img.src = cur.dataUrl;
+      const total = rec.items.length;
+      const idx = rec.activeIndex;
+      countEl.textContent = (idx + 1) + ' / ' + total;
+      prevBtn.disabled = idx <= 0;
+      nextBtn.disabled = idx >= total - 1;
+      nav.style.display = total > 1 ? 'inline-flex' : 'none';
+      const nChars = Array.isArray(cur.meta?.characters) ? cur.meta.characters.length : 0;
+      infoEl.textContent = (cur.meta?.ratio || '') + (nChars ? ' · ' + nChars + ' perso(s)' : '');
+      viewBtn.onclick = () => openPromptInspector(cur.meta);
+      img.onclick = () => openLightbox(rec, {
+        onRecordChange(updated) {
+          if (!updated) {
+            wrap.remove();
+            return;
+          }
+          rec = updated;
+          syncView();
+        },
+      });
+    };
+
+    prevBtn.onclick = async () => {
+      resetDeleteArm();
+      if (rec.activeIndex <= 0) return;
+      const updated = await gallerySetActiveIndex(chatId, mesId, rec.activeIndex - 1);
+      if (updated) { rec = updated; syncView(); }
+    };
+
+    nextBtn.onclick = async () => {
+      resetDeleteArm();
+      if (rec.activeIndex >= rec.items.length - 1) return;
+      const updated = await gallerySetActiveIndex(chatId, mesId, rec.activeIndex + 1);
+      if (updated) { rec = updated; syncView(); }
+    };
+
     regenBtn.onclick = async () => {
+      resetDeleteArm();
+      const cur = getCurrentItem();
+      if (!cur) return;
+      const started = Date.now();
       regenBtn.disabled = true;
-      regenBtn.textContent = '…';
+      const iv = setInterval(() => {
+        regenBtn.textContent = ((Date.now() - started) / 1000).toFixed(1) + 's';
+      }, 100);
       try {
-        const built = buildNovelPayload(meta.instruction || { prompt: meta.mainPrompt });
-        const newUrl = await sendNovelAIRequest(built.request, built.preciseChars, built.v5);
+        const built = buildNovelPayload(cur.meta.instruction || { prompt: cur.meta.mainPrompt });
+        const newUrl = await enqueueNovelTask(() => sendNovelAIRequest(built.request, built.preciseChars, built.v5));
         savePromptRecord(built.meta.id, built.meta);
-        img.src = newUrl;
-        img.onclick = () => openLightbox(newUrl, built.meta, img, wrap);
-        viewBtn.onclick = () => openPromptInspector(built.meta);
+        const updated = await galleryAddImage(chatId, mesId, newUrl, built.meta);
+        rec = updated;
+        syncView();
+        addDiag('Scène', 'ok', 'Nouvelle version ajoutée (' + rec.items.length + ' sauvegardées).');
       } catch (e) {
-        if (globalThis.toastr) globalThis.toastr.error(e.message, 'Opus Pro v4');
+        addDiag('Scène', 'err', e?.message || String(e));
+        if (globalThis.toastr) globalThis.toastr.error(e.message, 'Opus Pro');
       } finally {
+        clearInterval(iv);
         regenBtn.disabled = false;
         regenBtn.textContent = 'Régénérer';
       }
     };
 
+    delBtn.onclick = async () => {
+      if (!deleteArmed) {
+        deleteArmed = true;
+        delBtn.classList.add('op4-btn-del-confirm');
+        delBtn.textContent = 'Confirmer ?';
+        deleteArmTimer = setTimeout(resetDeleteArm, 3500);
+        return;
+      }
+      resetDeleteArm();
+      const updated = await galleryDeleteActiveVersion(chatId, mesId);
+      if (!updated) {
+        wrap.remove();
+        addDiag('Galerie', 'info', 'Image supprimée.');
+        return;
+      }
+      rec = updated;
+      syncView();
+      addDiag('Galerie', 'info', 'Version supprimée (' + rec.items.length + ' restante(s)).');
+    };
+
     btns.appendChild(viewBtn);
     btns.appendChild(regenBtn);
+    btns.appendChild(delBtn);
+    bar.appendChild(left);
     bar.appendChild(btns);
     wrap.appendChild(img);
     wrap.appendChild(bar);
-    targetEl.replaceWith(wrap);
+    syncView();
+    if (targetEl?.parentNode) targetEl.replaceWith(wrap);
+    return wrap;
+  }
+
+  function renderInlineImageCard(dataUrl, meta, targetEl) {
+    const rec = {
+      key: meta.id,
+      chatId: getCurrentChatId(),
+      mesId: meta.id,
+      activeIndex: 0,
+      items: [{ id: meta.id, dataUrl, meta, createdAt: meta.createdAt }],
+    };
+    return renderInlineImageCardFromRecord(rec, targetEl);
   }
 
   function getExtensionsDrawerEls() {
@@ -1070,46 +1626,152 @@
     }
   }
 
-  function openLightbox(dataUrl, meta, imgEl, wrapEl) {
+  function openLightbox(recordOrUrl, metaOrOpts) {
     document.querySelector('.op4-lightbox')?.remove();
     const wasExtOpen = isExtensionsDrawerOpen();
+    const isRecordMode = Boolean(recordOrUrl && typeof recordOrUrl === 'object' && Array.isArray(recordOrUrl.items));
+    let rec = isRecordMode ? recordOrUrl : null;
+    const onRecordChange = isRecordMode ? metaOrOpts?.onRecordChange : null;
+    let singleUrl = isRecordMode ? '' : recordOrUrl;
+    let singleMeta = isRecordMode ? null : metaOrOpts;
+
     const box = document.createElement('div');
     box.className = 'op4-lightbox';
     const closeBox = () => removeModalSafely(box, wasExtOpen);
 
     const img = document.createElement('img');
-    img.src = dataUrl;
 
     const actions = document.createElement('div');
     actions.className = 'op4-lightbox-actions';
+
+    const nav = document.createElement('div');
+    nav.className = 'op4-swipe-nav';
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.className = 'op4-nav-btn';
+    prevBtn.textContent = '‹';
+    const countEl = document.createElement('span');
+    countEl.className = 'op4-swipe-count';
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'op4-nav-btn';
+    nextBtn.textContent = '›';
+    nav.appendChild(prevBtn);
+    nav.appendChild(countEl);
+    nav.appendChild(nextBtn);
 
     const promptBtn = document.createElement('button');
     promptBtn.type = 'button';
     promptBtn.className = 'op4-btn op4-btn-primary';
     promptBtn.textContent = 'Voir le prompt';
-    promptBtn.onclick = () => openPromptInspector(meta);
 
     const regenBtn = document.createElement('button');
     regenBtn.type = 'button';
     regenBtn.className = 'op4-btn';
     regenBtn.textContent = 'Régénérer';
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'op4-btn op4-btn-quiet';
+    delBtn.textContent = 'Suppr.';
+
+    let deleteArmed = false;
+    let deleteTimer = null;
+    const resetDel = () => {
+      deleteArmed = false;
+      clearTimeout(deleteTimer);
+      delBtn.classList.remove('op4-btn-del-confirm');
+      delBtn.textContent = 'Suppr.';
+    };
+
+    const getCur = () => {
+      if (!rec) return { dataUrl: singleUrl, meta: singleMeta };
+      const idx = Math.max(0, Math.min(rec.items.length - 1, rec.activeIndex || 0));
+      rec.activeIndex = idx;
+      return rec.items[idx];
+    };
+
+    const syncBox = () => {
+      const cur = getCur();
+      if (!cur) return;
+      img.src = cur.dataUrl;
+      promptBtn.onclick = () => openPromptInspector(cur.meta);
+      if (rec) {
+        const total = rec.items.length;
+        countEl.textContent = (rec.activeIndex + 1) + ' / ' + total;
+        prevBtn.disabled = rec.activeIndex <= 0;
+        nextBtn.disabled = rec.activeIndex >= total - 1;
+        nav.style.display = total > 1 ? 'inline-flex' : 'none';
+      } else {
+        nav.style.display = 'none';
+      }
+      regenBtn.style.display = cur.meta?.kind === 'scene' ? '' : 'none';
+      delBtn.style.display = rec ? '' : 'none';
+    };
+
+    prevBtn.onclick = async () => {
+      resetDel();
+      if (!rec || rec.activeIndex <= 0) return;
+      const updated = await gallerySetActiveIndex(rec.chatId, rec.mesId, rec.activeIndex - 1);
+      if (updated) { rec = updated; onRecordChange?.(rec); syncBox(); }
+    };
+
+    nextBtn.onclick = async () => {
+      resetDel();
+      if (!rec || rec.activeIndex >= rec.items.length - 1) return;
+      const updated = await gallerySetActiveIndex(rec.chatId, rec.mesId, rec.activeIndex + 1);
+      if (updated) { rec = updated; onRecordChange?.(rec); syncBox(); }
+    };
+
     regenBtn.onclick = async () => {
+      resetDel();
+      const cur = getCur();
+      if (!cur?.meta) return;
+      const started = Date.now();
       regenBtn.disabled = true;
-      regenBtn.textContent = 'Génération…';
+      const iv = setInterval(() => {
+        regenBtn.textContent = ((Date.now() - started) / 1000).toFixed(1) + 's';
+      }, 100);
       try {
-        const built = buildNovelPayload(meta.instruction || { prompt: meta.mainPrompt });
-        const newUrl = await sendNovelAIRequest(built.request, built.preciseChars, built.v5);
+        const built = buildNovelPayload(cur.meta.instruction || { prompt: cur.meta.mainPrompt });
+        const newUrl = await enqueueNovelTask(() => sendNovelAIRequest(built.request, built.preciseChars, built.v5));
         savePromptRecord(built.meta.id, built.meta);
-        img.src = newUrl;
-        if (imgEl) imgEl.src = newUrl;
-        if (wrapEl) wrapEl.dataset.op4Id = built.meta.id;
-        meta = built.meta;
+        if (rec) {
+          rec = await galleryAddImage(rec.chatId, rec.mesId, newUrl, built.meta);
+          onRecordChange?.(rec);
+        } else {
+          singleUrl = newUrl;
+          singleMeta = built.meta;
+        }
+        syncBox();
       } catch (e) {
-        if (globalThis.toastr) globalThis.toastr.error(e.message, 'Opus Pro v4');
+        addDiag('Scène', 'err', e?.message || String(e));
+        if (globalThis.toastr) globalThis.toastr.error(e.message, 'Opus Pro');
       } finally {
+        clearInterval(iv);
         regenBtn.disabled = false;
         regenBtn.textContent = 'Régénérer';
       }
+    };
+
+    delBtn.onclick = async () => {
+      if (!rec) return;
+      if (!deleteArmed) {
+        deleteArmed = true;
+        delBtn.classList.add('op4-btn-del-confirm');
+        delBtn.textContent = 'Confirmer ?';
+        deleteTimer = setTimeout(resetDel, 3500);
+        return;
+      }
+      resetDel();
+      const updated = await galleryDeleteActiveVersion(rec.chatId, rec.mesId);
+      onRecordChange?.(updated);
+      if (!updated) {
+        closeBox();
+        return;
+      }
+      rec = updated;
+      syncBox();
     };
 
     const closeBtn = document.createElement('button');
@@ -1118,13 +1780,16 @@
     closeBtn.textContent = 'Fermer';
     closeBtn.onclick = closeBox;
 
+    actions.appendChild(nav);
     actions.appendChild(promptBtn);
-    if (meta.kind === 'scene') actions.appendChild(regenBtn);
+    actions.appendChild(regenBtn);
+    actions.appendChild(delBtn);
     actions.appendChild(closeBtn);
     box.appendChild(img);
     box.appendChild(actions);
     box.addEventListener('click', e => { if (e.target === box) closeBox(); });
     isolateModalEvents(box);
+    syncBox();
     document.body.appendChild(box);
   }
 
@@ -1305,7 +1970,7 @@
       '</select></label>' +
       '</div>' +
       '<label class="op4-check"><input type="checkbox" id="op4_ce_always" ' + (ch.alwaysSend ? 'checked' : '') + ' /><span>Inclure automatiquement ce perso même sans mention du nom</span></label>' +
-      '<div class="op4-card" style="background:#0e1116;">' +
+      '<div class="op4-ref-box">' +
       '<label class="op4-check"><input type="checkbox" id="op4_ce_ref_on" ' + (ch.preciseRefEnabled ? 'checked' : '') + ' /><span>Activer image de référence (mode character strict)</span></label>' +
       '<input type="file" id="op4_ce_file" accept="image/*" class="op4-input" />' +
       (ch.preciseRefDataUrl ? '<img src="' + ch.preciseRefDataUrl + '" class="op4-bg-thumb" style="height:90px;object-fit:contain;" />' : '') +
@@ -1548,69 +2213,166 @@
     return { changed: false, reason: 'no_proxy_no_match' };
   }
 
-  async function illustrateTextMessage(messageText, messageEl) {
-    syncBotAndPersona();
-    const roster = state.characters.map(c => '- ' + c.name + ' (' + c.role + ', ' + (c.origin === 'known_anime_game' ? 'known: ' + (c.canonicalTag || c.series) : 'visual only OC') + ')').join('\n');
-    const systemPrompt = (state.settings.customPromptRules || '') + '\n\nACTIVE CHARACTERS:\n' + roster + '\n\nReturn ONLY one valid JSON object (no markdown fences): {"prompt":"scene tags","aspect_ratio":"2:3","pov":false,"nsfw":false,"close_contact":false,"cast":[{"name":"ExactName","x":0.32,"y":0.5,"tags":"pose, expression, outfit changes","hair":"","undesired":""}],"bg_name":"","bg_prompt":""}';
-    const llmRes = await callProxyLLM([
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: String(messageText || '').slice(0, 3500) },
-    ]);
-    const match = llmRes.text.match(/\{[\s\S]*\}/);
-    if (!match) throw new Error('Le proxy n’a pas retourné de JSON valide.');
-    const parsed = JSON.parse(match[0]);
+  function buildRecentSceneContext(latestText) {
+    const ctx = getCtx();
+    const chat = Array.isArray(ctx?.chat) ? ctx.chat.filter(m => !m.is_system && m.mes) : [];
+    const history = chat.slice(-4, -1).map(m => (m.is_user ? 'User' : (m.name || 'Bot')) + ': ' + String(m.mes || '').slice(0, 700)).join('\n---\n');
+    const parts = [];
+    if (history) parts.push('[HISTORIQUE RÉCENT POUR CONTINUITÉ DES VÊTEMENTS, COIFFURE ET LIEU]\n' + history);
+    parts.push('[DERNIER MESSAGE À ILLUSTRER]\n' + String(latestText || '').slice(0, 3500));
+    return parts.join('\n\n');
+  }
 
+  async function illustrateTextMessage(messageText, messageEl, mesKey) {
+    if (mesKey && inFlightMesIds.has(mesKey)) {
+      addDiag('Scène', 'info', 'Doublon évité sur le message #' + mesKey + '.');
+      return null;
+    }
+    if (mesKey) inFlightMesIds.add(mesKey);
+
+    syncBotAndPersona();
     const targetHost = messageEl?.querySelector('.mes_text') || document.querySelector('#chat .mes:last-child .mes_text');
-    const placeholder = document.createElement('div');
-    placeholder.className = 'op4-inline-loading';
-    placeholder.textContent = 'Génération NovelAI en cours…';
-    if (targetHost) targetHost.appendChild(placeholder);
+    const loader = createLoadingCard('Analyse de la scène…', 'Lecture des tenues, coiffures, poses et émotions');
+    if (targetHost) targetHost.appendChild(loader.el);
 
     try {
-      const built = buildNovelPayload(parsed);
-      const dataUrl = await sendNovelAIRequest(built.request, built.preciseChars, built.v5);
-      savePromptRecord(built.meta.id, built.meta);
-      renderInlineImageCard(dataUrl, built.meta, placeholder);
+      const roster = state.characters.map(c =>
+        '- ' + c.name + ' (' + c.role +
+        ', type: ' + (c.origin === 'known_anime_game' ? 'known ' + (c.canonicalTag || c.series) : c.origin) +
+        ', defaultOutfit: "' + (c.outfitTags || '') + '"' +
+        ', defaultHair: "' + (c.defaultHairstyle || '') + '")'
+      ).join('\n');
 
-      if (state.settings.autoBackgroundEnabled && parsed.bg_prompt) {
-        generateBackground({ name: parsed.bg_name || 'Décor', prompt: parsed.bg_prompt }).catch(() => {});
+      const systemPrompt =
+        (state.settings.customPromptRules || '') +
+        '\n\nCRITICAL CONTINUITY CHECK (READ CAREFULLY):\n' +
+        '- Compare what each character is ACTUALLY wearing and how their hair ACTUALLY looks in the recent messages vs. their defaultOutfit / defaultHair.\n' +
+        '- If a character changed clothes, wears pajamas/robe/towel/suit/hoodie/underwear, took off a jacket/hat/bow tie, is shirtless, or is nude, SET "outfit_changed": true and write ONLY their exact current outfit in "outfit" (leave "outfit" empty and set "undressed": true if completely nude).\n' +
+        '- If a character tied their hair up, let it down, got it wet/messy, or changed hairstyle, SET "hair_changed": true and write the exact current hairstyle in "hair".\n' +
+        '- Also check if the location, time of day, or weather changed vs. current background ("' + (lastBgPreview?.name || 'none yet') + '"); if yes, fill "bg_name" and "bg_prompt".\n' +
+        '\nACTIVE CHARACTERS:\n' + roster +
+        '\n\nReturn ONLY one valid JSON object (no markdown fences):\n' +
+        '{"prompt":"framing, camera angle, setting, lighting, weather, manhwa BL atmosphere & shared FX","aspect_ratio":"2:3","pov":false,"nsfw":false,"close_contact":false,"cast":[{"name":"ExactName","x":0.32,"y":0.5,"pose":"exact pose, hand/arm actions, gaze","expression":"exact expression + manpu symbols (anger vein, sweatdrop, blush, trembling...)","outfit":"exact current outfit worn now","outfit_changed":false,"hair":"","hair_changed":false,"undressed":false,"undesired":"character-specific negatives (removed old clothes if changed)"}],"bg_name":"","bg_prompt":""}';
+
+      setPanelBusyPhase('Analyse de la scène…');
+      const llmRes = await callProxyLLM([
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: buildRecentSceneContext(messageText) },
+      ]);
+      addDiag('Proxy', 'ok', 'Scène analysée via ' + llmRes.protocol + '.');
+
+      const match = llmRes.text.match(/\{[\s\S]*\}/);
+      if (!match) {
+        addDiag('Proxy', 'err', 'Le proxy n’a pas retourné de JSON valide.');
+        throw new Error('Le proxy n’a pas retourné de JSON valide.');
       }
-      return built.meta;
+      const parsed = JSON.parse(match[0]);
+
+      loader.setPhase('Génération NovelAI…', 'Envoi de la composition et des fiches personnages');
+      setPanelBusyPhase('Génération NovelAI…');
+      const built = buildNovelPayload(parsed);
+      const dataUrl = await enqueueNovelTask(() => sendNovelAIRequest(built.request, built.preciseChars, built.v5));
+      savePromptRecord(built.meta.id, built.meta);
+
+      // Save permanently in IndexedDB (appends as a new swipe/version without deleting older ones!)
+      const chatId = getCurrentChatId();
+      const targetMesKey = mesKey || String(document.querySelector('#chat .mes:last-child')?.getAttribute('mesid') || built.meta.id);
+      const rec = await galleryAddImage(chatId, targetMesKey, dataUrl, built.meta);
+      loader.stop();
+
+      // If this message already had an image card, update it cleanly with the new version; else replace loader
+      const existingCard = targetHost?.querySelector('.op4-inline-wrap[data-op4-key="' + rec.key + '"]');
+      if (existingCard) {
+        renderInlineImageCardFromRecord(rec, existingCard);
+        loader.el.remove();
+      } else {
+        renderInlineImageCardFromRecord(rec, loader.el);
+      }
+      addDiag('Scène', 'ok', 'Illustration sauvegardée (version ' + rec.items.length + ').');
+
+      // Sequential background update (after scene finishes so NovelAI doesn't 429)
+      if (state.settings.autoBackgroundEnabled && parsed.bg_prompt) {
+        if (mesKey) processedBgMesIds.add(mesKey);
+        setPanelBusyPhase('Création du décor…');
+        try {
+          await generateBackground({ name: parsed.bg_name || 'Décor', prompt: parsed.bg_prompt });
+          if (globalThis.toastr) globalThis.toastr.info('Décor mis à jour : ' + (parsed.bg_name || 'Nouveau lieu'), 'Opus Pro');
+        } catch (bgErr) {
+          addDiag('Décor', 'err', bgErr?.message || String(bgErr));
+        }
+      }
+      return { meta: built.meta, bgHandled: Boolean(parsed.bg_prompt) };
     } catch (err) {
-      placeholder.remove();
+      loader.stop();
+      addDiag('Scène', 'err', err?.message || String(err));
+      const errBox = document.createElement('div');
+      errBox.className = 'op4-inline-error';
+      errBox.textContent = 'Impossible de générer : ' + (err?.message || err) + ' (voir l’onglet Journal).';
+      if (loader.el.parentNode) loader.el.replaceWith(errBox);
       throw err;
+    } finally {
+      if (mesKey) inFlightMesIds.delete(mesKey);
     }
   }
 
   async function processInlineTagsInMessage(mesId) {
-    if (!state.enabled) return;
+    if (!state.enabled) return false;
     const msgEl = document.querySelector('#chat .mes[mesid="' + mesId + '"]');
-    if (!msgEl) return;
+    if (!msgEl) return false;
     const imgs = Array.from(msgEl.querySelectorAll('img[data-iig-instruction]'));
-    for (const img of imgs) {
-      if (img.dataset.op4Done) continue;
-      img.dataset.op4Done = '1';
-      let instruction;
-      try {
-        instruction = JSON.parse(img.getAttribute('data-iig-instruction') || '{}');
-      } catch (_) {
-        continue;
+    if (imgs.length === 0) return false;
+
+    const mesKey = String(mesId);
+    if (inFlightMesIds.has(mesKey)) return true;
+    inFlightMesIds.add(mesKey);
+
+    try {
+      // If we already have saved images for this message, restore them instead of regenerating!
+      const chatId = getCurrentChatId();
+      const savedRec = await galleryGetRecord(chatId, mesKey);
+      if (savedRec && Array.isArray(savedRec.items) && savedRec.items.length > 0) {
+        renderInlineImageCardFromRecord(savedRec, imgs[0]);
+        for (let i = 1; i < imgs.length; i++) imgs[i].remove();
+        return true;
       }
-      const placeholder = document.createElement('div');
-      placeholder.className = 'op4-inline-loading';
-      placeholder.textContent = 'Génération de l’illustration…';
-      img.replaceWith(placeholder);
-      try {
-        const built = buildNovelPayload(instruction);
-        const dataUrl = await sendNovelAIRequest(built.request, built.preciseChars, built.v5);
-        savePromptRecord(built.meta.id, built.meta);
-        renderInlineImageCard(dataUrl, built.meta, placeholder);
-        if (state.settings.autoBackgroundEnabled && instruction.bg_prompt) {
-          generateBackground({ name: instruction.bg_name || 'Décor', prompt: instruction.bg_prompt }).catch(() => {});
+
+      for (const img of imgs) {
+        if (img.dataset.op4Done) continue;
+        img.dataset.op4Done = '1';
+        let instruction;
+        try {
+          instruction = JSON.parse(img.getAttribute('data-iig-instruction') || '{}');
+        } catch (_) {
+          continue;
         }
-      } catch (e) {
-        placeholder.textContent = 'Erreur : ' + e.message;
+        const loader = createLoadingCard('Génération NovelAI…', 'Illustration demandée dans le message');
+        img.replaceWith(loader.el);
+        try {
+          const built = buildNovelPayload(instruction);
+          const dataUrl = await enqueueNovelTask(() => sendNovelAIRequest(built.request, built.preciseChars, built.v5));
+          savePromptRecord(built.meta.id, built.meta);
+          const rec = await galleryAddImage(chatId, mesKey, dataUrl, built.meta);
+          loader.stop();
+          renderInlineImageCardFromRecord(rec, loader.el);
+          addDiag('Scène', 'ok', 'Illustration inline sauvegardée.');
+          if (state.settings.autoBackgroundEnabled && instruction.bg_prompt) {
+            processedBgMesIds.add(mesKey);
+            await generateBackground({ name: instruction.bg_name || 'Décor', prompt: instruction.bg_prompt }).catch(e => {
+              addDiag('Décor', 'err', e?.message || String(e));
+            });
+          }
+        } catch (e) {
+          loader.stop();
+          addDiag('Scène', 'err', e?.message || String(e));
+          const errBox = document.createElement('div');
+          errBox.className = 'op4-inline-error';
+          errBox.textContent = 'Erreur : ' + (e?.message || e);
+          loader.el.replaceWith(errBox);
+        }
       }
+      return true;
+    } finally {
+      inFlightMesIds.delete(mesKey);
     }
   }
 
@@ -1629,7 +2391,7 @@
     wrapper.className = 'inline-drawer op4-drawer';
     wrapper.innerHTML =
       '<div class="inline-drawer-toggle inline-drawer-header">' +
-      '<b>⊹ OPUS PRO v4 ⊹</b>' +
+      '<b>Opus Pro</b>' +
       '<div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>' +
       '</div>' +
       '<div class="inline-drawer-content"><div id="op4_app" class="op4-app"></div></div>';
@@ -1646,83 +2408,117 @@
     const userChar = state.characters.find(c => c.role === 'user');
     const botChar = state.characters.find(c => c.role === 'bot');
     const npcs = state.characters.filter(c => c.role === 'npc');
-    const refLabel = s.referenceMode === 'multi_precise' ? 'Multi-images (Anlas)' : '0 Anlas (Gratuit)';
+    const refLabel = s.referenceMode === 'multi_precise' ? 'Réf. images' : '0 Anlas';
+    const errCount = diagLogs.filter(l => l.level === 'err').length;
 
     const renderCharCard = (ch) => {
       if (!ch) return '';
       const sub = ch.origin === 'known_anime_game'
-        ? (ch.series || 'Connu') + ' · tag canonique'
+        ? (ch.series || 'Œuvre connue') + ' · tag officiel'
         : ch.origin === 'live_action'
-        ? 'Film/Série · visuel'
-        : 'OC · visuel';
+        ? 'Film / Série · visuel'
+        : 'Personnage original';
+      const initials = esc((ch.name || '?').slice(0, 2).toUpperCase());
       const av = ch.avatarUrl
-        ? '<img src="' + esc(ch.avatarUrl) + '" alt="" />'
-        : esc((ch.name || '?').slice(0, 2).toUpperCase());
+        ? '<img src="' + esc(ch.avatarUrl) + '" alt="" data-fallback="' + initials + '" />'
+        : initials;
       return '<button type="button" class="op4-char-card" data-open-char="' + esc(ch.id) + '">' +
         '<div class="op4-char-left">' +
         '<div class="op4-avatar">' + av + '</div>' +
-        '<div class="op4-char-meta"><div class="op4-char-name">' + esc(ch.name) + '</div><div class="op4-char-desc">' + esc(sub) + (ch.extraNegatives ? ' · UC défini' : '') + '</div></div>' +
+        '<div class="op4-char-meta"><div class="op4-char-name">' + esc(ch.name) + '</div><div class="op4-char-desc">' + esc(sub) + (ch.outfitTags ? ' · tenue' : '') + (ch.extraNegatives ? ' · négatif' : '') + '</div></div>' +
         '</div><span class="op4-chevron">›</span></button>';
+    };
+
+    const elapsedText = busyStartedAt ? ((Date.now() - busyStartedAt) / 1000).toFixed(1) + 's' : '0.0s';
+
+    const buildDiagReportText = () => {
+      const lines = [
+        '=== Rapport Opus Pro 4.5.0 ===',
+        'État: ' + (state.enabled ? 'Actif' : 'Pause'),
+        'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
+        'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
+        'Modèle NovelAI: ' + (s.model || '-'),
+        'Images sauvegardées: ' + galleryStats.images + ' (sur ' + galleryStats.messages + ' message(s))',
+        'Auto-illustration: ' + (state.autoIllustrate ? 'Oui' : 'Non'),
+        'Auto-décor: ' + (s.autoBackgroundEnabled ? 'Oui' : 'Non'),
+        'Persona: ' + (userChar?.name || 'absent') + ' | Avatar: ' + (userChar?.avatarUrl ? 'OK' : 'MANQUANT'),
+        'Bot: ' + (botChar?.name || 'absent') + ' | Avatar: ' + (botChar?.avatarUrl ? 'OK' : 'MANQUANT'),
+        'Persos enregistrés: ' + state.characters.length,
+        'Dernier décor: ' + (lastBgPreview?.name || 'aucun'),
+        '',
+        '=== Journal récent (' + diagLogs.length + ') ===',
+        ...diagLogs.map(l => '[' + l.time + '] [' + l.level.toUpperCase() + '] ' + l.scope + ': ' + l.message),
+      ];
+      return lines.join('\n');
     };
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand">Opus Pro v4</div><div class="op4-sub">' + esc(refLabel) + ' · ' + state.characters.length + ' fiches</div></div>' +
-      '<button type="button" id="op4_toggle_on" class="op4-btn op4-btn-sm ' + (state.enabled ? 'op4-btn-primary' : '') + '">' + (state.enabled ? 'ON' : 'OFF') + '</button>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.5</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + state.characters.length + ' fiche(s)</div></div>' +
+      '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
       '<div class="op4-tabs">' +
-      '<button type="button" class="op4-tab ' + (activeTab === 'gen' ? 'active' : '') + '" data-tab="gen">Générer</button>' +
+      '<button type="button" class="op4-tab ' + (activeTab === 'gen' ? 'active' : '') + '" data-tab="gen">Scène</button>' +
       '<button type="button" class="op4-tab ' + (activeTab === 'chars' ? 'active' : '') + '" data-tab="chars">Persos</button>' +
       '<button type="button" class="op4-tab ' + (activeTab === 'bg' ? 'active' : '') + '" data-tab="bg">Décor</button>' +
       '<button type="button" class="op4-tab ' + (activeTab === 'style' ? 'active' : '') + '" data-tab="style">Style</button>' +
       '<button type="button" class="op4-tab ' + (activeTab === 'proxy' ? 'active' : '') + '" data-tab="proxy">Proxy</button>' +
+      '<button type="button" class="op4-tab ' + (activeTab === 'diag' ? 'active' : '') + '" data-tab="diag">Journal' + (errCount > 0 ? '<span class="op4-tab-dot"></span>' : '') + '</button>' +
       '</div>' +
+
+      (isBusy ? (
+        '<div class="op4-busy-strip">' +
+        '<div class="op4-loader-label"><span class="op4-loader-dot"></span><span id="op4_busy_phase">' + esc(busyPhase || 'Génération en cours…') + '</span></div>' +
+        '<span id="op4_busy_timer" class="op4-loader-timer">' + esc(elapsedText) + '</span>' +
+        '</div>'
+      ) : '') +
 
       (uiStatus ? '<div class="op4-status ' + esc(uiStatus.kind) + '">' + esc(uiStatus.text) + '</div>' : '') +
 
       (activeTab === 'gen' ? (
-        '<div class="op4-card">' +
-        '<div class="op4-card-title">Actions rapides</div>' +
-        '<button type="button" id="op4_btn_illustrate" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>' + (isBusy ? 'Génération en cours…' : 'Illustrer le dernier message') + '</button>' +
-        '<button type="button" id="op4_btn_quick_bg" class="op4-btn op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Générer un décor (background)</button>' +
-        '<div class="op4-hint">Touchez n’importe quelle image dans le chat pour l’agrandir et voir son prompt complet (main + chaque personnage).</div>' +
+        '<div class="op4-section">' +
+        '<button type="button" id="op4_btn_illustrate" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>' + (isBusy ? 'Création en cours…' : 'Illustrer le dernier message') + '</button>' +
+        '<button type="button" id="op4_btn_quick_bg" class="op4-btn op4-btn-quiet op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Changer ou créer le décor</button>' +
+        '<div class="op4-hint">Touche une image dans le chat pour l’ouvrir en grand et voir son prompt exact.</div>' +
         '</div>' +
-        '<div class="op4-card">' +
+        '<div class="op4-section">' +
+        '<div class="op4-section-title">Réglages essentiels</div>' +
         '<label class="op4-field"><span>Token NovelAI (API)</span><input id="op4_token" type="password" class="op4-input op4-mono" placeholder="pst-..." value="' + esc(state.novelToken) + '" /></label>' +
         '<label class="op4-field"><span>Mode de référence</span><select id="op4_ref_mode" class="op4-select">' +
-        '<option value="tags_only" ' + (s.referenceMode !== 'multi_precise' ? 'selected' : '') + '>0 Anlas — Prompts Character natifs (recommandé)</option>' +
-        '<option value="multi_precise" ' + (s.referenceMode === 'multi_precise' ? 'selected' : '') + '>Multi-Precise Reference (+5 Anlas / réf.)</option>' +
+        '<option value="tags_only" ' + (s.referenceMode !== 'multi_precise' ? 'selected' : '') + '>0 Anlas — Prompts Character natifs</option>' +
+        '<option value="multi_precise" ' + (s.referenceMode === 'multi_precise' ? 'selected' : '') + '>Images de référence (+5 Anlas / réf.)</option>' +
         '</select></label>' +
-        '<label class="op4-check"><input type="checkbox" id="op4_auto_illus" ' + (state.autoIllustrate ? 'checked' : '') + ' /><span>Illustrer automatiquement chaque réponse</span></label>' +
-        '<label class="op4-check"><input type="checkbox" id="op4_auto_npc" ' + (s.autoDetectNpc ? 'checked' : '') + ' /><span>Détecter les nouveaux NPC automatiquement</span></label>' +
+        '<label class="op4-check"><input type="checkbox" id="op4_auto_illus" ' + (state.autoIllustrate ? 'checked' : '') + ' /><span>Illustrer chaque nouvelle réponse</span></label>' +
+        '<label class="op4-check"><input type="checkbox" id="op4_auto_npc" ' + (s.autoDetectNpc ? 'checked' : '') + ' /><span>Proposer de créer les nouveaux NPC</span></label>' +
         '<button type="button" id="op4_save_gen" class="op4-btn op4-btn-full">Enregistrer</button>' +
         '</div>'
       ) : '') +
 
       (activeTab === 'chars' ? (
-        '<div class="op4-card">' +
-        '<div class="op4-card-title"><span>Fiches personnages</span><button type="button" id="op4_sync_st" class="op4-btn op4-btn-sm">Sync Bot/Persona</button></div>' +
-        '<div class="op4-hint">Appuyez sur une fiche pour voir ou modifier son prompt positif, son prompt négatif individuel et sa position X.</div>' +
+        '<div class="op4-section">' +
+        '<div class="op4-section-head"><span class="op4-section-title">Personnages</span><button type="button" id="op4_sync_st" class="op4-btn op4-btn-sm op4-btn-quiet">Synchroniser</button></div>' +
+        '<div class="op4-hint">Ouvre une fiche pour adapter son prompt positif, ses vêtements par défaut ou son négatif.</div>' +
         '<div class="op4-section-label">Mon Persona</div>' +
-        renderCharCard(userChar) +
-        '<div class="op4-section-label">Bot actuel</div>' +
-        (botChar ? renderCharCard(botChar) : '<div class="op4-hint">Ouvrez un chat pour détecter automatiquement le bot.</div>') +
-        '<div class="op4-section-label">NPCs (' + npcs.length + ')</div>' +
-        npcs.map(renderCharCard).join('') +
-        '<button type="button" id="op4_add_npc" class="op4-btn op4-btn-primary op4-btn-full">+ Ajouter un personnage / NPC</button>' +
+        '<div class="op4-char-list">' + renderCharCard(userChar) + '</div>' +
+        '<div class="op4-section-label">Bot actif</div>' +
+        '<div class="op4-char-list">' + (botChar ? renderCharCard(botChar) : '<div class="op4-hint">Ouvre un chat pour détecter le bot.</div>') + '</div>' +
+        '<div class="op4-section-label">Autres personnages (' + npcs.length + ')</div>' +
+        '<div class="op4-char-list">' + (npcs.length ? npcs.map(renderCharCard).join('') : '<div class="op4-hint">Aucun NPC enregistré pour le moment.</div>') + '</div>' +
+        '<button type="button" id="op4_add_npc" class="op4-btn op4-btn-primary op4-btn-full">+ Ajouter un personnage</button>' +
         '</div>'
       ) : '') +
 
       (activeTab === 'bg' ? (
-        '<div class="op4-card">' +
-        '<div class="op4-card-title">Background (décor du chat)</div>' +
-        '<label class="op4-check"><input type="checkbox" id="op4_bg_auto" ' + (s.autoBackgroundEnabled ? 'checked' : '') + ' /><span>Générer automatiquement sur changement de lieu/météo</span></label>' +
-        '<label class="op4-check"><input type="checkbox" id="op4_bg_same_artist" ' + (s.backgroundKeepMainArtist !== false ? 'checked' : '') + ' /><span>Utiliser le même artiste que les personnages</span></label>' +
+        '<div class="op4-section">' +
+        '<div class="op4-section-title">Décor du chat</div>' +
+        '<label class="op4-check"><input type="checkbox" id="op4_bg_auto" ' + (s.autoBackgroundEnabled ? 'checked' : '') + ' /><span>Mettre à jour auto sur changement de lieu ou météo</span></label>' +
+        '<label class="op4-check"><input type="checkbox" id="op4_bg_same_artist" ' + (s.backgroundKeepMainArtist !== false ? 'checked' : '') + ' /><span>Garder le même artiste que les persos</span></label>' +
         (s.backgroundKeepMainArtist === false
-          ? '<label class="op4-field"><span>Artiste / préfixe propre aux backgrounds</span><textarea id="op4_bg_artist" class="op4-textarea op4-mono" placeholder="0.9::artist:autre_artiste::, masterpiece, no text">' + esc(s.backgroundArtistPrefix || '') + '</textarea></label>'
+          ? '<label class="op4-field"><span>Artiste dédié aux décors</span><textarea id="op4_bg_artist" class="op4-textarea op4-mono" placeholder="0.9::artist:autre_artiste::, masterpiece, no text">' + esc(s.backgroundArtistPrefix || '') + '</textarea></label>'
           : '') +
-        '<label class="op4-field"><span>Prompt décor (ex: ruelle sous la pluie, nuit)</span><textarea id="op4_bg_prompt_now" class="op4-textarea op4-mono" placeholder="outdoors, rainy alleyway, wet asphalt, warm streetlights, night"></textarea></label>' +
+        '<button type="button" id="op4_bg_analyze_now" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Analyser le dernier message & créer le décor</button>' +
+        '<label class="op4-field"><span>Ou décrire un décor manuellement</span><textarea id="op4_bg_prompt_now" class="op4-textarea op4-mono" placeholder="outdoors, rainy alleyway, wet asphalt, warm streetlights, night"></textarea></label>' +
         '<div class="op4-grid2">' +
         '<label class="op4-field"><span>Nom du lieu</span><input id="op4_bg_name_now" class="op4-input" placeholder="Ruelle pluie" /></label>' +
         '<label class="op4-field"><span>Format</span><select id="op4_bg_ratio" class="op4-select">' +
@@ -1731,24 +2527,26 @@
         '</div>' +
         '<label class="op4-field"><span>Suffixe décor</span><input id="op4_bg_suffix" class="op4-input op4-mono" value="' + esc(s.backgroundStyleSuffix || '') + '" /></label>' +
         '<label class="op4-field"><span>Négatif décor</span><input id="op4_bg_neg" class="op4-input op4-mono" value="' + esc(s.backgroundNegativeExtra || '') + '" /></label>' +
-        '<button type="button" id="op4_bg_analyze_now" class="op4-btn op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Analyser le dernier message & créer le décor</button>' +
-        '<button type="button" id="op4_bg_gen_now" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Générer & appliquer ce background</button>' +
-        '<button type="button" id="op4_bg_save_settings" class="op4-btn op4-btn-full">Sauvegarder les réglages décor</button>' +
-        (lastBgPreview?.dataUrl ? '<div><div class="op4-section-label">Dernier background</div><img src="' + lastBgPreview.dataUrl + '" class="op4-bg-thumb" id="op4_last_bg_img" style="cursor:zoom-in;margin-top:6px;" /></div>' : '') +
+        '<div class="op4-grid2">' +
+        '<button type="button" id="op4_bg_gen_now" class="op4-btn" ' + (isBusy ? 'disabled' : '') + '>Générer ce décor</button>' +
+        '<button type="button" id="op4_bg_save_settings" class="op4-btn op4-btn-quiet">Sauvegarder</button>' +
         '</div>' +
-        '<div class="op4-card">' +
-        '<div class="op4-card-title">Lieux enregistrés (' + state.backgrounds.length + ')</div>' +
+        (lastBgPreview?.dataUrl ? '<div><div class="op4-section-label">Décor actuel</div><img src="' + lastBgPreview.dataUrl + '" class="op4-bg-thumb" id="op4_last_bg_img" style="cursor:zoom-in;margin-top:6px;" /></div>' : '') +
+        '</div>' +
+        '<div class="op4-section">' +
+        '<div class="op4-section-title">Lieux enregistrés (' + state.backgrounds.length + ')</div>' +
+        '<div class="op4-char-list">' +
         state.backgrounds.map(bg =>
           '<button type="button" class="op4-char-card" data-use-bg="' + esc(bg.id) + '">' +
           '<div class="op4-char-meta"><div class="op4-char-name">' + esc(bg.name) + '</div><div class="op4-char-desc">' + esc(bg.keywords || bg.prompt) + '</div></div>' +
           '<span class="op4-chevron">↻</span></button>'
         ).join('') +
-        '</div>'
+        '</div></div>'
       ) : '') +
 
       (activeTab === 'style' ? (
-        '<div class="op4-card">' +
-        '<div class="op4-card-title">Style verrouillé & NovelAI Opus</div>' +
+        '<div class="op4-section">' +
+        '<div class="op4-section-title">Style & NovelAI Opus</div>' +
         '<label class="op4-field"><span>Modèle</span><select id="op4_model" class="op4-select">' +
         ['nai-diffusion-4-5-full', 'nai-diffusion-4-5-curated', 'nai-diffusion-5-full', 'nai-diffusion-5-curated']
           .map(m => '<option value="' + m + '" ' + (s.model === m ? 'selected' : '') + '>' + m + '</option>').join('') +
@@ -1757,33 +2555,121 @@
         '<label class="op4-field"><span>Prompt négatif global</span><textarea id="op4_neg" class="op4-textarea op4-mono">' + esc(s.negativePrompt) + '</textarea></label>' +
         '<div class="op4-grid2">' +
         '<label class="op4-field"><span>Steps</span><input id="op4_steps" type="number" class="op4-input op4-mono" value="' + esc(s.steps) + '" /></label>' +
-        '<label class="op4-field"><span>Prompt guidance</span><input id="op4_cfg" type="number" step="0.5" class="op4-input op4-mono" value="' + esc(s.promptGuidance) + '" /></label>' +
-        '<label class="op4-field"><span>Guidance rescale</span><input id="op4_rescale" type="number" step="0.05" class="op4-input op4-mono" value="' + esc(s.guidanceRescale) + '" /></label>' +
+        '<label class="op4-field"><span>Guidance</span><input id="op4_cfg" type="number" step="0.5" class="op4-input op4-mono" value="' + esc(s.promptGuidance) + '" /></label>' +
+        '<label class="op4-field"><span>Rescale</span><input id="op4_rescale" type="number" step="0.05" class="op4-input op4-mono" value="' + esc(s.guidanceRescale) + '" /></label>' +
         '<label class="op4-field"><span>UC preset</span><input id="op4_uc" type="number" min="0" max="3" class="op4-input op4-mono" value="' + esc(s.ucPreset) + '" /></label>' +
         '</div>' +
         '<label class="op4-field"><span>Format par défaut</span><select id="op4_ratio" class="op4-select">' +
         Object.keys(NOVEL_SIZES).map(r => '<option value="' + r + '" ' + (s.defaultRatio === r ? 'selected' : '') + '>' + r + '</option>').join('') +
         '</select></label>' +
-        '<label class="op4-check"><input type="checkbox" id="op4_lock_style" ' + (s.lockStyleIgnoreLlm ? 'checked' : '') + ' /><span>Ignorer le style inventé par le LLM</span></label>' +
+        '<label class="op4-check"><input type="checkbox" id="op4_lock_style" ' + (s.lockStyleIgnoreLlm ? 'checked' : '') + ' /><span>Ignorer le style inventé par le modèle de prompt</span></label>' +
         '<button type="button" id="op4_save_style" class="op4-btn op4-btn-primary op4-btn-full">Sauvegarder le style</button>' +
         '</div>'
       ) : '') +
 
       (activeTab === 'proxy' ? (
-        '<div class="op4-card">' +
-        '<div class="op4-card-title">Connexion Proxy séparée de votre RP</div>' +
-        '<div class="op4-hint"><b>100 % indépendant de votre modèle de RP :</b> cette connexion sert uniquement à créer les prompts images et à analyser les changements de décor. Utilise <b>/v1/chat/completions</b> automatiquement (sans erreur 405).</div>' +
+        '<div class="op4-section">' +
+        '<div class="op4-section-title">Proxy séparé de ton RP</div>' +
+        '<div class="op4-hint">Utilisé uniquement pour écrire les prompts images, analyser les tenues/coiffures et détecter les décors. Ton modèle de RP n’est jamais appelé.</div>' +
         '<label class="op4-field"><span>Protocole</span><select id="op4_proto" class="op4-select">' +
-        '<option value="auto" ' + (state.proxyProtocol === 'auto' ? 'selected' : '') + '>Auto (OpenAI puis Gemini — recommandé)</option>' +
-        '<option value="openai" ' + (state.proxyProtocol === 'openai' ? 'selected' : '') + '>OpenAI-compatible direct (DeepSeek, OpenRouter, proxy)</option>' +
+        '<option value="auto" ' + (state.proxyProtocol === 'auto' ? 'selected' : '') + '>Auto (OpenAI puis Gemini — conseillé)</option>' +
+        '<option value="openai" ' + (state.proxyProtocol === 'openai' ? 'selected' : '') + '>OpenAI-compatible direct (DeepSeek, OpenRouter)</option>' +
         '<option value="gemini" ' + (state.proxyProtocol === 'gemini' ? 'selected' : '') + '>Gemini natif uniquement</option>' +
         '</select></label>' +
         '<label class="op4-field"><span>URL du proxy</span><input id="op4_proxy_url" class="op4-input op4-mono" placeholder="https://mon-proxy.com/v1" value="' + esc(state.proxyUrl) + '" /></label>' +
         '<label class="op4-field"><span>Clé API</span><input id="op4_proxy_key" type="password" class="op4-input op4-mono" placeholder="sk-..." value="' + esc(state.proxyKey) + '" /></label>' +
         '<label class="op4-field"><span>Modèle</span><input id="op4_proxy_model" class="op4-input op4-mono" placeholder="deepseek-chat / deepseek-v4.1-flash" value="' + esc(state.proxyModel) + '" /></label>' +
-        '<button type="button" id="op4_test_proxy" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Enregistrer & Tester la connexion</button>' +
+        '<button type="button" id="op4_test_proxy" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Enregistrer & tester</button>' +
+        '</div>'
+      ) : '') +
+
+      (activeTab === 'diag' ? (
+        '<div class="op4-section">' +
+        '<div class="op4-section-title">Diagnostic</div>' +
+        '<div class="op4-hint">Si quelque chose ne marche pas, copie ce rapport et colle-le tel quel pour que je puisse voir exactement ce qui bloque. (Aucune clé API n’est incluse.)</div>' +
+        '<div class="op4-diag-grid">' +
+        '<div class="op4-diag-item"><div class="op4-diag-k">NovelAI</div><div class="op4-diag-v ' + (state.novelToken ? 'ok' : 'err') + '">' + (state.novelToken ? 'Token prêt' : 'Manquant') + '</div></div>' +
+        '<div class="op4-diag-item"><div class="op4-diag-k">Proxy séparé</div><div class="op4-diag-v ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? 'ok' : 'err') + '">' + (state.proxyUrl && state.proxyKey && state.proxyModel ? esc(state.proxyModel) : 'Incomplet') + '</div></div>' +
+        '<div class="op4-diag-item"><div class="op4-diag-k">Avatar Persona</div><div class="op4-diag-v ' + (userChar?.avatarUrl ? 'ok' : 'err') + '">' + (userChar?.avatarUrl ? 'Détecté' : 'Non trouvé') + '</div></div>' +
+        '<div class="op4-diag-item"><div class="op4-diag-k">Avatar Bot</div><div class="op4-diag-v ' + (botChar?.avatarUrl ? 'ok' : 'err') + '">' + (botChar?.avatarUrl ? 'Détecté' : 'Non trouvé') + '</div></div>' +
+        '<div class="op4-diag-item" style="grid-column:span 2;"><div class="op4-diag-k">Images sauvegardées (IndexedDB)</div><div class="op4-diag-v ok">' + galleryStats.images + ' image(s) sur ' + galleryStats.messages + ' message(s)</div></div>' +
+        '</div>' +
+        '<div class="op4-grid2">' +
+        '<button type="button" id="op4_diag_restore" class="op4-btn">Recharger les images</button>' +
+        '<button type="button" id="op4_diag_copy" class="op4-btn op4-btn-primary">Copier le rapport</button>' +
+        '</div>' +
+        '<div class="op4-grid2">' +
+        '<button type="button" id="op4_diag_clear" class="op4-btn op4-btn-quiet">Vider le journal</button>' +
+        '<button type="button" id="op4_gallery_clear" class="op4-btn op4-btn-quiet">Suppr. galerie</button>' +
+        '</div>' +
+        '<div class="op4-log-list">' +
+        (diagLogs.length
+          ? diagLogs.map(l =>
+            '<div class="op4-log-row">' +
+            '<div class="op4-log-meta"><span class="op4-log-tag ' + esc(l.level) + '">' + esc(l.scope) + '</span><span>' + esc(l.time) + '</span></div>' +
+            '<div>' + esc(l.message) + '</div></div>'
+          ).join('')
+          : '<div class="op4-log-row" style="color:#756c62;">Aucune activité enregistrée pour le moment.</div>') +
+        '</div>' +
         '</div>'
       ) : '');
+
+    // Graceful fallback if an avatar image fails to load
+    root.querySelectorAll('.op4-avatar img').forEach(img => {
+      img.onerror = () => {
+        const fb = img.getAttribute('data-fallback') || '?';
+        const parent = img.parentNode;
+        if (parent) parent.textContent = fb;
+      };
+    });
+
+    // Store helper on root click
+    root.querySelector('#op4_diag_copy')?.addEventListener('click', async () => {
+      const text = buildDiagReportText();
+      try {
+        await navigator.clipboard.writeText(text);
+        setStatus('ok', 'Rapport copié ! Tu peux me le coller directement.');
+      } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (__) {}
+        ta.remove();
+        setStatus('ok', 'Rapport copié !');
+      }
+    });
+    root.querySelector('#op4_diag_restore')?.addEventListener('click', async () => {
+      const n = await restoreImagesForVisibleChat();
+      await refreshGalleryStats();
+      setStatus(n > 0 ? 'ok' : 'info', n > 0 ? n + ' image(s) restaurée(s) dans ce chat.' : 'Aucune image manquante à restaurer ici.');
+    });
+    let wipeArmed = false;
+    let wipeTimer = null;
+    root.querySelector('#op4_gallery_clear')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      if (!wipeArmed) {
+        wipeArmed = true;
+        btn.classList.add('op4-btn-del-confirm');
+        btn.textContent = 'Confirmer tout ?';
+        wipeTimer = setTimeout(() => {
+          wipeArmed = false;
+          btn.classList.remove('op4-btn-del-confirm');
+          btn.textContent = 'Suppr. galerie';
+        }, 3500);
+        return;
+      }
+      clearTimeout(wipeTimer);
+      wipeArmed = false;
+      await galleryClearAll();
+      document.querySelectorAll('#chat .op4-inline-wrap').forEach(el => el.remove());
+      setStatus('info', 'Galerie locale vidée.');
+    });
+    root.querySelector('#op4_diag_clear')?.addEventListener('click', () => {
+      diagLogs = [];
+      try { localStorage.removeItem(DIAG_KEY); } catch (_) {}
+      renderPanel();
+    });
 
     // Event bindings
     root.querySelector('#op4_toggle_on').onclick = () => {
@@ -1795,6 +2681,7 @@
       btn.onclick = () => {
         activeTab = btn.getAttribute('data-tab');
         uiStatus = null;
+        if (activeTab === 'diag') refreshGalleryStats().then(() => renderPanel());
         renderPanel();
       };
     });
@@ -1813,33 +2700,47 @@
       const tok = root.querySelector('#op4_token')?.value?.trim();
       if (tok) { state.novelToken = tok; saveState(); }
       const ctx = getCtx();
-      const lastMsg = Array.isArray(ctx?.chat) ? [...ctx.chat].reverse().find(m => !m.is_system && !m.is_user) : null;
-      if (!lastMsg?.mes) {
+      const chatArr = Array.isArray(ctx?.chat) ? ctx.chat : [];
+      let lastIdx = -1;
+      for (let i = chatArr.length - 1; i >= 0; i--) {
+        if (!chatArr[i]?.is_system && !chatArr[i]?.is_user && chatArr[i]?.mes) {
+          lastIdx = i;
+          break;
+        }
+      }
+      if (lastIdx < 0) {
         setStatus('err', 'Aucun message du bot trouvé dans ce chat.');
         return;
       }
-      isBusy = true;
-      setStatus('info', 'Création du prompt via proxy puis génération NovelAI…');
+      const lastMsg = chatArr[lastIdx];
+      const msgEl = document.querySelector('#chat .mes[mesid="' + lastIdx + '"]');
+      startPanelBusy('Analyse de la scène…');
+      uiStatus = null;
       try {
-        await illustrateTextMessage(lastMsg.mes);
-        setStatus('ok', 'Illustration ajoutée dans le chat ! Touchez-la pour voir le prompt.');
+        await illustrateTextMessage(lastMsg.mes, msgEl, String(lastIdx));
+        setStatus('ok', 'Illustration sauvegardée et ajoutée dans le chat !');
       } catch (e) {
+        addDiag('Scène', 'err', e.message);
         setStatus('err', e.message);
       } finally {
-        isBusy = false;
+        stopPanelBusy();
         renderPanel();
       }
     });
 
     root.querySelector('#op4_btn_quick_bg')?.addEventListener('click', () => {
       activeTab = 'bg';
-      uiStatus = { kind: 'info', text: 'Choisissez un lieu ou tapez votre décor ci-dessous.' };
+      uiStatus = { kind: 'info', text: 'Choisis un lieu ou lance l’analyse du dernier message.' };
       renderPanel();
     });
 
     // Persos tab
     root.querySelector('#op4_sync_st')?.addEventListener('click', () => {
       const res = syncBotAndPersona(true);
+      const u = state.characters.find(c => c.role === 'user');
+      const b = state.characters.find(c => c.role === 'bot');
+      addDiag('Avatar', u?.avatarUrl ? 'ok' : 'info', 'Persona ' + (u?.name || '?') + ' — avatar: ' + (u?.avatarUrl || 'non trouvé'));
+      addDiag('Avatar', b?.avatarUrl ? 'ok' : 'info', 'Bot ' + (b?.name || '?') + ' — avatar: ' + (b?.avatarUrl || 'non trouvé'));
       setStatus('ok', 'Synchronisé : ' + (res.personaName || 'Persona') + ' & ' + (res.botName || 'aucun bot actif') + '.');
     });
     root.querySelector('#op4_add_npc')?.addEventListener('click', () => openCharacterEditor(null));
@@ -1862,7 +2763,7 @@
       state.settings.backgroundStyleSuffix = root.querySelector('#op4_bg_suffix').value.trim();
       state.settings.backgroundNegativeExtra = root.querySelector('#op4_bg_neg').value.trim();
       saveState();
-      setStatus('ok', 'Réglages background sauvegardés.');
+      setStatus('ok', 'Réglages décor enregistrés.');
     });
     root.querySelector('#op4_bg_analyze_now')?.addEventListener('click', async () => {
       const ctx = getCtx();
@@ -1871,16 +2772,17 @@
         setStatus('err', 'Aucun message du bot trouvé dans ce chat.');
         return;
       }
-      isBusy = true;
-      setStatus('info', 'Analyse du décor via votre proxy séparé…');
+      startPanelBusy('Analyse du décor…');
+      uiStatus = null;
       try {
         const res = await analyzeAndMaybeUpdateBackground(lastMsg.mes, true);
-        if (res.changed) setStatus('ok', 'Décor généré et appliqué : ' + (res.name || 'Nouveau lieu'));
+        if (res.changed) setStatus('ok', 'Décor appliqué : ' + (res.name || 'Nouveau lieu'));
         else setStatus('info', 'Aucun changement de décor détecté (' + res.reason + ').');
       } catch (e) {
+        addDiag('Décor', 'err', e.message);
         setStatus('err', e.message);
       } finally {
-        isBusy = false;
+        stopPanelBusy();
         renderPanel();
       }
     });
@@ -1895,15 +2797,16 @@
 
       const p = root.querySelector('#op4_bg_prompt_now').value.trim();
       const n = root.querySelector('#op4_bg_name_now').value.trim() || 'Décor personnalisé';
-      isBusy = true;
-      setStatus('info', 'Génération du background en cours…');
+      startPanelBusy('Création du décor…');
+      uiStatus = null;
       try {
         const res = await generateBackground({ name: n, prompt: p, saveToPresets: true });
-        setStatus('ok', 'Background appliqué au chat !' + (res.uploaded ? ' (sauvegardé dans /backgrounds)' : ''));
+        setStatus('ok', 'Décor appliqué au chat !' + (res.uploaded ? ' (sauvegardé)' : ''));
       } catch (e) {
+        addDiag('Décor', 'err', e.message);
         setStatus('err', e.message);
       } finally {
-        isBusy = false;
+        stopPanelBusy();
         renderPanel();
       }
     });
@@ -1914,15 +2817,16 @@
       btn.onclick = async () => {
         const bg = state.backgrounds.find(b => b.id === btn.getAttribute('data-use-bg'));
         if (!bg) return;
-        isBusy = true;
-        setStatus('info', 'Génération de « ' + bg.name + ' »…');
+        startPanelBusy('Création de « ' + bg.name + ' »…');
+        uiStatus = null;
         try {
           await generateBackground({ name: bg.name, prompt: bg.prompt });
-          setStatus('ok', 'Décor « ' + bg.name + ' » appliqué au chat !');
+          setStatus('ok', 'Décor « ' + bg.name + ' » appliqué !');
         } catch (e) {
+          addDiag('Décor', 'err', e.message);
           setStatus('err', e.message);
         } finally {
-          isBusy = false;
+          stopPanelBusy();
           renderPanel();
         }
       };
@@ -1940,7 +2844,7 @@
       state.settings.defaultRatio = root.querySelector('#op4_ratio').value;
       state.settings.lockStyleIgnoreLlm = root.querySelector('#op4_lock_style').checked;
       saveState();
-      setStatus('ok', 'Style & paramètres NovelAI Opus enregistrés.');
+      setStatus('ok', 'Style & réglages enregistrés.');
     });
 
     // Proxy tab
@@ -1950,15 +2854,17 @@
       state.proxyKey = root.querySelector('#op4_proxy_key').value.trim();
       state.proxyModel = root.querySelector('#op4_proxy_model').value.trim();
       saveState();
-      isBusy = true;
-      setStatus('info', 'Test de connexion en cours…');
+      startPanelBusy('Test du proxy…');
+      uiStatus = null;
       try {
         const res = await callProxyLLM([{ role: 'user', content: 'Reply OK' }], true);
-        setStatus('ok', 'Connecté avec succès en ' + res.protocol + ' ! (' + res.endpoint + ')');
+        addDiag('Proxy', 'ok', 'Connexion réussie (' + res.protocol + ').');
+        setStatus('ok', 'Connecté en ' + res.protocol + ' !');
       } catch (e) {
+        addDiag('Proxy', 'err', e.message);
         setStatus('err', e.message);
       } finally {
-        isBusy = false;
+        stopPanelBusy();
         renderPanel();
       }
     });
@@ -1972,14 +2878,18 @@
     restoreChatBackground();
     mountUI();
 
+    if (hooksRegistered) return;
     const ctx = getCtx();
     if (!ctx?.eventSource || !ctx?.event_types) return;
+    hooksRegistered = true;
 
     if (ctx.event_types.APP_READY) {
       ctx.eventSource.on(ctx.event_types.APP_READY, () => {
         syncBotAndPersona();
         restoreChatBackground();
         mountUI();
+        restoreImagesForVisibleChat().catch(() => {});
+        setTimeout(() => restoreImagesForVisibleChat().catch(() => {}), 900);
       });
     }
 
@@ -1988,31 +2898,79 @@
         syncBotAndPersona();
         restoreChatBackground();
         renderPanel();
+        setTimeout(() => restoreImagesForVisibleChat().catch(() => {}), 250);
+        setTimeout(() => restoreImagesForVisibleChat().catch(() => {}), 1000);
+      });
+    }
+
+    if (ctx.event_types.MORE_MESSAGES_LOADED) {
+      ctx.eventSource.on(ctx.event_types.MORE_MESSAGES_LOADED, () => {
+        setTimeout(() => restoreImagesForVisibleChat().catch(() => {}), 150);
       });
     }
 
     if (ctx.event_types.CHARACTER_MESSAGE_RENDERED) {
-      ctx.eventSource.on(ctx.event_types.CHARACTER_MESSAGE_RENDERED, (mesId) => {
+      ctx.eventSource.on(ctx.event_types.CHARACTER_MESSAGE_RENDERED, async (mesId) => {
         if (!state.enabled) return;
-        processInlineTagsInMessage(mesId);
+        const mesKey = String(mesId);
+        const msgEl = document.querySelector('#chat .mes[mesid="' + mesKey + '"]');
         const msg = ctx.chat?.[mesId]?.mes || '';
+
+        // Restore saved gallery images for this message if present (prevents sun placeholder & double gen)
+        const existingSaved = await galleryGetRecord(getCurrentChatId(), mesKey);
+        if (existingSaved && Array.isArray(existingSaved.items) && existingSaved.items.length > 0) {
+          const mesText = msgEl?.querySelector('.mes_text');
+          if (mesText && !mesText.querySelector('.op4-inline-wrap[data-op4-key="' + existingSaved.key + '"]')) {
+            const broken = mesText.querySelector('img[data-iig-instruction], img[src="[IMG:GEN]"]');
+            if (broken) renderInlineImageCardFromRecord(existingSaved, broken);
+            else {
+              const holder = document.createElement('div');
+              mesText.appendChild(holder);
+              renderInlineImageCardFromRecord(existingSaved, holder);
+            }
+          }
+          return;
+        }
+
         if (state.settings.autoDetectNpc) {
           const unknowns = detectUnknownNpcs(msg);
           if (unknowns.length > 0 && !document.querySelector('.op4-modal')) {
             openCharacterEditor(null, unknowns[0]);
           }
         }
-        if (state.settings.autoBackgroundEnabled) {
-          analyzeAndMaybeUpdateBackground(msg, false).catch(err => {
-            console.warn('[OpusPro v4] Auto-background error:', err?.message || err);
-          });
+
+        // 1. Handle inline <img data-iig-instruction> tags first (wait before deciding autoIllustrate!)
+        const handledInline = await processInlineTagsInMessage(mesId);
+        let bgHandled = processedBgMesIds.has(mesKey);
+
+        // 2. Only auto-illustrate if NO inline tag & NO existing image/loader exists on this message
+        const alreadyHasVisual = Boolean(msgEl?.querySelector('.op4-inline-wrap, .op4-inline-loading, img[data-iig-instruction]'));
+        if (!handledInline && state.autoIllustrate && !alreadyHasVisual && !inFlightMesIds.has(mesKey)) {
+          try {
+            const res = await illustrateTextMessage(msg, msgEl, mesKey);
+            if (res?.bgHandled) bgHandled = true;
+          } catch (err) {
+            addDiag('Scène', 'err', err?.message || String(err));
+          }
         }
-        if (state.autoIllustrate && !document.querySelector('#chat .mes[mesid="' + mesId + '"] .op4-inline-wrap')) {
-          const msgEl = document.querySelector('#chat .mes[mesid="' + mesId + '"]');
-          illustrateTextMessage(msg, msgEl).catch(() => {});
+
+        // 3. Analyze background sequentially AFTER any scene image (prevents concurrent NovelAI 429 & proxy clashes)
+        if (!bgHandled && state.settings.autoBackgroundEnabled && !processedBgMesIds.has(mesKey)) {
+          processedBgMesIds.add(mesKey);
+          try {
+            const bgRes = await analyzeAndMaybeUpdateBackground(msg, false);
+            if (bgRes?.changed) addDiag('Décor', 'ok', 'Décor auto : ' + (bgRes.name || 'Nouveau lieu'));
+          } catch (err) {
+            addDiag('Décor', 'err', err?.message || String(err));
+          }
         }
       });
     }
+
+    // Immediate restore pass on boot (covers Android tab reloads!)
+    refreshGalleryStats().catch(() => {});
+    setTimeout(() => restoreImagesForVisibleChat().catch(() => {}), 350);
+    setTimeout(() => restoreImagesForVisibleChat().catch(() => {}), 1400);
   }
 
   // Mount safely whether APP_READY already fired or not
@@ -2026,8 +2984,11 @@
   }, 400);
 
   globalThis[MODULE_KEY] = {
-    version: '4.3.0',
+    version: '4.5.0',
     getState: () => state,
+    getDiagLogs: () => diagLogs,
+    restoreImagesForVisibleChat,
+    refreshGalleryStats,
     syncBotAndPersona,
     buildNovelPayload,
     generateBackground,
