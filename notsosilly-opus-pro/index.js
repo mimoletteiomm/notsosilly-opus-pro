@@ -819,6 +819,7 @@
       if (!mesText) continue;
 
       // Avoid duplicating if card is already mounted for this message
+      clearMessageInlineErrors(mesText);
       const existingCard = mesText.querySelector('.op4-inline-wrap[data-op4-key="' + rec.key + '"]');
       if (existingCard) continue;
 
@@ -2279,7 +2280,8 @@
 
       // Direct location name match inside recent chat text / prompt (e.g. "bar du casino")
       const bgNameNorm = bgName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-      if (bgNameNorm.length >= 4 && bgNameNorm !== 'decor' && targetAllNorm.includes(bgNameNorm)) {
+      const bgEsc = bgNameNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (bgNameNorm.length >= 3 && bgNameNorm !== 'decor' && new RegExp('(?:^|[^a-z0-9])' + bgEsc + '(?:$|[^a-z0-9])').test(targetAllNorm)) {
         const score = 2.5 + Math.min(1, bgNameNorm.length / 20);
         if (score > bestScore) {
           bestScore = score;
@@ -2303,7 +2305,7 @@
         targetAllTerms.forEach(t => { if (bgAllTerms.has(t)) shared++; });
         const denom = Math.min(targetAllTerms.size, bgAllTerms.size);
         const overlap = denom > 0 ? shared / denom : 0;
-        if (shared >= 3 && overlap >= 0.6) {
+        if (shared >= 3 && overlap >= 0.5) {
           if (overlap > bestScore) {
             bestScore = overlap;
             best = bg;
@@ -2480,8 +2482,9 @@
       const candidate = findMatchingBotBackground(botBgs, reuseName || name, prompt);
       if (candidate) {
         if (lastBgPreview?.id === candidate.itemId && lastBgPreview?.botKey === botCtx.botKey) {
+          saveChatBgPointer(getCurrentChatId(), botCtx.botKey, candidate.meta || { id: candidate.itemId, name: candidate.meta?.name || name || 'Décor' });
           applyChatBackgroundCss(candidate.dataUrl);
-          return { changed: false, reason: 'same_bg' };
+          return { changed: false, reused: true, reason: 'same_bg' };
         }
         await applySavedBackgroundItem(candidate);
         return { changed: true, reused: true, name: candidate.meta?.name || name, item: candidate };
@@ -4490,6 +4493,96 @@
     if (safe.length && failed === safe.length) throw new Error('Aucune image n’a pu être générée (voir le Journal).');
   }
 
+  function clearMessageInlineErrors(container) {
+    if (!container?.querySelectorAll) return;
+    container.querySelectorAll('.op4-inline-error').forEach(el => el.remove());
+  }
+
+  function createInlineErrorCard(errorText, opts = {}) {
+    const errBox = document.createElement('div');
+    errBox.className = 'op4-inline-error';
+
+    const msgDiv = document.createElement('div');
+    msgDiv.className = 'op4-inline-err-text';
+    msgDiv.textContent = String(errorText || 'Impossible de générer.');
+    errBox.appendChild(msgDiv);
+
+    const actions = document.createElement('div');
+    actions.className = 'op4-inline-err-actions';
+
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.className = 'op4-btn op4-btn-sm op4-btn-primary op4-err-retry';
+    retryBtn.textContent = opts.retryLabel || '↻ Réessayer (image + décor)';
+
+    const dismissBtn = document.createElement('button');
+    dismissBtn.type = 'button';
+    dismissBtn.className = 'op4-btn op4-btn-sm op4-btn-quiet op4-err-dismiss';
+    dismissBtn.textContent = 'Fermer';
+
+    dismissBtn.addEventListener('click', () => {
+      errBox.remove();
+    });
+
+    retryBtn.addEventListener('click', async () => {
+      if (retryBtn.disabled) return;
+      retryBtn.disabled = true;
+      dismissBtn.disabled = true;
+      retryBtn.textContent = 'Relance en cours…';
+
+      if (typeof opts.onRetry === 'function') {
+        try {
+          await opts.onRetry(errBox);
+        } catch (e) {
+          addDiag('Scène', 'err', e?.message || String(e));
+        }
+        return;
+      }
+
+      const msgEl = opts.msgEl || (opts.mesKey ? document.querySelector('#chat .mes[mesid="' + opts.mesKey + '"]') : null);
+      const mesKey = opts.mesKey ? String(opts.mesKey) : (msgEl?.getAttribute('mesid') || '');
+      const ctx = getCtx();
+      const idxNum = mesKey !== '' ? Number(mesKey) : -1;
+      const freshText = String(
+        (Number.isInteger(idxNum) && idxNum >= 0 ? ctx?.chat?.[idxNum]?.mes : '') ||
+        opts.rawMesText ||
+        msgEl?.querySelector('.mes_text')?.textContent ||
+        ''
+      ).trim();
+
+      if (!freshText) {
+        retryBtn.disabled = false;
+        dismissBtn.disabled = false;
+        retryBtn.textContent = opts.retryLabel || '↻ Réessayer (image + décor)';
+        return;
+      }
+
+      clearMessageInlineErrors(msgEl || errBox.parentNode);
+      if (errBox.isConnected) errBox.remove();
+      if (mesKey) processedBgMesIds.delete(mesKey);
+
+      try {
+        const res = await illustrateTextMessage(freshText, msgEl, mesKey);
+        if (!res?.bgHandled && state.settings.autoBackgroundEnabled && getCurrentBotContext().isInChat) {
+          if (mesKey) processedBgMesIds.add(mesKey);
+          try {
+            const bgRes = await analyzeAndMaybeUpdateBackground(freshText, false);
+            if (bgRes?.changed) addDiag('Décor', 'ok', (bgRes.reused ? 'Décor réutilisé : ' : 'Décor auto : ') + (bgRes.name || 'Nouveau lieu'));
+          } catch (bgErr) {
+            addDiag('Décor', 'err', bgErr?.message || String(bgErr));
+          }
+        }
+      } catch (e) {
+        addDiag('Scène', 'err', e?.message || String(e));
+      }
+    });
+
+    actions.appendChild(retryBtn);
+    actions.appendChild(dismissBtn);
+    errBox.appendChild(actions);
+    return errBox;
+  }
+
   async function illustrateTextMessage(messageText, messageEl, mesKey) {
     if (mesKey && inFlightMesIds.has(mesKey)) {
       addDiag('Scène', 'info', 'Doublon évité sur le message #' + mesKey + '.');
@@ -4499,6 +4592,7 @@
 
     syncBotAndPersona();
     const targetHost = messageEl?.querySelector('.mes_text') || document.querySelector('#chat .mes:last-child .mes_text');
+    clearMessageInlineErrors(messageEl || targetHost);
     const loader = createLoadingCard('Analyse de la scène…', 'Lecture des 12 derniers messages (tenues, coiffures, lieu)');
     if (targetHost) targetHost.appendChild(loader.el);
 
@@ -4538,7 +4632,10 @@
       const curBotCtx = getCurrentBotContext();
       const curBotBgs = curBotCtx.isInChat ? await getBotSavedBackgrounds(curBotCtx.botKey) : [];
       botSavedBgsCache = curBotBgs;
-      const savedLocNames = curBotBgs.slice(0, 15).map(b => '"' + String(b.meta?.name || 'Décor') + '"').join(', ');
+      const savedLocNames = curBotBgs.slice(0, 25).map(b =>
+        '"' + String(b.meta?.name || 'Décor') + '"' +
+        (b.meta?.cleanPrompt ? ' [' + String(b.meta.cleanPrompt).slice(0, 75) + ']' : '')
+      ).join(', ');
 
       const fanfic = isFanficMode();
       const fanficRules = fanfic
@@ -4600,6 +4697,7 @@
         addFanficSheets(parsed.new_characters);
         loader.stop();
         loader.el.remove();
+        clearMessageInlineErrors(messageEl || targetHost);
         await illustrateScenes(parsed, mesKey || String(messageEl?.getAttribute('mesid') || Date.now()), targetHost);
         const bg = (Array.isArray(parsed.scenes) ? parsed.scenes : [parsed]).find(sc => sc?.bg_prompt || sc?.bg_reuse) || parsed;
         if (state.settings.autoBackgroundEnabled && (bg.bg_prompt || bg.bg_reuse) && getCurrentBotContext().isInChat) {
@@ -4619,6 +4717,7 @@
       const targetMesKey = mesKey || String(document.querySelector('#chat .mes:last-child')?.getAttribute('mesid') || built.meta.id);
       const rec = await galleryAddImage(chatId, targetMesKey, dataUrl, built.meta);
       loader.stop();
+      clearMessageInlineErrors(messageEl || targetHost);
 
       // If this message already had an image card, update it cleanly with the new version; else replace loader
       const existingCard = targetHost?.querySelector('.op4-inline-wrap[data-op4-key="' + rec.key + '"]');
@@ -4655,10 +4754,12 @@
     } catch (err) {
       loader.stop();
       addDiag('Scène', 'err', err?.message || String(err));
-      const errBox = document.createElement('div');
-      errBox.className = 'op4-inline-error';
-      errBox.textContent = 'Impossible de générer : ' + (err?.message || err) + ' (voir l’onglet Journal).';
+      const errBox = createInlineErrorCard(
+        'Impossible de générer : ' + (err?.message || err) + ' (voir l’onglet Journal).',
+        { msgEl: messageEl, mesKey, rawMesText: messageText }
+      );
       if (loader.el.parentNode) loader.el.replaceWith(errBox);
+      else if (targetHost) targetHost.appendChild(errBox);
       throw err;
     } finally {
       if (mesKey) inFlightMesIds.delete(mesKey);
@@ -4679,6 +4780,7 @@
     const chatId = getCurrentChatId();
     const savedRec = await galleryGetRecord(chatId, mesKey);
     if (savedRec && Array.isArray(savedRec.items) && savedRec.items.length > 0) {
+      clearMessageInlineErrors(msgEl);
       renderInlineImageCardFromRecord(savedRec, imgs[0]);
       for (let i = 1; i < imgs.length; i++) imgs[i].remove();
       return true;
@@ -4722,6 +4824,7 @@
           savePromptRecord(built.meta.id, built.meta);
           const rec = await galleryAddImage(chatId, mesKey, dataUrl, built.meta);
           loader.stop();
+          clearMessageInlineErrors(msgEl);
           renderInlineImageCardFromRecord(rec, loader.el);
           addDiag('Scène', 'ok', 'Illustration inline sauvegardée.');
           if (state.settings.autoBackgroundEnabled && (instruction.bg_prompt || instruction.bg_reuse) && getCurrentBotContext().isInChat) {
@@ -4738,9 +4841,35 @@
         } catch (e) {
           loader.stop();
           addDiag('Scène', 'err', e?.message || String(e));
-          const errBox = document.createElement('div');
-          errBox.className = 'op4-inline-error';
-          errBox.textContent = 'Erreur : ' + (e?.message || e);
+          const errBox = createInlineErrorCard('Erreur : ' + (e?.message || e), {
+            msgEl,
+            mesKey,
+            onRetry: async (box) => {
+              clearMessageInlineErrors(msgEl);
+              if (box.isConnected) box.remove();
+              const rawText = String(getCtx()?.chat?.[mesId]?.mes || msgEl.querySelector('.mes_text')?.textContent || '').trim();
+              if (state.proxyUrl && state.proxyKey && state.proxyModel && rawText) {
+                await illustrateTextMessage(rawText, msgEl, mesKey);
+                return;
+              }
+              const retryLoader = createLoadingCard('Génération NovelAI…', 'Nouvel essai…');
+              msgEl.querySelector('.mes_text')?.appendChild(retryLoader.el);
+              try {
+                const built = buildNovelPayload(instruction);
+                const dataUrl = await enqueueNovelTask(() => sendNovelAIRequest(built.request, built.preciseChars, built.v5));
+                savePromptRecord(built.meta.id, built.meta);
+                const rec = await galleryAddImage(getCurrentChatId(), mesKey, dataUrl, built.meta);
+                retryLoader.stop();
+                renderInlineImageCardFromRecord(rec, retryLoader.el);
+                addDiag('Scène', 'ok', 'Illustration inline sauvegardée.');
+              } catch (retryErr) {
+                retryLoader.stop();
+                addDiag('Scène', 'err', retryErr?.message || String(retryErr));
+                const nextErr = createInlineErrorCard('Erreur : ' + (retryErr?.message || retryErr), { msgEl, mesKey, rawMesText: rawText });
+                if (retryLoader.el.parentNode) retryLoader.el.replaceWith(nextErr);
+              }
+            },
+          });
           loader.el.replaceWith(errBox);
         }
       }
@@ -4827,7 +4956,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.13.1 ===',
+        '=== Rapport Opus Pro 4.13.2 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -4861,7 +4990,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.13.1</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.13.2</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -5239,10 +5368,16 @@
       }
       const lastMsg = chatArr[lastIdx];
       const msgEl = document.querySelector('#chat .mes[mesid="' + lastIdx + '"]');
+      const lastKey = String(lastIdx);
+      processedBgMesIds.delete(lastKey);
       startPanelBusy('Analyse de la scène…');
       uiStatus = null;
       try {
-        await illustrateTextMessage(lastMsg.mes, msgEl, String(lastIdx));
+        const res = await illustrateTextMessage(lastMsg.mes, msgEl, lastKey);
+        if (!res?.bgHandled && state.settings.autoBackgroundEnabled && getCurrentBotContext().isInChat) {
+          processedBgMesIds.add(lastKey);
+          await analyzeAndMaybeUpdateBackground(lastMsg.mes, false).catch(bgErr => addDiag('Décor', 'err', bgErr?.message || String(bgErr)));
+        }
         setStatus('ok', 'Illustration sauvegardée et ajoutée dans le chat !');
       } catch (e) {
         addDiag('Scène', 'err', e.message);
@@ -5733,24 +5868,62 @@
         let bgHandled = processedBgMesIds.has(mesKey);
 
         // 2. Only auto-illustrate if NO inline tag & NO existing image/loader exists on this message
+        let sceneErrored = false;
         const alreadyHasVisual = Boolean(msgEl?.querySelector('.op4-inline-wrap, .op4-inline-loading, img[data-iig-instruction]'));
         if (!handledInline && state.autoIllustrate && !alreadyHasVisual && !inFlightMesIds.has(mesKey)) {
           try {
             const res = await illustrateTextMessage(msg, msgEl, mesKey);
             if (res?.bgHandled) bgHandled = true;
           } catch (err) {
+            sceneErrored = true;
             addDiag('Scène', 'err', err?.message || String(err));
           }
         }
 
-        // 3. Analyze background sequentially AFTER any scene image (prevents concurrent NovelAI 429 & proxy clashes)
-        if (!bgHandled && state.settings.autoBackgroundEnabled && !processedBgMesIds.has(mesKey)) {
+        // 3. Analyze background sequentially AFTER any scene image (skip if scene failed so we don't fire a double 429)
+        if (!sceneErrored && !bgHandled && state.settings.autoBackgroundEnabled && !processedBgMesIds.has(mesKey)) {
           processedBgMesIds.add(mesKey);
           try {
             const bgRes = await analyzeAndMaybeUpdateBackground(msg, false);
-            if (bgRes?.changed) addDiag('Décor', 'ok', 'Décor auto : ' + (bgRes.name || 'Nouveau lieu'));
+            if (bgRes?.changed) addDiag('Décor', 'ok', (bgRes.reused ? 'Décor réutilisé : ' : 'Décor auto : ') + (bgRes.name || 'Nouveau lieu'));
           } catch (err) {
+            processedBgMesIds.delete(mesKey);
             addDiag('Décor', 'err', err?.message || String(err));
+            const mesText = msgEl?.querySelector('.mes_text');
+            if (mesText && !mesText.querySelector('.op4-inline-error')) {
+              const showBgRetryCard = (errMsg) => {
+                const bgErrBox = createInlineErrorCard(
+                  'Impossible de mettre à jour le décor : ' + errMsg + ' (voir l’onglet Journal).',
+                  {
+                    msgEl,
+                    mesKey,
+                    rawMesText: msg,
+                    retryLabel: '↻ Réessayer le décor',
+                    onRetry: async (box) => {
+                      clearMessageInlineErrors(msgEl);
+                      if (box.isConnected) box.remove();
+                      const bgLoader = createLoadingCard('Analyse du décor…', 'Vérification des décors enregistrés…');
+                      mesText.appendChild(bgLoader.el);
+                      try {
+                        const retryBg = await analyzeAndMaybeUpdateBackground(msg, true);
+                        bgLoader.stop();
+                        bgLoader.el.remove();
+                        processedBgMesIds.add(mesKey);
+                        if (retryBg?.changed) addDiag('Décor', 'ok', (retryBg.reused ? 'Décor réutilisé : ' : 'Décor auto : ') + (retryBg.name || 'Nouveau lieu'));
+                      } catch (retryErr) {
+                        bgLoader.stop();
+                        addDiag('Décor', 'err', retryErr?.message || String(retryErr));
+                        const nextErr = showBgRetryCard(retryErr?.message || retryErr);
+                        if (bgLoader.el.parentNode) bgLoader.el.replaceWith(nextErr);
+                        else mesText.appendChild(nextErr);
+                      }
+                    },
+                  }
+                );
+                return bgErrBox;
+              };
+              mesText.appendChild(showBgRetryCard(err?.message || err));
+            }
           }
         }
       });
@@ -5858,7 +6031,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.13.1',
+    version: '4.13.2',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
