@@ -4600,7 +4600,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.8.6 ===',
+        '=== Rapport Opus Pro 4.9.0 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -4631,7 +4631,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.8.6</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.9.0</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -5339,8 +5339,50 @@
     }
   }, 400);
 
+  // -------------------------------------------------------------------------
+  // LIEN AVEC L'EXTENSION TÉLÉPHONE (Phone & PC)
+  // -------------------------------------------------------------------------
+  async function generateForPhone(description, info = {}) {
+    if (!state.enabled) throw new Error('Opus Pro est désactivé.');
+    syncBotAndPersona();
+    const target = info.target || {};
+    const desc = String(target.image || description || '').trim();
+    const from = String(target.from || target.name || '').trim();
+    const roster = getActiveCharactersForCurrentBot()
+      .map(c => '- ' + c.name + ' (' + c.role + ', appearance: "' + String(c.appearanceTags || '').slice(0, 110) + '", defaultOutfit: "' + (c.outfitTags || '') + '")')
+      .join('\n');
+
+    // Sans proxy (ou s'il répond mal), la description sert directement de prompt.
+    let parsed = { prompt: desc, cast: from && findCharacterByName(from) ? [{ name: from }] : [] };
+    try {
+      const res = await callProxyLLM([
+        { role: 'system', content: (state.settings.customPromptRules || '') +
+          '\n\nThis is a PHONE PHOTO, not a story scene. Draw only what the description shows. Put a character in "cast" only if they are visible in the photo.\nACTIVE CHARACTERS:\n' + roster +
+          '\n\nReturn ONLY one valid JSON object: {"prompt":"framing, setting, lighting","aspect_ratio":"2:3","pov":false,"nsfw":false,"cast":[{"name":"ExactName","pose":"","expression":"","outfit":"","x":0.5,"y":0.5}]}' },
+        { role: 'user', content: (from ? 'Sent by: ' + from + '\n' : '') + 'Photo: ' + desc },
+      ]);
+      const match = res.text.match(/\{[\s\S]*\}/);
+      if (match) parsed = JSON.parse(match[0]);
+    } catch (e) {
+      addDiag('Téléphone', 'info', 'Proxy non utilisé : ' + (e?.message || e));
+    }
+
+    const built = buildNovelPayload(parsed);
+    const dataUrl = await enqueueNovelTask(() => sendNovelAIRequest(built.request, built.preciseChars, built.v5));
+    savePromptRecord(built.meta.id, built.meta);
+    await galleryAddImage(info.chatId || getCurrentChatId(), 'phone_' + Date.now(), dataUrl, built.meta);
+    addDiag('Téléphone', 'ok', 'Photo créée pour le téléphone.');
+    return dataUrl;
+  }
+
+  function connectPhone() {
+    globalThis.stPhone?.registerImageProvider?.('opus-pro', 'Opus Pro', generateForPhone);
+  }
+  document.addEventListener('stphone-ready', connectPhone);
+  connectPhone();
+
   globalThis[MODULE_KEY] = {
-    version: '4.8.6',
+    version: '4.9.0',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,

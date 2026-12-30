@@ -7,7 +7,7 @@
   "css": "style.css",
   "author": "mimoletteiomm (refonte inspirée de aceenvw & 0xl0cal)",
   "license": "AGPL-3.0-only",
-  "version": "4.8.6",
+  "version": "4.9.0",
   "homePage": "https://github.com/mimoletteiomm/notsosilly-opus-pro",
   "auto_update": false,
   "description": "Extension SillyTavern en français pour NovelAI Opus : affichage prioritaire (!important) sur #bg1/#bg_custom, récupération des anciens décors sans bot, isolation stricte par bot et diagnostic détaillé."
