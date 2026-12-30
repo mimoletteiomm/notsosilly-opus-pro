@@ -1632,3 +1632,150 @@
   margin-top: 2px;
 }
 
+/* Studio photo de profil (Bots & Personas) */
+.op4-av-sheet {
+  max-width: 560px;
+  width: min(96vw, 560px);
+}
+
+.op4-av-seg-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+@media (max-width: 440px) {
+  .op4-av-seg-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.op4-av-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  border-radius: 10px;
+  background: #141210;
+  border: 1px solid #352e29;
+  gap: 3px;
+}
+
+.op4-av-seg button {
+  min-height: 36px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #bfb5aa;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.op4-av-seg button.active {
+  background: #cf7d61;
+  color: #161210;
+}
+
+.op4-av-target-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.op4-av-target-row .op4-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.op4-av-cur-thumb {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid #443b33;
+  background: #141210;
+  flex-shrink: 0;
+}
+
+.op4-av-cur-empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #8f8579;
+  font-weight: 700;
+}
+
+.op4-av-prefix-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid #3a332d;
+  background: #181512;
+}
+
+.op4-av-details {
+  border-radius: 8px;
+  border: 1px solid #332d27;
+  background: #141210;
+  padding: 7px 9px;
+}
+
+.op4-av-details summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: #d9cdc1;
+  user-select: none;
+}
+
+.op4-av-details-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.op4-av-final-pre {
+  margin: 0;
+  padding: 8px;
+  border-radius: 7px;
+  background: #0f0d0c;
+  border: 1px solid #2d2722;
+  color: #d8cdc2;
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.op4-av-preview-box {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(207, 125, 97, 0.45);
+  background: #141210;
+}
+
+.op4-av-preview-img {
+  width: 100%;
+  max-height: 46dvh;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #0e0c0b;
+  border: 1px solid #2e2924;
+  cursor: zoom-in;
+}
+
+.op4-av-apply-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+

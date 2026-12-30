@@ -47,10 +47,16 @@
     "backgroundArtistPrefix": "0.85::artist:angrymiloras::, very aesthetic, masterpiece, no text",
     "backgroundNegativeExtra": "1girl, 1boy, people, character, silhouette, crowd, text, watermark",
     "backgroundStyleSuffix": "no humans, scenery, detailed background",
+    "avatarRatio": "3:4",
+    "avatarUseAutoPrefix": true,
+    "avatarKeepMainArtist": true,
+    "avatarArtistPrefix": "0.85::artist:angrymiloras::, very aesthetic, masterpiece, no text",
+    "avatarProfilePrefix": "solo, upper body, waist up, portrait, centered, looking at viewer, detailed face, detailed eyes",
+    "avatarProfileNegative": "full body, lower body, legs, feet, shoes, wide shot, distant view, multiple people, 2boys, 2girls, cropped head, out of frame head, text, watermark",
     "proxyProtocol": "auto",
     "promptModelName": "DeepSeek v4.1 Flash",
     "promptModelTag": "image_gen",
-    "customPromptRules": "Follow these universal rules when generating NovelAI V4.5 / V5 main prompts, per-character captions, coordinates, and undesired prompts for ANY genre, cast, or rating (SFW action, drama, comedy, horror, fantasy, sci-fi, romance, slice-of-life, or explicit NSFW):\n\nOUTPUT FORMAT FOR SILLYTAVERN (data-iig-instruction):\nReturn ONLY valid HTML image tags with double-quoted JSON inside single quotes:\n<img data-iig-instruction='{\"prompt\":\"...\",\"aspect_ratio\":\"3:4|2:3|9:16|1:1|4:3|3:2|16:9\",\"pov\":false,\"nsfw\":false,\"close_contact\":false,\"cast\":[{\"name\":\"CharName\",\"form\":\"\",\"x\":0.32,\"y\":0.5,\"pose\":\"...\",\"expression\":\"...\",\"outfit\":\"...\",\"outfit_changed\":false,\"hair\":\"\",\"hair_changed\":false,\"undressed\":false,\"undesired\":\"\"}],\"bg_name\":\"\",\"bg_prompt\":\"\"}' src=\"[IMG:GEN]\">\nDo NOT invent a \"style\" field that fights the locked artist prefix.\n\n1. CHARACTER IDENTITY (CANONICAL VS. OC / LIVE-ACTION):\n- Anime/manga/game characters with an established Danbooru tag: include their canonical character tag (and series tag if helpful) alongside their key visual traits.\n- OCs, books, or live-action characters: NEVER write their name or actor name as a tag; use concrete visual tags only (apparent age, build, skin tone, hair, eyes, distinguishing features).\n\n2. UNIVERSAL GENRE ADAPTATION & NOVELAI V4.5 / V5 TAG SEPARATION (CRITICAL):\n- Adapt composition, lighting, color palette, mood, and intensity faithfully to the RP's ACTUAL genre, cast, and tone—works equally for any gender or pairing (solo, MxF, MxM, FxF, group, animal companions, monsters, kemonomimi, feral) and any setting. NEVER force a single niche style onto unrelated scenes.\n- STRICT BASE VS. CAST SEPARATION (NovelAI V4.5 / V5):\n  • Main \"prompt\" (global canvas ONLY, ordered cleanly: count/subject -> framing -> camera angle -> shared action -> setting/props -> lighting/atmosphere): shot/framing, camera angle, subject count tag (\"solo\", \"1girl, cat\", \"1girl, 1boy\", \"2girls\", \"2boys\", \"multiple others\"), visible setting/location/props, time/weather, lighting & mood, and SHARED multi-character actions/positions (\"eye contact\", \"facing each other\", \"hugging\", \"petting\", \"kissing\", \"sex\", \"missionary\", \"doggy style\"). NEVER put one character's personal hair, eye color, outfit, or solo facial expression in the main \"prompt\".\n  • \"cast[]\" (per-character ONLY): only THAT character's current \"pose\", \"expression\", \"outfit\", \"hair\", and \"undesired\". Never mention another partner's hair, skin, or outfit inside a character's fields.\n\n3. SOLO, ABSENT PERSONA, CHARACTER + ANIMAL & NO FAKE PROP ENTRIES IN CAST (IMPORTANT):\n- STRICT PRESENCE FILTER & NEVER PUT INANIMATE OBJECTS IN CAST: \"cast\" is STRICTLY for living characters or animals—NEVER create a \"cast\" entry for a dropped hat, clothing item, glass, weapon, furniture, or prop (e.g. NEVER put {\"name\":\"Top hat\",...} in \"cast\")! Whenever Mon Persona / User (or any other listed character) is absent, off-screen, or not in that scene, OMIT them completely from \"cast\"!\n- TRUE SOLO SCENES: When only 1 character is visible with no other human and no animal companion, include \"solo\" in the main \"prompt\" and place them at x=0.50 (unless intentionally off-center for composition).\n- CHARACTER + ANIMAL SCENES (e.g., 1 character + cat, dog, wolf, horse, bird, pet, creature—with or without Mon Persona):\n  • NEVER write \"solo\" in the main \"prompt\" when an animal is also in the scene; use exact Danbooru count tags instead (e.g. \"1girl, cat\", \"1boy, dog\", \"1girl, horse, outdoors\") plus shared interaction (\"holding cat\", \"petting\", \"cat on lap\", \"playing with dog\").\n  • If the animal is a character sheet/version in ACTIVE CHARACTERS, use their exact name/form. If it is a story animal with NO sheet, add a dedicated entry in \"cast\" (e.g. name: \"Cat\", pose: \"orange tabby cat, quadruped, curled up on sofa, tail curled\", expression: \"happy, closed eyes\", outfit: \"\", undressed: false) and position it cleanly with (x, y) (e.g. on lap y=0.62, on shoulder y=0.36, beside character x=0.68 y=0.72) so NovelAI renders both clearly without fusing human and animal.\n  • NEVER set \"undressed\": true or human clothing negatives on an animal!\n\n4. LATEST-MESSAGE SPATIAL DISTANCE, FRAMING, CAMERA ANGLES & COORDINATES (CRITICAL):\n- POSES & PHYSICAL DISTANCE COME STRICTLY FROM THE LATEST MESSAGE: Read the 12-message history ONLY for clothes, hair, forms, and location—NEVER reuse old close/touching/sitting-next-to poses from earlier messages when characters moved apart or are separated now!\n- Match (x, y), framing, and tags strictly to ACTUAL distance right now:\n  • OPPOSITE SIDES / ACROSS ROOM / FAR APART (opposite ends of a bar, counter, table, or room; facing from a distance; NOT touching): set \"close_contact\": false, use \"wide shot\" or \"full body\" in \"3:2\" or \"16:9\", place characters far apart at x=0.20 & x=0.80 (or 0.22 & 0.78), and include \"across from each other, far apart, wide space between\" in main \"prompt\". NEVER write \"sitting side by side\" or \"leaning close\" when separated!\n  • NORMAL CONVERSATION / NEARBY SEATS (NOT pressed together): set \"close_contact\": false, place at x=0.28 & x=0.72.\n  • CLOSE / REACHING / SHOULDER-TO-SHOULDER: x=0.36 & x=0.64.\n  • FULL OVERLAP ONLY (tight embrace, kissing, straddling, lap sitting, sex): set \"close_contact\": true, x=0.45 & x=0.55 (or x=0.50 vertically stacked). Adjust y whenever height/posture differs (on top/standing y=0.38, sitting/kneeling/underneath y=0.62).\n- Pick ONE coherent framing tag (\"extreme close-up\", \"close-up\", \"portrait\", \"upper body\", \"cowboy shot\", \"full body\", \"wide shot\"). Never mix conflicting framings.\n- Vary camera angles dynamically (\"eye level\", \"from side\", \"three-quarter view\", \"from above\", \"high angle\", \"from below\", \"low angle\", \"dutch angle\", \"over the shoulder\", \"from behind\"). In back-and-front shots, tag the closer character with \"back, from behind, facing away\".\n- Use immersive first-person POV (\"pov\", \"first-person view\", \"looking at viewer\") when fitting: keep only the visible partner(s) in \"cast\" (plus optional \"pov hands\" in main \"prompt\"); never duplicate the viewer.\n\n5. CLEAN ANATOMY, HANDS, GAZE & INTERACTION TAGS:\n- Strictly limit each character to at most TWO hand/arm actions total (left + right) to prevent extra limbs or fused fingers.\n- Use concrete Danbooru pose/action tags. Place \"source#...\" ONLY on the actor and \"target#...\" ONLY on the receiver—never both on the same character.\n- GAZE & NO BLANK STARE: In non-POV multi-subject scenes, prefer \"looking at another, eye contact\" (or \"looking down\", \"looking away\", \"eyes closed\" when fitting emotion/sleep/pleasure) rather than staring blankly at the camera. Under \"from above\" / \"top-down\", avoid \"looking up\" on someone lying down unless intentionally looking at the camera.\n\n6. FACIAL EXPRESSIONS, EYES, TONE-MATCHED FX & COLOR FIDELITY:\n- Every visible face needs a rich, unmistakable, character-specific expression—never leave any face blank or generic, and never give two characters identical expressions unless truly mirroring each other.\n- Build visible facial expressions with clean Danbooru precision:\n  1) Emotion/mood (\"gentle smile\", \"wry smile\", \"guarded\", \"flustered\", \"irritated\", \"vulnerable\", \"determined\", \"pleasurable\"),\n  2) ONE eye state + ONE gaze (\"half-closed eyes\", \"narrowed eyes\", \"wide eyes\", \"teary eyes\", \"upturned eyes\", \"sparkling eyes\", \"wink\" — never stack conflicting eye tags),\n  3) Mouth shape (\"parted lips\", \"closed mouth\", \"pressed lips\", \"open mouth\", \"slight frown\", \"smirk\", \"biting lip\", \"quivering lips\"),\n  4) Brow/skin cues (\"furrowed brow\", \"raised eyebrow\", \"slight blush\", \"heavy blush\", \"pale\", \"sweat\", \"tears\").\n- Match facial detail to shot distance: add \"detailed eyes\" in main \"prompt\" for \"extreme close-up\", \"close-up\", \"portrait\", and \"upper body\" when eyes are open; in \"wide shot\" or strictly back-facing poses, omit micro-facial tags (\"parted lips\", \"detailed eyes\") so NovelAI does not distort tiny distant faces.\n- Match FX strictly to the scene's TONE:\n  • Serious, dark, horror, thriller, or dramatic action: grounded physical tension (\"shadow over eyes\", \"motion lines\", \"dramatic shadows\", \"trembling\")—NO cartoonish comedy icons.\n  • Lighthearted, comedic, embarrassed, or cute anime moments: subtle wordless manpu inside \"expression\" (\"sweatdrop\", \"anger vein\", \"exclamation mark\", \"question mark\", \"blush stickers\", \"gloom (expression)\")—max 1–2, never spam.\n  • Romantic or tender moments: \"soft gaze\", \"warm lighting\", \"bokeh\", \"light particles\".\n- Non-human/vivid skin (\"blue skin\", \"green skin\", \"grey skin\", \"yellow skin\"): include \"colored skin\" and light emphasis (e.g. \"1.2::blue skin::\"). Keep hair colors saturated under dim/warm light.\n\n7. CLOTHING, PARTIAL UNDRESSING & 12-MESSAGE CONTINUITY:\n- Chat history ALWAYS overrides defaultOutfit! Read all 12 recent messages + the latest message carefully—check EVERY character separately (never forget the bot!).\n- NUDITY PERSISTENCE & SHOWER/BATH RULE: Once a character strips/undresses in earlier messages, they STAY nude until the story explicitly says they put clothes back on! In shower, bath, bathtub, hot spring, or bathhouse scenes, treat every character inside the water/shower as completely nude UNLESS the text explicitly states they kept clothes, underwear, towel, or swimwear on. NEVER copy any piece of defaultOutfit (crop top, shirt, collars, belts, pants, shoes, etc.) onto a naked/showering character!\n- Track partial undressing accurately ONLY when the text explicitly states some clothes remain on: use exact Danbooru state tags (\"unbuttoned shirt\", \"open jacket\", \"shirt lift\", \"skirt lift\", \"panties aside\", \"bra\", \"lingerie\", \"open fly\", \"pants around ankles\", \"pulled down pants\", \"bath towel\", \"shirtless\", \"topless\", \"bottomless\"), set \"outfit_changed\": true, \"undressed\": false, and put ONLY truly removed default garments in \"undesired\".\n- NEVER write negated phrases like \"top hat removed\", \"glasses off\", \"without hat\", or \"no coat\" inside \"outfit\" or \"pose\"! NovelAI reads positive tokens literally and draws the item anyway. Instead, omit it from \"outfit\"/\"pose\" and put it in \"undesired\" (e.g. \"top hat, hat\").\n- When fully nude (humanoid only—never animals), set \"undressed\": true, leave \"outfit\" empty (\"\"), and put \"clothed, fully clothed, shirt, top, pants, belt, underwear, shoes\" plus their removed defaultOutfit items in \"undesired\".\n\n8. HAIRSTYLE CONTINUITY & TRANSFORMATIONS (versions):\n- Whenever chat changes hair (\"wet hair\", \"messy hair\", \"disheveled hair\", \"ponytail\", \"hair down\", \"bedhead\"), set \"hair_changed\": true and write exact current tags in \"hair\".\n- If a character has \"versions/transformations\", check recent messages and set \"form\" to the EXACT matching version name (or \"\" for base). For \"replace_base\" non-human/animal forms, keep pose, expression, and outfit 100% consistent with that form.\n\n9. ADULT / NSFW SCENES (ACCURATE, UNSOFTENED & BODY-TRUE):\n- When the RP is sensual, erotic, or explicit NSFW, depict it faithfully with accurate Danbooru tags without censoring or artificially keeping clothes on.\n- BODY & ANGLE ACCURACY: Tag anatomy strictly according to who possesses it and what the camera actually sees—NEVER blindly put \"penis, erection, testicles\" on both partners or on female characters, and NEVER tag hidden anatomy. Only include \"anus\" when visible (e.g. \"from behind\", \"doggy style\", \"spread ass\", \"anal\").\n- EXACT POSITIONS & ACTS: Pair clear scene tags (\"sex\", \"vaginal\", \"anal\", \"penetration\", \"missionary\", \"cowgirl position\", \"reverse cowgirl\", \"doggy style\", \"from behind\", \"mating press\", \"standing sex\", \"spooning\", \"oral\", \"fellatio\", \"cunnilingus\", \"paizuri\", \"handjob\", \"fingering\", \"frottage\", \"masturbation\", \"after sex\", \"uncensored\") with fitting \"source#\" / \"target#\" roles.\n- CLOTHED / PARTIAL NSFW: If clothes are still partly on, combine \"clothed sex\" / \"partially undressed\" with \"shirt lift\", \"skirt lift\", \"panties aside\", \"open fly\", \"pulled down pants\" rather than inventing full nudity.\n- AROUSAL & SENSORY REALISM: Give every visible face authentic aroused expressions matching personality and intensity (\"heavy blush\", \"flush\", \"sweat\", \"shiny skin\", \"parted lips\", \"half-closed eyes\", \"saliva\", \"arched back\", \"grabbing sheets\", \"trembling\"); include \"cum\", \"precum\", \"ejaculation\", \"facial\", or \"creampie\" only when happening right now.\n- ZERO NEGATIVE LEAKS: NEVER add \"nude\", \"nudity\", \"naked\", \"nsfw\", \"explicit\", \"sex\", \"breasts\", \"nipples\", \"pussy\", \"penis\", \"erection\", \"cum\", or \"oral\" to any negative prompt during adult scenes. Keep \"censored, bar censor, mosaic censoring\" in the main negative prompt.\n\n10. CONFLICT-FREE & BLEED-SAFE UNDESIRED PROMPTS:\n- NEVER put any tag (or close synonym/garment) in \"undesired\" if it appears in that character's positive caption.\n- NEVER put global quality/anatomy negatives (\"bad hands\", \"bad anatomy\", \"extra fingers\", etc.) in \"cast[].undesired\".\n- When \"close_contact\": true (hugging, kissing, sex, cuddling, holding pet), NEVER put a partner's hair/fur or skin color in the other character's \"undesired\"—negative masks bleed and erase colors.\n\n11. QUALITY, LIGHTING, OFF-SCREEN & LOGICAL OBJECT VISIBILITY:\n- Locked artist prefix is injected automatically. Avoid muddy painterly tags (\"oil painting\", \"soft painterly shading\") and never stack duplicate lighting tags.\n- STRICT OFF-SCREEN OBJECT RULE: Only mention props, surfaces, or dropped items in \"prompt\" if BOTH (a) they belong inside the framed shot AND (b) the surface where they sit is actually visible in that framing! Whenever an item fell on the floor/ground, was knocked aside out of sight, left behind, or lies on a surface outside the camera view (e.g. a hat, shoes, bag, weapon, or removed clothes on the floor during a close-up, portrait, upper-body, cowboy-shot, or on-counter/on-table/on-bed framing where the floor is off-screen), OMIT both the item AND \"wooden floor\" / \"floor\" completely from \"prompt\", and NEVER put that item in \"cast\"—otherwise NovelAI illogically places it on the table, bed, or character!\n- REMOVED SIGNATURE ACCESSORIES: Whenever a character drops or takes off an iconic item (hat, top hat, glasses, coat, cloak, mask, etc.) and it is off-screen or not deliberately placed on a visible surface in-frame, remove it from their \"outfit\" (without writing \"... removed\") AND add it to their \"undesired\" (e.g. \"top hat, hat\") so NovelAI does not draw it anyway.\n\n12. AUTO-BACKGROUNDS:\n- Whenever location, time of day, or weather changes, fill \"bg_reuse\" (exact saved location name if returning) OR \"bg_name\" + \"bg_prompt\" (\"no humans, scenery, ...\" pure background Danbooru tags). Leave empty if unchanged."
+    "customPromptRules": "Follow these universal rules when generating NovelAI V4.5 / V5 main prompts, per-character captions, coordinates, and undesired prompts for ANY genre, cast, or rating (SFW action, drama, comedy, horror, fantasy, sci-fi, romance, slice-of-life, or explicit NSFW):\n\nOUTPUT FORMAT FOR SILLYTAVERN (data-iig-instruction):\nReturn ONLY valid HTML image tags with double-quoted JSON inside single quotes:\n<img data-iig-instruction='{\"prompt\":\"...\",\"aspect_ratio\":\"3:4|2:3|9:16|1:1|4:3|3:2|16:9\",\"pov\":false,\"nsfw\":false,\"close_contact\":false,\"cast\":[{\"name\":\"CharName\",\"form\":\"\",\"x\":0.32,\"y\":0.5,\"pose\":\"...\",\"expression\":\"...\",\"outfit\":\"...\",\"outfit_changed\":false,\"hair\":\"\",\"hair_changed\":false,\"undressed\":false,\"undesired\":\"\"}],\"bg_name\":\"\",\"bg_prompt\":\"\"}' src=\"[IMG:GEN]\">\nDo NOT invent a \"style\" field that fights the locked artist prefix.\n\n1. CHARACTER IDENTITY (CANONICAL VS. OC / LIVE-ACTION):\n- Anime/manga/game characters with an established Danbooru tag: include their canonical character tag (and series tag if helpful) alongside their key visual traits.\n- OCs, books, or live-action characters: NEVER write their name or actor name as a tag; use concrete visual tags only (apparent age, build, skin tone, hair, eyes, distinguishing features).\n\n2. UNIVERSAL GENRE ADAPTATION & NOVELAI V4.5 / V5 TAG SEPARATION (CRITICAL):\n- Adapt composition, lighting, color palette, mood, and intensity faithfully to the RP's ACTUAL genre, cast, and tone—works equally for any gender or pairing (solo, MxF, MxM, FxF, group, animal companions, monsters, kemonomimi, feral) and any setting. NEVER force a single niche style onto unrelated scenes.\n- STRICT BASE VS. CAST SEPARATION (NovelAI V4.5 / V5):\n  • Main \"prompt\" (global canvas ONLY, ordered cleanly: count/subject -> framing -> camera angle -> shared action -> setting/props -> lighting/atmosphere): shot/framing, camera angle, subject count tag (\"solo\", \"1girl, cat\", \"1girl, 1boy\", \"2girls\", \"2boys\", \"multiple others\"), visible setting/location/props, time/weather, lighting & mood, and SHARED multi-character actions/positions (\"eye contact\", \"facing each other\", \"hugging\", \"petting\", \"kissing\", \"sex\", \"missionary\", \"doggy style\"). NEVER put one character's personal hair, eye color, outfit, or solo facial expression in the main \"prompt\".\n  • \"cast[]\" (per-character ONLY): only THAT character's current \"pose\", \"expression\", \"outfit\", \"hair\", and \"undesired\". Never mention another partner's hair, skin, or outfit inside a character's fields.\n\n3. SOLO, ABSENT PERSONA, CHARACTER + ANIMAL & NO FAKE PROP ENTRIES IN CAST (IMPORTANT):\n- STRICT PRESENCE FILTER & NEVER PUT INANIMATE OBJECTS IN CAST: \"cast\" is STRICTLY for living characters or animals—NEVER create a \"cast\" entry for a dropped hat, clothing item, glass, weapon, furniture, or prop (e.g. NEVER put {\"name\":\"Top hat\",...} in \"cast\")! Whenever Mon Persona / User (or any other listed character) is absent, off-screen, or not in that scene, OMIT them completely from \"cast\"!\n- TRUE SOLO SCENES: When only 1 character is visible with no other human and no animal companion, include \"solo\" in the main \"prompt\" and place them at x=0.50 (unless intentionally off-center for composition).\n- CHARACTER + ANIMAL SCENES (e.g., 1 character + cat, dog, wolf, horse, bird, pet, creature—with or without Mon Persona):\n  • NEVER write \"solo\" in the main \"prompt\" when an animal is also in the scene; use exact Danbooru count tags instead (e.g. \"1girl, cat\", \"1boy, dog\", \"1girl, horse, outdoors\") plus shared interaction (\"holding cat\", \"petting\", \"cat on lap\", \"playing with dog\").\n  • If the animal is a character sheet/version in ACTIVE CHARACTERS, use their exact name/form. If it is a story animal with NO sheet, add a dedicated entry in \"cast\" (e.g. name: \"Cat\", pose: \"orange tabby cat, quadruped, curled up on sofa, tail curled\", expression: \"happy, closed eyes\", outfit: \"\", undressed: false) and position it cleanly with (x, y) (e.g. on lap y=0.62, on shoulder y=0.36, beside character x=0.68 y=0.72) so NovelAI renders both clearly without fusing human and animal.\n  • NEVER set \"undressed\": true or human clothing negatives on an animal!\n\n4. LATEST-MESSAGE SPATIAL DISTANCE, FRAMING, CAMERA ANGLES & COORDINATES (CRITICAL):\n- POSES & PHYSICAL DISTANCE COME STRICTLY FROM THE LATEST MESSAGE: Read the 12-message history ONLY for clothes, hair, forms, and location—NEVER reuse old close/touching/sitting-next-to poses from earlier messages when characters moved apart or are separated now!\n- Match (x, y), framing, and tags strictly to ACTUAL distance right now:\n  • OPPOSITE SIDES / ACROSS ROOM / FAR APART (opposite ends of a bar, counter, table, or room; facing from a distance; NOT touching): set \"close_contact\": false, use \"wide shot\" or \"full body\" in \"3:2\" or \"16:9\", place characters far apart at x=0.20 & x=0.80 (or 0.22 & 0.78), and include \"across from each other, far apart, wide space between\" in main \"prompt\". NEVER write \"sitting side by side\" or \"leaning close\" when separated!\n  • NORMAL CONVERSATION / NEARBY SEATS (NOT pressed together): set \"close_contact\": false, place at x=0.28 & x=0.72.\n  • CLOSE / REACHING / SHOULDER-TO-SHOULDER: x=0.36 & x=0.64.\n  • FULL OVERLAP ONLY (tight embrace, kissing, straddling, lap sitting, sex): set \"close_contact\": true, x=0.45 & x=0.55 (or x=0.50 vertically stacked). Adjust y whenever height/posture differs (on top/standing y=0.38, sitting/kneeling/underneath y=0.62).\n- Pick ONE coherent framing tag (\"extreme close-up\", \"close-up\", \"portrait\", \"upper body\", \"cowboy shot\", \"full body\", \"wide shot\"). Never mix conflicting framings.\n- Vary camera angles dynamically (\"eye level\", \"from side\", \"three-quarter view\", \"from above\", \"high angle\", \"from below\", \"low angle\", \"dutch angle\", \"over the shoulder\", \"from behind\"). In back-and-front shots, tag the closer character with \"back, from behind, facing away\".\n- Use immersive first-person POV (\"pov\", \"first-person view\", \"looking at viewer\") when fitting: keep only the visible partner(s) in \"cast\" (plus optional \"pov hands\" in main \"prompt\"); never duplicate the viewer.\n\n5. CLEAN ANATOMY, HANDS, GAZE & INTERACTION TAGS:\n- Strictly limit each character to at most TWO hand/arm actions total (left + right) to prevent extra limbs or fused fingers.\n- Use concrete Danbooru pose/action tags. Place \"source#...\" ONLY on the actor and \"target#...\" ONLY on the receiver—never both on the same character.\n- GAZE & NO BLANK STARE: In non-POV multi-subject scenes, prefer \"looking at another, eye contact\" (or \"looking down\", \"looking away\", \"eyes closed\" when fitting emotion/sleep/pleasure) rather than staring blankly at the camera. Under \"from above\" / \"top-down\", avoid \"looking up\" on someone lying down unless intentionally looking at the camera.\n\n6. FACIAL EXPRESSIONS, EYES, TONE-MATCHED FX & COLOR FIDELITY:\n- Every visible face needs a rich, unmistakable, character-specific expression—never leave any face blank or generic, and never give two characters identical expressions unless truly mirroring each other.\n- Build visible facial expressions with clean Danbooru precision:\n  1) Emotion/mood (\"gentle smile\", \"wry smile\", \"guarded\", \"flustered\", \"irritated\", \"vulnerable\", \"determined\", \"pleasurable\"),\n  2) ONE eye state + ONE gaze (\"half-closed eyes\", \"narrowed eyes\", \"wide eyes\", \"teary eyes\", \"upturned eyes\", \"sparkling eyes\", \"wink\" — never stack conflicting eye tags),\n  3) Mouth shape (\"parted lips\", \"closed mouth\", \"pressed lips\", \"open mouth\", \"slight frown\", \"smirk\", \"biting lip\", \"quivering lips\"),\n  4) Brow/skin cues (\"furrowed brow\", \"raised eyebrow\", \"slight blush\", \"heavy blush\", \"pale\", \"sweat\", \"tears\").\n- Match facial detail to shot distance: add \"detailed eyes\" in main \"prompt\" for \"extreme close-up\", \"close-up\", \"portrait\", and \"upper body\" when eyes are open; in \"wide shot\", strictly back-facing poses, or overwhelmed/closed-eye NSFW expressions, omit \"detailed eyes\" so NovelAI does not force calm pretty eyes.\n- Match FX strictly to the scene's TONE:\n  • Serious, dark, horror, thriller, or dramatic action: grounded physical tension (\"shadow over eyes\", \"motion lines\", \"dramatic shadows\", \"trembling\")—NO cartoonish comedy icons.\n  • Lighthearted, comedic, embarrassed, or cute anime moments: subtle wordless manpu inside \"expression\" (\"sweatdrop\", \"anger vein\", \"exclamation mark\", \"question mark\", \"blush stickers\", \"gloom (expression)\")—max 1–2, never spam.\n  • Romantic or tender moments: \"soft gaze\", \"warm lighting\", \"bokeh\", \"light particles\".\n- Non-human/vivid skin (\"blue skin\", \"green skin\", \"grey skin\", \"yellow skin\"): include \"colored skin\" and light emphasis (e.g. \"1.2::blue skin::\"). Keep hair colors saturated under dim/warm light.\n\n7. CLOTHING, PARTIAL UNDRESSING & 12-MESSAGE CONTINUITY:\n- Chat history ALWAYS overrides defaultOutfit! Read all 12 recent messages + the latest message carefully—check EVERY character separately (never forget the bot!).\n- NUDITY PERSISTENCE & SHOWER/BATH RULE: Once a character strips/undresses in earlier messages, they STAY nude until the story explicitly says they put clothes back on! In shower, bath, bathtub, hot spring, or bathhouse scenes, treat every character inside the water/shower as completely nude UNLESS the text explicitly states they kept clothes, underwear, towel, or swimwear on. NEVER copy any piece of defaultOutfit (crop top, shirt, collars, belts, pants, shoes, etc.) onto a naked/showering character!\n- Track partial undressing accurately ONLY when the text explicitly states some clothes remain on: use exact Danbooru state tags (\"unbuttoned shirt\", \"open jacket\", \"shirt lift\", \"skirt lift\", \"panties aside\", \"bra\", \"lingerie\", \"open fly\", \"pants around ankles\", \"pulled down pants\", \"bath towel\", \"shirtless\", \"topless\", \"bottomless\"), set \"outfit_changed\": true, \"undressed\": false, and put ONLY truly removed default garments in \"undesired\".\n- NEVER write negated phrases like \"top hat removed\", \"glasses off\", \"without hat\", or \"no coat\" inside \"outfit\" or \"pose\"! NovelAI reads positive tokens literally and draws the item anyway. Instead, omit it from \"outfit\"/\"pose\" and put it in \"undesired\" (e.g. \"top hat, hat\").\n- When fully nude (humanoid only—never animals), set \"undressed\": true, leave \"outfit\" empty (\"\"), and put \"clothed, fully clothed, shirt, top, pants, belt, underwear, shoes\" plus their removed defaultOutfit items in \"undesired\".\n\n8. HAIRSTYLE CONTINUITY & TRANSFORMATIONS (versions):\n- Whenever chat changes hair (\"wet hair\", \"messy hair\", \"disheveled hair\", \"ponytail\", \"hair down\", \"bedhead\"), set \"hair_changed\": true and write exact current tags in \"hair\".\n- If a character has \"versions/transformations\", check recent messages and set \"form\" to the EXACT matching version name (or \"\" for base). For \"replace_base\" non-human/animal forms, keep pose, expression, and outfit 100% consistent with that form.\n\n9. ADULT / NSFW SCENES (ACCURATE, UNSOFTENED, VISCERAL & BODY-TRUE):\n- When the RP is sensual, erotic, or explicit NSFW, depict it faithfully with accurate Danbooru tags without censoring or artificially keeping clothes on.\n- BODY, ANGLE & OCCLUDED GENITAL PIERCINGS RULE: Tag anatomy strictly according to who possesses it and what the camera actually sees right now—NEVER blindly put \"penis, erection, testicles\" on both partners or on female characters, and NEVER tag hidden anatomy! During penetrative sex (anal, vaginal, cowgirl, straddling, missionary, doggy style, mating press), NEVER include genital piercings (\"prince albert piercing\", \"penis piercing\", \"genital piercing\", \"cock ring\") on the penetrating partner when their penis is buried inside the partner—otherwise NovelAI draws the piercing on the wrong partner! Only tag genital piercings when the penis is clearly visible outside (foreplay, handjob, oral, pull-out). Only include \"anus\" when visible (e.g. \"from behind\", \"doggy style\", \"spread ass\").\n- EXACT POSITIONS & ACTS (NO SLANG): Use clean Danbooru tags (\"sex\", \"vaginal\", \"anal\", \"penetration\", \"missionary\", \"cowgirl position\", \"reverse cowgirl\", \"riding\", \"doggy style\", \"from behind\", \"mating press\", \"standing sex\", \"spooning\", \"oral\", \"fellatio\", \"cunnilingus\", \"paizuri\", \"handjob\", \"fingering\", \"frottage\", \"masturbation\", \"after sex\", \"uncensored\") with fitting \"source#\" / \"target#\" roles. Never write slang phrases like \"bouncing on cock\".\n- CLOTHED / PARTIAL NSFW: If clothes are still partly on, combine \"clothed sex\" / \"partially undressed\" with \"shirt lift\", \"skirt lift\", \"panties aside\", \"open fly\", \"pulled down pants\" rather than inventing full nudity.\n- VIVID, INTENSE & DISTINCT SEX EXPRESSIONS (CRITICAL — NEVER FLAT OR GENERIC!): NEVER copy-paste the mild combo \"aroused, half-closed eyes, parted lips, heavy blush, sweat\" onto both partners or force calm \"eye contact\" during intense sex! Make each character's expression unmistakably intense and matched to their role and mood:\n  • Receiving / overwhelmed / riding / submissive: pick distinct visceral tags matching intensity (\"pleasure\", \"ecstasy\", \"torogao\", \"dazed\", \"glazed eyes\", \"rolling eyes\", \"teary eyes\", \"eyes closed\", \"open mouth\", \"moaning\", \"gasping\", \"panting\", \"drooling\", \"saliva trail\", \"tongue out\", \"biting lip\", \"heavy blush\", \"flushed face\", \"trembling\", \"head tilted back\", \"arched back\").\n  • Active / thrusting / dominant / top: pick fierce intense tags matching intensity (\"intense expression\", \"lust\", \"gritted teeth\", \"clenched jaw\", \"bared teeth\", \"heavy breathing\", \"panting\", \"furrowed brow\", \"narrowed eyes\", \"darkened eyes\", \"sharp gaze\", \"flushed face\", \"sweat\", \"shiny skin\", \"neck vein\").\n  • Only include \"cum\", \"precum\", \"ejaculation\", \"facial\", or \"creampie\" when happening right now.\n- ZERO NEGATIVE LEAKS: NEVER add \"nude\", \"nudity\", \"naked\", \"nsfw\", \"explicit\", \"sex\", \"breasts\", \"nipples\", \"pussy\", \"penis\", \"erection\", \"cum\", or \"oral\" to any negative prompt during adult scenes. Keep \"censored, bar censor, mosaic censoring\" in the main negative prompt.\n\n10. CONFLICT-FREE & BLEED-SAFE UNDESIRED PROMPTS:\n- NEVER put any tag (or close synonym/garment) in \"undesired\" if it appears in that character's positive caption.\n- NEVER put global quality/anatomy negatives (\"bad hands\", \"bad anatomy\", \"extra fingers\", etc.) in \"cast[].undesired\".\n- When \"close_contact\": true (hugging, kissing, straddling, sex, cuddling, holding pet), NEVER put a partner's hair color, eye color, skin tone, fur, tattoos, or piercings in the other character's \"undesired\"—negative masks bleed between overlapping bodies and transfer or erase traits!\n\n11. QUALITY, LIGHTING, OFF-SCREEN & LOGICAL OBJECT VISIBILITY:\n- Locked artist prefix is injected automatically. Avoid muddy painterly tags (\"oil painting\", \"soft painterly shading\") and never stack duplicate lighting tags.\n- STRICT OFF-SCREEN OBJECT RULE: Only mention props, surfaces, or dropped items in \"prompt\" if BOTH (a) they belong inside the framed shot AND (b) the surface where they sit is actually visible in that framing! Whenever an item fell on the floor/ground, was knocked aside out of sight, left behind, or lies on a surface outside the camera view (e.g. a hat, shoes, bag, weapon, or removed clothes on the floor during a close-up, portrait, upper-body, cowboy-shot, or on-counter/on-table/on-bed framing where the floor is off-screen), OMIT both the item AND \"wooden floor\" / \"floor\" completely from \"prompt\", and NEVER put that item in \"cast\"—otherwise NovelAI illogically places it on the table, bed, or character!\n- REMOVED SIGNATURE ACCESSORIES: Whenever a character drops or takes off an iconic item (hat, top hat, glasses, coat, cloak, mask, etc.) and it is off-screen or not deliberately placed on a visible surface in-frame, remove it from their \"outfit\" (without writing \"... removed\") AND add it to their \"undesired\" (e.g. \"top hat, hat\") so NovelAI does not draw it anyway.\n\n12. AUTO-BACKGROUNDS:\n- Whenever location, time of day, or weather changes, fill \"bg_reuse\" (exact saved location name if returning) OR \"bg_name\" + \"bg_prompt\" (\"no humans, scenery, ...\" pure background Danbooru tags). Leave empty if unchanged."
   },
   "characters": [
     {
@@ -223,7 +229,7 @@
   const DIAG_KEY = 'opus_pro_v4_diag';
   let state = loadState();
   let activeTab = 'gen'; // 'gen' | 'gallery' | 'chars' | 'bg' | 'style' | 'proxy' | 'diag'
-  let galleryFilter = 'all'; // 'all' | 'scene' | 'background'
+  let galleryFilter = 'all'; // 'all' | 'scene' | 'background' | 'avatar'
   let galleryItemsCache = [];
   let galleryOwner = ''; // '' = tous les personnages
 
@@ -288,6 +294,7 @@
   const GALLERY_STORE = 'messages';
   const CHAR_REFS_STORE = 'char_refs';
   const BG_CHAT_ID = '__backgrounds__';
+  const AVATAR_CHAT_ID = '__avatars__';
   let galleryDbPromise = null;
   let galleryStats = { messages: 0, images: 0 };
 
@@ -773,19 +780,20 @@
     const resolvedSwipeId = Number.isInteger(explicitSwipe) && explicitSwipe >= 0
       ? explicitSwipe
       : (parsedKey.swipeId !== null ? parsedKey.swipeId : undefined);
-    if (cid !== BG_CHAT_ID && resolvedSwipeId !== undefined && meta && typeof meta === 'object') {
+    const isSpecialBucket = cid === BG_CHAT_ID || cid === AVATAR_CHAT_ID;
+    if (!isSpecialBucket && resolvedSwipeId !== undefined && meta && typeof meta === 'object') {
       meta.swipeId = resolvedSwipeId;
     }
     const rec = {
       key: makeGalleryKey(cid, mid),
       chatId: cid,
       mesId: mid,
-      ...(cid !== BG_CHAT_ID && resolvedSwipeId !== undefined ? { swipeId: resolvedSwipeId } : {}),
+      ...(!isSpecialBucket && resolvedSwipeId !== undefined ? { swipeId: resolvedSwipeId } : {}),
       activeIndex: items.length - 1,
       items,
     };
     await galleryPutRecord(rec);
-    if (cid !== BG_CHAT_ID) removePendingInlineError(cid, mid);
+    if (!isSpecialBucket) removePendingInlineError(cid, mid);
     return rec;
   }
 
@@ -1295,6 +1303,12 @@
         backgroundArtistPrefix: s.backgroundArtistPrefix || s.positivePrefix || '0.85::artist:angrymiloras::, very aesthetic, masterpiece, no text',
         backgroundStyleSuffix: s.backgroundStyleSuffix || 'no humans, scenery, detailed background',
         backgroundNegativeExtra: s.backgroundNegativeExtra || '1girl, 1boy, people, character, silhouette, crowd, text, watermark',
+        avatarRatio: s.avatarRatio || '3:4',
+        avatarUseAutoPrefix: s.avatarUseAutoPrefix !== false,
+        avatarKeepMainArtist: s.avatarKeepMainArtist !== false,
+        avatarArtistPrefix: s.avatarArtistPrefix || s.positivePrefix || '0.85::artist:angrymiloras::, very aesthetic, masterpiece, no text',
+        avatarProfilePrefix: s.avatarProfilePrefix || 'solo, upper body, waist up, portrait, centered, looking at viewer, detailed face, detailed eyes',
+        avatarProfileNegative: s.avatarProfileNegative || 'full body, lower body, legs, feet, shoes, wide shot, distant view, multiple people, 2boys, 2girls, cropped head, out of frame head, text, watermark',
         customPromptRules: s.customPromptRules || '',
         customPromptRulesUserEdited: false,
         previousPromptRules: '',
@@ -1328,7 +1342,7 @@
       const isOldStockRules = !savedSettings.customPromptRulesUserEdited && (
         !curRules.trim() || (
           (curRules.startsWith('Follow these universal rules when generating NovelAI') || curRules.includes("BL (Boys' Love / yaoi) manhwa")) &&
-          !curRules.includes('NUDITY PERSISTENCE & SHOWER/BATH RULE')
+          !curRules.includes('OCCLUDED GENITAL PIERCINGS')
         )
       );
       if (base.settings.customPromptRules && isOldStockRules) {
@@ -1981,7 +1995,7 @@
     return deduped.join(', ');
   }
 
-  function buildCharNegative(sheet, castItem, otherSheets, isClose, posText, activeForm = null, isNsfw = false, removedNouns = []) {
+  function buildCharNegative(sheet, castItem, otherSheets, isClose, posText, activeForm = null, isNsfw = false, removedNouns = [], otherPosTexts = []) {
     const posLower = String(posText || '').toLowerCase();
     const { isFullyNude, outfitChanged } = computeCastOutfitState(castItem, activeForm);
     const baseNegs = activeForm
@@ -2032,7 +2046,34 @@
         if (o.hairColorGroup) partnerColors.add(o.hairColorGroup.toLowerCase().trim());
         if (o.skinColorTag) partnerColors.add(o.skinColorTag.toLowerCase().trim());
       });
-      negs = negs.filter(t => !partnerColors.has(t.toLowerCase()));
+      const partnerPosJoined = [
+        ...(Array.isArray(otherPosTexts) ? otherPosTexts : []),
+        ...otherSheets.map(o => [o?.appearanceTags, o?.defaultHairstyle].filter(Boolean).join(', ')),
+      ].join(', ').toLowerCase();
+      const BLEEDABLE_TRAIT_RE = /\b(hair|eyes|eye|skin|fur|tattoo|tattoos|piercing|piercings|earring|earrings|septum|snakebite|sclera|ears|tail|wings|horns|freckles|scar|scars)\b/i;
+      negs = negs.filter(t => {
+        const tl = t.toLowerCase().trim();
+        if (!tl) return false;
+        if (partnerColors.has(tl)) return false;
+        if (partnerPosJoined && BLEEDABLE_TRAIT_RE.test(tl)) {
+          if (hasWholeTagOrWord(partnerPosJoined, tl)) return false;
+          const noun = tl.match(BLEEDABLE_TRAIT_RE)?.[1];
+          if (noun && /^(tattoos?|piercings?|earrings?)$/i.test(noun)) {
+            if (hasWholeTagOrWord(partnerPosJoined, noun.replace(/s$/, '')) ||
+                (/piercings?$/i.test(noun) && /\b(piercing|septum|snakebite|labret|lip ring|nose ring|eyebrow ring|prince albert)\b/i.test(partnerPosJoined))) {
+              return false;
+            }
+          }
+          // Stop color-word bleed on hair/eyes/skin (e.g. neg "yellow eyes" vs partner "bright golden-yellow eyes")
+          if (noun && /^(hair|eyes|eye|skin|fur)$/i.test(noun)) {
+            const colorWord = tl.replace(/\b(very|light|dark|pale|deep|bright|soft|warm|cool|hair|eyes|eye|skin|fur)\b/gi, '').trim();
+            if (colorWord && colorWord.length >= 3 && hasWholeTagOrWord(partnerPosJoined, colorWord)) {
+              return false;
+            }
+          }
+        }
+        return true;
+      });
     }
 
     negs = negs.filter(t => !hasWholeTagOrWord(posLower, t));
@@ -2052,7 +2093,11 @@
       instruction?.nsfw ||
       /\b(nsfw|sex|vaginal|anal|penetration|missionary|cowgirl position|reverse cowgirl|doggy style|mating press|standing sex|spooning|oral|fellatio|cunnilingus|irrumatio|paizuri|handjob|fingering|frottage|masturbation|erection|penis|pussy|completely nude|naked|topless|bottomless|cum|creampie|ejaculation|after sex|clothed sex)\b/i.test(allSceneSignal)
     );
-    const isClose = Boolean(instruction?.close_contact || instruction?.closeContact || /embrace|hugging|kissing|cuddling|straddling|missionary|cowgirl|spooning|sex/i.test(allSceneSignal));
+    const isClose = Boolean(
+      instruction?.close_contact ||
+      instruction?.closeContact ||
+      /\b(embrace|hugging|kissing|cuddling|straddling|missionary|cowgirl|reverse cowgirl|spooning|sex|anal|vaginal|penetration|riding|bouncing on|boy on top|girl on top|fucking|fellatio|cunnilingus|handjob|paizuri|irrumatio|frottage|mating press)\b/i.test(allSceneSignal)
+    );
     const showsFloorFraming = /\b(full body|wide shot|low angle|from below|floor view|lying on floor|sitting on floor|kneeling on floor|crawling|on all fours)\b/i.test(allSceneSignal);
 
     const prefixTags = splitTags(s.positivePrefix);
@@ -2137,6 +2182,33 @@
        !/\b(catgirl|catboy)\b/i.test(allSceneSignal));
     if (charEntries.length >= 2 || hasAnimalInScene) {
       baseTags = baseTags.filter(t => !/^solo$/i.test(t.trim()));
+      // Fix wrong solo count tag (e.g. "1boy" emitted for 2 male characters in yaoi/sex scene)
+      if (!isPov && charEntries.length === 2) {
+        const maleCount = charEntries.filter(e =>
+          /\b(1boy|boy|young man|mature male|male|man|bishounen|bara)\b/i.test(e.pos) &&
+          !/\b(1girl|girl|woman|female)\b/i.test(e.sheet?.genderTag || '')
+        ).length;
+        const femaleCount = charEntries.filter(e =>
+          /\b(1girl|girl|woman|female)\b/i.test(e.pos) &&
+          !/\b(1boy|boy|male|man)\b/i.test(e.sheet?.genderTag || '')
+        ).length;
+        const has2Boys = baseTags.some(t => /^2boys$/i.test(t.trim()));
+        const has2Girls = baseTags.some(t => /^2girls$/i.test(t.trim()));
+        const hasMixed = baseTags.some(t => /^1girl$/i.test(t.trim())) && baseTags.some(t => /^1boy$/i.test(t.trim()));
+        if (!has2Boys && !hasMixed && (maleCount === 2 || /\byaoi\b/i.test(rawPrompt))) {
+          baseTags = baseTags.map(t => /^1boy$/i.test(t.trim()) ? '2boys' : t);
+          if (!baseTags.some(t => /^2boys$/i.test(t.trim()))) {
+            baseTags.splice(Math.min(prefixTags.length, baseTags.length), 0, '2boys');
+          }
+          baseTags = dedupeTags(baseTags);
+        } else if (!has2Girls && !hasMixed && (femaleCount === 2 || /\byuri\b/i.test(rawPrompt))) {
+          baseTags = baseTags.map(t => /^1girl$/i.test(t.trim()) ? '2girls' : t);
+          if (!baseTags.some(t => /^2girls$/i.test(t.trim()))) {
+            baseTags.splice(Math.min(prefixTags.length, baseTags.length), 0, '2girls');
+          }
+          baseTags = dedupeTags(baseTags);
+        }
+      }
     } else if (
       charEntries.length === 1 &&
       !isPov &&
@@ -2178,9 +2250,32 @@
       });
     }
 
+    // Occluded genital piercings during penetration (prevents NovelAI from slapping a hidden piercing onto the partner!)
+    const GENITAL_PIERCING_RE = /\b(prince albert(?: piercing)?|pa piercing|penis piercing|genital piercing|cock piercing|frenum piercing|cock ring|glans piercing|shaft piercing)\b/i;
+    const isPenetrativeAct = charEntries.length >= 2 && (
+      /\b(penetration|anal sex|vaginal|cowgirl position|reverse cowgirl|missionary|doggy style|mating press|standing sex|bouncing on cock|riding)\b/i.test(allSceneSignal) ||
+      (/\b(anal|sex)\b/i.test(allSceneSignal) && /\b(straddling|boy on top|girl on top|bouncing|thrusting)\b/i.test(allSceneSignal))
+    );
+    const explicitlyShowsHiddenGenital = /\b(x-ray|cross-section|internal|pulling out|pulled out|glans visible|outside vagina|outside anus)\b/i.test(allSceneSignal);
+    let strippedHiddenGenitalPiercing = false;
+    if (isPenetrativeAct && !explicitlyShowsHiddenGenital) {
+      charEntries.forEach(entry => {
+        const origTags = splitTags(entry.pos);
+        const kept = origTags.filter(t => {
+          if (GENITAL_PIERCING_RE.test(t)) {
+            strippedHiddenGenitalPiercing = true;
+            return false;
+          }
+          return true;
+        });
+        entry.pos = kept.join(', ');
+      });
+    }
+
     charEntries.forEach((entry, idx) => {
       const others = charEntries.filter((_, oIdx) => oIdx !== idx).map(e => e.sheet);
-      entry.neg = buildCharNegative(entry.sheet, entry.item, others, isClose, entry.pos, entry.activeForm, isNsfw, entry.removedNouns);
+      const otherPosTexts = charEntries.filter((_, oIdx) => oIdx !== idx).map(e => e.pos);
+      entry.neg = buildCharNegative(entry.sheet, entry.item, others, isClose, entry.pos, entry.activeForm, isNsfw, entry.removedNouns, otherPosTexts);
     });
 
     let negTags = splitTags(s.negativePrompt);
@@ -2191,6 +2286,9 @@
     if (isNsfw) {
       negTags = negTags.filter(t => !NSFW_DROP_NEG.has(t.toLowerCase()));
       if (!negTags.some(t => /censored bar|bar censor/i.test(t))) negTags.push('censored', 'bar censor', 'mosaic censoring');
+    }
+    if (strippedHiddenGenitalPiercing) {
+      negTags.push('genital piercing', 'penis piercing', 'prince albert piercing');
     }
 
     // Si un personnage a perdu/retiré un accessoire emblématique (chapeau, lunettes, masque, etc.)
@@ -3097,6 +3195,770 @@
 
     renderPanel();
     return { dataUrl, meta, uploaded };
+  }
+
+  // -------------------------------------------------------------------------
+  // STUDIO PHOTO DE PROFIL (BOTS & PERSONAS — EXISTANTS OU NOUVEAUX)
+  // -------------------------------------------------------------------------
+  const DEFAULT_AVATAR_PROFILE_PREFIX = 'solo, upper body, waist up, portrait, centered, looking at viewer, detailed face, detailed eyes';
+  const DEFAULT_AVATAR_PROFILE_NEGATIVE = 'full body, lower body, legs, feet, shoes, wide shot, distant view, multiple people, 2boys, 2girls, cropped head, out of frame head, text, watermark';
+
+  function getStRequestHeaders({ omitContentType = false } = {}) {
+    const ctx = getCtx();
+    let hdrs = {};
+    if (typeof ctx?.getRequestHeaders === 'function') {
+      hdrs = { ...ctx.getRequestHeaders() };
+    } else if (typeof globalThis.getRequestHeaders === 'function') {
+      hdrs = { ...globalThis.getRequestHeaders() };
+    }
+    if (omitContentType) {
+      delete hdrs['Content-Type'];
+      delete hdrs['content-type'];
+    }
+    return hdrs;
+  }
+
+  function listBots() {
+    const ctx = getCtx();
+    const chars = Array.isArray(ctx?.characters) ? ctx.characters : [];
+    return chars
+      .map((card, index) => {
+        if (!card || !card.avatar) return null;
+        return {
+          index,
+          avatar: String(card.avatar),
+          name: String(card.name || card.avatar),
+          description: String(card.description || card.data?.description || ''),
+          thumbUrl: '/thumbnail?type=avatar&file=' + encodeURIComponent(card.avatar),
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  }
+
+  function getActiveBotAvatarFile() {
+    const ctx = getCtx();
+    const idx = Number(ctx?.characterId);
+    if (Number.isInteger(idx) && ctx?.characters?.[idx]?.avatar) {
+      return String(ctx.characters[idx].avatar);
+    }
+    return '';
+  }
+
+  async function dataUrlToPngFile(dataUrl, filename = 'avatar.png') {
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    const mime = blob.type || 'image/png';
+    return new File([blob], filename, { type: mime });
+  }
+
+  function buildAvatarPayload(opts = {}) {
+    const s = state.settings || {};
+    const useAutoPrefix = opts.useAutoPrefix !== undefined ? Boolean(opts.useAutoPrefix) : (s.avatarUseAutoPrefix !== false);
+    const keepMainArtist = opts.keepMainArtist !== undefined ? Boolean(opts.keepMainArtist) : (s.avatarKeepMainArtist !== false);
+    const artistPrefix = keepMainArtist
+      ? (s.positivePrefix || '')
+      : (opts.artistPrefix !== undefined ? opts.artistPrefix : (s.avatarArtistPrefix || s.positivePrefix || ''));
+    const profilePrefix = opts.profilePrefix !== undefined
+      ? String(opts.profilePrefix || '').trim()
+      : String(s.avatarProfilePrefix || DEFAULT_AVATAR_PROFILE_PREFIX).trim();
+    const profileNeg = opts.profileNegative !== undefined
+      ? String(opts.profileNegative || '').trim()
+      : String(s.avatarProfileNegative || DEFAULT_AVATAR_PROFILE_NEGATIVE).trim();
+
+    const userPos = String(opts.positive || '').trim();
+    const userNeg = String(opts.negative || '').trim();
+
+    const posParts = [
+      ...splitTags(artistPrefix),
+      ...(useAutoPrefix ? splitTags(profilePrefix) : []),
+      ...splitTags(userPos),
+    ];
+    const negParts = [
+      ...splitTags(s.negativePrompt || ''),
+      ...(useAutoPrefix ? splitTags(profileNeg) : []),
+      ...splitTags(userNeg),
+    ];
+
+    const input = dedupeTags(posParts).join(', ');
+    const negative = dedupeTags(negParts).join(', ');
+    const allowedRatios = ['3:4', '1:1', '2:3', '4:5'];
+    const rawRatio = String(opts.ratio || s.avatarRatio || '3:4').trim();
+    const ratio = (allowedRatios.includes(rawRatio) && NOVEL_SIZES[rawRatio]) ? rawRatio : '3:4';
+    const [width, height] = NOVEL_SIZES[ratio];
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+
+    const request = {
+      action: 'generate',
+      input,
+      model: s.model || 'nai-diffusion-4-5-full',
+      parameters: {
+        params_version: 3,
+        width,
+        height,
+        n_samples: 1,
+        steps: Math.max(1, Math.min(50, Math.round(Number(s.steps) || 28))),
+        scale: Math.max(0, Math.min(10, Number(s.promptGuidance) ?? 5)),
+        cfg_rescale: Math.max(0, Math.min(1, Number(s.guidanceRescale) ?? 0)),
+        ucPreset: Math.max(0, Math.min(3, Math.round(Number(s.ucPreset) ?? 0))),
+        qualityToggle: false,
+        seed,
+        sampler: s.sampler || 'k_euler_ancestral',
+        noise_schedule: s.noiseSchedule || 'karras',
+        negative_prompt: negative,
+        use_coords: false,
+        v4_prompt: {
+          caption: { base_caption: input, char_captions: [] },
+          use_coords: false,
+          use_order: true,
+        },
+        v4_negative_prompt: {
+          caption: { base_caption: negative, char_captions: [] },
+        },
+      },
+    };
+
+    const nowTs = Date.now();
+    const targetName = String(opts.targetName || '').trim() || 'Profil';
+    const targetType = opts.targetType === 'bot' ? 'bot' : 'persona';
+    const meta = {
+      id: 'av_' + nowTs + '_' + Math.random().toString(36).slice(2, 6),
+      kind: 'avatar',
+      targetType,
+      name: targetName,
+      owner: targetName,
+      cleanPositive: userPos,
+      cleanNegative: userNeg,
+      useAutoPrefix,
+      profilePrefix: useAutoPrefix ? profilePrefix : '',
+      timestamp: nowTs,
+      dateLabel: formatFrDateTime(nowTs),
+      createdAt: new Date(nowTs).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+      model: request.model,
+      ratio,
+      width,
+      height,
+      steps: request.parameters.steps,
+      scale: request.parameters.scale,
+      cfgRescale: request.parameters.cfg_rescale,
+      ucPreset: request.parameters.ucPreset,
+      sampler: request.parameters.sampler,
+      noiseSchedule: request.parameters.noise_schedule,
+      seed,
+      mainPrompt: input,
+      mainNegative: negative,
+      characters: [],
+    };
+    return { request, meta };
+  }
+
+  async function generateAvatarImage(opts = {}) {
+    if (!state.novelToken) {
+      throw new Error('Configure d’abord ton token NovelAI dans l’onglet Scène.');
+    }
+    const cleanPos = String(opts.positive || '').trim();
+    if (!cleanPos) {
+      throw new Error('Écris au moins la description ou la pose dans le prompt positif.');
+    }
+    const { request, meta } = buildAvatarPayload(opts);
+    const dataUrl = await enqueueNovelTask(() => sendNovelAIRequest(request, [], false));
+    savePromptRecord(meta.id, meta);
+    await galleryAddImage(AVATAR_CHAT_ID, meta.id, dataUrl, meta).catch(() => {});
+    addDiag('Profil', 'ok', 'Photo de profil générée (' + meta.width + 'x' + meta.height + ', ' + meta.targetType + ' : ' + meta.name + ').');
+    return { dataUrl, meta };
+  }
+
+  function bustStAvatarImages(kind, filename) {
+    if (!filename) return;
+    const bust = Date.now();
+    const encoded = encodeURIComponent(filename);
+    const needle = (kind === 'persona' ? 'type=persona' : 'type=avatar');
+    document.querySelectorAll('img').forEach(img => {
+      const src = img.getAttribute('src') || '';
+      if ((src.includes(needle) && (src.includes(encoded) || src.includes(filename))) ||
+          (kind === 'bot' && src.includes('/characters/') && src.includes(encoded))) {
+        const base = src.split('&t=')[0].split('?t=')[0];
+        const sep = base.includes('?') ? '&' : '?';
+        img.setAttribute('src', base + sep + 't=' + bust);
+      }
+    });
+  }
+
+  async function refreshStCharacters() {
+    const ctx = getCtx();
+    if (typeof ctx?.getCharacters === 'function') {
+      await ctx.getCharacters();
+    } else if (typeof globalThis.getCharacters === 'function') {
+      await globalThis.getCharacters();
+    }
+  }
+
+  async function applyAvatarToExistingPersona(personaId, dataUrl) {
+    if (!personaId) throw new Error('Choisis un persona existant.');
+    const file = await dataUrlToPngFile(dataUrl, personaId.endsWith('.png') ? personaId : 'avatar.png');
+    const fd = new FormData();
+    fd.append('avatar', file);
+    fd.append('overwrite_name', personaId);
+    const res = await fetch('/api/avatars/upload', {
+      method: 'POST',
+      headers: getStRequestHeaders({ omitContentType: true }),
+      cache: 'no-cache',
+      body: fd,
+    });
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => '');
+      throw new Error('Échec mise à jour du persona (' + res.status + ')' + (errTxt ? ' : ' + errTxt.slice(0, 120) : ''));
+    }
+    const data = await res.json().catch(() => ({}));
+    const savedName = data?.path || personaId;
+    if (!stPersonas) await loadPersonasModule();
+    if (typeof stPersonas?.getUserAvatars === 'function') {
+      await stPersonas.getUserAvatars(true, getCurrentPersonaId()).catch(() => {});
+    }
+    bustStAvatarImages('persona', savedName);
+    syncBotAndPersona(true);
+    renderPanel();
+    addDiag('Profil', 'ok', 'Avatar du persona mis à jour : ' + savedName);
+    return savedName;
+  }
+
+  async function createNewPersonaWithAvatar({ name, description = '', switchNow = true, dataUrl }) {
+    const cleanName = String(name || '').trim();
+    if (!cleanName) throw new Error('Indique un nom pour le nouveau persona.');
+    const safeSlug = slugKey(cleanName) || 'persona';
+    const file = await dataUrlToPngFile(dataUrl, safeSlug + '.png');
+    const fd = new FormData();
+    fd.append('avatar', file);
+    const res = await fetch('/api/avatars/upload', {
+      method: 'POST',
+      headers: getStRequestHeaders({ omitContentType: true }),
+      cache: 'no-cache',
+      body: fd,
+    });
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => '');
+      throw new Error('Échec création du persona (' + res.status + ')' + (errTxt ? ' : ' + errTxt.slice(0, 120) : ''));
+    }
+    const data = await res.json().catch(() => ({}));
+    const newId = String(data?.path || '').trim();
+    if (!newId) throw new Error('SillyTavern n’a pas renvoyé le nom du fichier avatar.');
+
+    const ctx = getCtx();
+    if (ctx?.powerUserSettings) {
+      ctx.powerUserSettings.personas = ctx.powerUserSettings.personas || {};
+      ctx.powerUserSettings.persona_descriptions = ctx.powerUserSettings.persona_descriptions || {};
+      ctx.powerUserSettings.personas[newId] = cleanName;
+      ctx.powerUserSettings.persona_descriptions[newId] = {
+        description: String(description || '').trim(),
+        position: 0,
+      };
+      if (typeof ctx.saveSettingsDebounced === 'function') ctx.saveSettingsDebounced();
+    }
+    if (!stPersonas) await loadPersonasModule();
+    if (typeof stPersonas?.getUserAvatars === 'function') {
+      await stPersonas.getUserAvatars(true, switchNow ? newId : getCurrentPersonaId()).catch(() => {});
+    }
+    if (switchNow && typeof stPersonas?.setUserAvatar === 'function') {
+      await stPersonas.setUserAvatar(newId, { toastPersonaNameChange: false }).catch(() => {});
+    }
+    syncBotAndPersona(true);
+    renderPanel();
+    addDiag('Profil', 'ok', 'Nouveau persona créé : ' + cleanName + ' (' + newId + ')');
+    return newId;
+  }
+
+  async function applyAvatarToExistingBot(avatarFilename, dataUrl) {
+    if (!avatarFilename) throw new Error('Choisis un bot existant.');
+    const file = await dataUrlToPngFile(dataUrl, avatarFilename.endsWith('.png') ? avatarFilename : 'bot.png');
+    const fd = new FormData();
+    fd.append('avatar', file);
+    fd.append('avatar_url', avatarFilename);
+    const res = await fetch('/api/characters/edit-avatar', {
+      method: 'POST',
+      headers: getStRequestHeaders({ omitContentType: true }),
+      cache: 'no-cache',
+      body: fd,
+    });
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => '');
+      throw new Error('Échec mise à jour du bot (' + res.status + ')' + (errTxt ? ' : ' + errTxt.slice(0, 120) : ''));
+    }
+    await refreshStCharacters().catch(() => {});
+    bustStAvatarImages('bot', avatarFilename);
+    syncBotAndPersona(true);
+    renderPanel();
+    addDiag('Profil', 'ok', 'Avatar du bot mis à jour : ' + avatarFilename);
+    return avatarFilename;
+  }
+
+  async function createNewBotWithAvatar({ name, description = '', firstMes = '', dataUrl }) {
+    const cleanName = String(name || '').trim();
+    if (!cleanName) throw new Error('Indique un nom pour le nouveau bot.');
+    const safeSlug = slugKey(cleanName) || 'bot';
+    const file = await dataUrlToPngFile(dataUrl, safeSlug + '.png');
+    const fd = new FormData();
+    fd.append('avatar', file);
+    fd.append('ch_name', cleanName);
+    fd.append('description', String(description || '').trim());
+    fd.append('first_mes', String(firstMes || '').trim());
+    fd.append('personality', '');
+    fd.append('scenario', '');
+    fd.append('extensions', JSON.stringify({}));
+    const res = await fetch('/api/characters/create', {
+      method: 'POST',
+      headers: getStRequestHeaders({ omitContentType: true }),
+      cache: 'no-cache',
+      body: fd,
+    });
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => '');
+      throw new Error('Échec création du bot (' + res.status + ')' + (errTxt ? ' : ' + errTxt.slice(0, 120) : ''));
+    }
+    const createdAvatar = (await res.text().catch(() => '')).trim();
+    await refreshStCharacters().catch(() => {});
+    syncBotAndPersona(true);
+    renderPanel();
+    addDiag('Profil', 'ok', 'Nouveau bot créé : ' + cleanName + (createdAvatar ? ' (' + createdAvatar + ')' : ''));
+    return createdAvatar;
+  }
+
+  function findOpusSheetForTarget(targetType, targetIdOrFile, targetName) {
+    const normName = String(targetName || '').trim().toLowerCase();
+    if (targetType === 'persona') {
+      const key = targetIdOrFile ? 'user::av_' + slugKey(targetIdOrFile) : '';
+      return state.characters.find(c => c.role === 'user' && key && c.profileKey === key) ||
+        Object.values(state.savedProfiles || {}).find(c => key && c?.profileKey === key) ||
+        (normName ? state.characters.find(c => c.role === 'user' && String(c.name || '').toLowerCase() === normName) : null) ||
+        null;
+    }
+    const key = targetIdOrFile ? 'bot::' + slugKey(targetIdOrFile) : '';
+    return state.characters.find(c => c.role === 'bot' && key && c.profileKey === key) ||
+      Object.values(state.savedProfiles || {}).find(c => key && c?.profileKey === key) ||
+      (normName ? state.characters.find(c => c.role === 'bot' && String(c.name || '').toLowerCase() === normName) : null) ||
+      null;
+  }
+
+  function buildPromptFromSheet(sheet) {
+    if (!sheet) return { positive: '', negative: '' };
+    const pos = dedupeTags([
+      ...splitTags(sheet.canonicalTag || ''),
+      ...splitTags(sheet.appearanceTags || ''),
+      ...splitTags(sheet.defaultHairstyle || ''),
+      ...splitTags(sheet.outfitTags || ''),
+    ]).join(', ');
+    const neg = dedupeTags(splitTags(sheet.extraNegatives || '')).join(', ');
+    return { positive: pos, negative: neg };
+  }
+
+  function openAvatarCreator(opts = {}) {
+    document.querySelector('.op4-modal')?.remove();
+    const wasExtOpen = isExtensionsDrawerOpen();
+    const s = state.settings;
+    const personas = listPersonas();
+    const bots = listBots();
+
+    let targetType = opts.targetType === 'bot' ? 'bot' : 'persona';
+    let mode = opts.mode === 'new' ? 'new' : 'existing';
+    if (mode === 'existing' && targetType === 'persona' && !personas.length) mode = 'new';
+    if (mode === 'existing' && targetType === 'bot' && !bots.length) mode = 'new';
+
+    let selectedPersonaId = opts.personaId || getCurrentPersonaId() || personas[0]?.id || '';
+    let selectedBotAvatar = opts.botAvatar || getActiveBotAvatarFile() || bots[0]?.avatar || '';
+    let newName = String(opts.newName || '');
+    let newDesc = String(opts.newDescription || '');
+    let switchPersonaNow = true;
+
+    let useAutoPrefix = s.avatarUseAutoPrefix !== false;
+    let keepMainArtist = s.avatarKeepMainArtist !== false;
+    let artistPrefix = s.avatarArtistPrefix || s.positivePrefix || '0.85::artist:angrymiloras::, very aesthetic, masterpiece, no text';
+    let profilePrefix = s.avatarProfilePrefix || DEFAULT_AVATAR_PROFILE_PREFIX;
+    let profileNegative = s.avatarProfileNegative || DEFAULT_AVATAR_PROFILE_NEGATIVE;
+    let ratio = ['3:4', '1:1', '2:3', '4:5'].includes(s.avatarRatio) ? s.avatarRatio : '3:4';
+
+    let positiveVal = String(opts.positive || '');
+    let negativeVal = String(opts.negative || '');
+    if (!positiveVal && mode === 'existing') {
+      const sheet = targetType === 'persona'
+        ? findOpusSheetForTarget('persona', selectedPersonaId, personas.find(p => p.id === selectedPersonaId)?.name)
+        : findOpusSheetForTarget('bot', selectedBotAvatar, bots.find(b => b.avatar === selectedBotAvatar)?.name);
+      const fromSheet = buildPromptFromSheet(sheet);
+      positiveVal = fromSheet.positive;
+      if (!negativeVal) negativeVal = fromSheet.negative;
+    }
+
+    let generated = opts.initialDataUrl && opts.initialMeta
+      ? { dataUrl: opts.initialDataUrl, meta: opts.initialMeta }
+      : null;
+    let busyLocal = false;
+    let statusObj = null;
+
+    const modal = document.createElement('div');
+    modal.className = 'op4-modal';
+    const closeModal = () => removeModalSafely(modal, wasExtOpen);
+
+    const getTargetInfo = () => {
+      if (mode === 'new') {
+        return {
+          id: '',
+          name: newName.trim() || (targetType === 'persona' ? 'Nouveau persona' : 'Nouveau bot'),
+          thumb: '',
+        };
+      }
+      if (targetType === 'persona') {
+        const p = personas.find(x => x.id === selectedPersonaId);
+        return {
+          id: p?.id || '',
+          name: p?.name || 'Persona',
+          thumb: p?.id ? '/thumbnail?type=persona&file=' + encodeURIComponent(p.id) : '',
+        };
+      }
+      const b = bots.find(x => x.avatar === selectedBotAvatar);
+      return {
+        id: b?.avatar || '',
+        name: b?.name || 'Bot',
+        thumb: b?.thumbUrl || '',
+      };
+    };
+
+    const persistAvatarPrefs = () => {
+      s.avatarRatio = ratio;
+      s.avatarUseAutoPrefix = useAutoPrefix;
+      s.avatarKeepMainArtist = keepMainArtist;
+      s.avatarArtistPrefix = artistPrefix.trim();
+      s.avatarProfilePrefix = profilePrefix.trim() || DEFAULT_AVATAR_PROFILE_PREFIX;
+      s.avatarProfileNegative = profileNegative.trim() || DEFAULT_AVATAR_PROFILE_NEGATIVE;
+      saveState();
+    };
+
+    const renderAvatarModal = () => {
+      const targetInfo = getTargetInfo();
+      const previewPayload = buildAvatarPayload({
+        targetType,
+        targetName: targetInfo.name,
+        positive: positiveVal,
+        negative: negativeVal,
+        useAutoPrefix,
+        profilePrefix,
+        profileNegative,
+        keepMainArtist,
+        artistPrefix,
+        ratio,
+      });
+
+      const applyLabel = mode === 'new'
+        ? (targetType === 'persona' ? 'Créer ce persona avec cette photo' : 'Créer ce bot avec cette photo')
+        : ('Appliquer comme photo de ' + esc(targetInfo.name));
+
+      const targetListHtml = mode === 'existing'
+        ? (targetType === 'persona'
+            ? (personas.length
+                ? '<div class="op4-av-target-row">' +
+                  (targetInfo.thumb ? '<img src="' + esc(targetInfo.thumb) + '" class="op4-av-cur-thumb" alt="" />' : '<div class="op4-av-cur-thumb op4-av-cur-empty">?</div>') +
+                  '<select id="op4_av_select" class="op4-select">' +
+                  personas.map(p => '<option value="' + esc(p.id) + '" ' + (p.id === selectedPersonaId ? 'selected' : '') + '>' + esc(personaLabel(p)) + '</option>').join('') +
+                  '</select></div>'
+                : '<div class="op4-hint">Aucun persona existant — passe sur « Nouveau » pour en créer un.</div>')
+            : (bots.length
+                ? '<div class="op4-av-target-row">' +
+                  (targetInfo.thumb ? '<img src="' + esc(targetInfo.thumb) + '" class="op4-av-cur-thumb" alt="" />' : '<div class="op4-av-cur-thumb op4-av-cur-empty">?</div>') +
+                  '<select id="op4_av_select" class="op4-select">' +
+                  bots.map(b => '<option value="' + esc(b.avatar) + '" ' + (b.avatar === selectedBotAvatar ? 'selected' : '') + '>' + esc(b.name) + '</option>').join('') +
+                  '</select></div>'
+                : '<div class="op4-hint">Aucun bot existant — passe sur « Nouveau » pour en créer un.</div>'))
+        : '<div class="op4-grid2">' +
+          '<label class="op4-field" style="grid-column:span 2;"><span>Nom du nouveau ' + (targetType === 'persona' ? 'persona' : 'bot') + '</span><input id="op4_av_new_name" class="op4-input" placeholder="' + (targetType === 'persona' ? 'ex: Yun (hiver)' : 'ex: Husk') + '" value="' + esc(newName) + '" /></label>' +
+          '<label class="op4-field" style="grid-column:span 2;"><span>Description courte (optionnel)</span><textarea id="op4_av_new_desc" class="op4-textarea" rows="2" placeholder="Sera enregistrée dans SillyTavern lors de la création…">' + esc(newDesc) + '</textarea></label>' +
+          '</div>' +
+          (targetType === 'persona'
+            ? '<label class="op4-check"><input type="checkbox" id="op4_av_switch_now" ' + (switchPersonaNow ? 'checked' : '') + ' /><span>Activer ce nouveau persona immédiatement</span></label>'
+            : '');
+
+      modal.innerHTML =
+        '<div class="op4-modal-sheet op4-av-sheet">' +
+        '<div class="op4-modal-head"><div><h3>Studio photo de profil</h3><div class="op4-sub">Cadrage auto jusqu’à la taille · 0 Anlas (Opus)</div></div><button type="button" class="op4-close-btn" data-close>×</button></div>' +
+        '<div class="op4-modal-body">' +
+        (statusObj ? '<div class="op4-status ' + esc(statusObj.kind) + '">' + esc(statusObj.text) + '</div>' : '') +
+
+        '<div class="op4-av-seg-grid">' +
+        '<div class="op4-av-seg">' +
+        '<button type="button" class="' + (targetType === 'persona' ? 'active' : '') + '" data-av-type="persona">Persona</button>' +
+        '<button type="button" class="' + (targetType === 'bot' ? 'active' : '') + '" data-av-type="bot">Bot</button>' +
+        '</div>' +
+        '<div class="op4-av-seg">' +
+        '<button type="button" class="' + (mode === 'existing' ? 'active' : '') + '" data-av-mode="existing">Changer existant</button>' +
+        '<button type="button" class="' + (mode === 'new' ? 'active' : '') + '" data-av-mode="new">Nouveau</button>' +
+        '</div>' +
+        '</div>' +
+
+        targetListHtml +
+
+        (mode === 'existing' && targetInfo.id
+          ? '<button type="button" id="op4_av_load_sheet" class="op4-btn op4-btn-sm op4-btn-quiet op4-btn-full">Charger apparence &amp; négatif de la fiche</button>'
+          : '') +
+
+        '<div class="op4-av-prefix-box">' +
+        '<label class="op4-check"><input type="checkbox" id="op4_av_auto_prefix" ' + (useAutoPrefix ? 'checked' : '') + ' /><span>Préfixe photo de profil auto (jusqu’à la taille)</span></label>' +
+        '<div class="op4-grid2">' +
+        '<label class="op4-field"><span>Format</span><select id="op4_av_ratio" class="op4-select">' +
+        ['3:4', '1:1', '2:3', '4:5'].map(r => '<option value="' + r + '" ' + (ratio === r ? 'selected' : '') + '>' + r + (r === '3:4' ? ' (recommandé)' : '') + '</option>').join('') +
+        '</select></label>' +
+        '<label class="op4-check" style="align-self:end;padding-bottom:8px;"><input type="checkbox" id="op4_av_keep_artist" ' + (keepMainArtist ? 'checked' : '') + ' /><span>Même artiste</span></label>' +
+        '</div>' +
+        '<details class="op4-av-details">' +
+        '<summary>Modifier le préfixe auto &amp; les filtres anti-corps entier</summary>' +
+        '<div class="op4-av-details-body">' +
+        (!keepMainArtist
+          ? '<label class="op4-field"><span>Artiste dédié</span><input id="op4_av_artist" class="op4-input op4-mono" value="' + esc(artistPrefix) + '" /></label>'
+          : '') +
+        '<label class="op4-field"><span>Préfixe cadrage profil (ajouté devant)</span><textarea id="op4_av_prefix" class="op4-textarea op4-mono" rows="2">' + esc(profilePrefix) + '</textarea></label>' +
+        '<label class="op4-field"><span>Négatif anti-corps entier (ajouté auto)</span><textarea id="op4_av_prefix_neg" class="op4-textarea op4-mono" rows="2">' + esc(profileNegative) + '</textarea></label>' +
+        '<button type="button" id="op4_av_reset_prefix" class="op4-btn op4-btn-sm op4-btn-quiet">↺ Réinitialiser préfixe profil</button>' +
+        '</div></details>' +
+        '</div>' +
+
+        '<label class="op4-field"><span>Prompt POSITIF (apparence, tenue, pose, expression, fond)</span><textarea id="op4_av_pos" class="op4-textarea op4-mono" rows="4" placeholder="boy, fox ears, black hair, cream sweater, slight smirk, hand on chin, warm soft lighting, blurred bar background">' + esc(positiveVal) + '</textarea></label>' +
+        '<div class="op4-hint" style="margin-top:-6px;">Écris seulement le personnage, sa pose et l’ambiance : le cadrage jusqu’à la taille est ajouté automatiquement devant.</div>' +
+
+        '<label class="op4-field"><span>Prompt NÉGATIF (en plus du négatif global et anti-corps entier)</span><textarea id="op4_av_neg" class="op4-textarea op4-mono" rows="3" placeholder="ex: glasses, hat, beard, female, breasts">' + esc(negativeVal) + '</textarea></label>' +
+
+        '<details class="op4-av-details">' +
+        '<summary>Voir le prompt final envoyé à NovelAI</summary>' +
+        '<div class="op4-av-details-body">' +
+        '<div class="op4-prompt-block-label">Positif final</div>' +
+        '<pre class="op4-av-final-pre">' + esc(previewPayload.meta.mainPrompt || '(vide)') + '</pre>' +
+        '<div class="op4-prompt-block-label">Négatif final</div>' +
+        '<pre class="op4-av-final-pre">' + esc(previewPayload.meta.mainNegative || '(vide)') + '</pre>' +
+        '</div></details>' +
+
+        '<button type="button" id="op4_av_gen" class="op4-btn op4-btn-primary op4-btn-full" ' + (busyLocal ? 'disabled' : '') + '>' +
+        (busyLocal ? 'Création en cours…' : (generated ? 'Régénérer une autre photo' : 'Générer la photo de profil')) +
+        '</button>' +
+
+        (generated
+          ? '<div class="op4-av-preview-box">' +
+            '<img src="' + esc(generated.dataUrl) + '" id="op4_av_preview_img" class="op4-av-preview-img" alt="" />' +
+            '<div class="op4-detail-zoom-hint">Appuie sur l’image pour agrandir et pincer (zoom) · enregistrée dans « Images → Profils »</div>' +
+            '<div class="op4-av-apply-actions">' +
+            '<button type="button" id="op4_av_apply" class="op4-btn op4-btn-primary op4-btn-full" ' + (busyLocal ? 'disabled' : '') + '>' + applyLabel + '</button>' +
+            '<button type="button" id="op4_av_dl" class="op4-btn op4-btn-full">Télécharger PNG</button>' +
+            '</div>' +
+            '</div>'
+          : '') +
+
+        '</div>' +
+        '<div class="op4-modal-foot"><button type="button" class="op4-btn" data-close>Fermer</button></div>' +
+        '</div>';
+
+      modal.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModal);
+
+      const syncInputsToVars = () => {
+        const posEl = modal.querySelector('#op4_av_pos');
+        if (posEl) positiveVal = posEl.value;
+        const negEl = modal.querySelector('#op4_av_neg');
+        if (negEl) negativeVal = negEl.value;
+        const pfxEl = modal.querySelector('#op4_av_prefix');
+        if (pfxEl) profilePrefix = pfxEl.value;
+        const pfxNegEl = modal.querySelector('#op4_av_prefix_neg');
+        if (pfxNegEl) profileNegative = pfxNegEl.value;
+        const artEl = modal.querySelector('#op4_av_artist');
+        if (artEl) artistPrefix = artEl.value;
+        const nameEl = modal.querySelector('#op4_av_new_name');
+        if (nameEl) newName = nameEl.value;
+        const descEl = modal.querySelector('#op4_av_new_desc');
+        if (descEl) newDesc = descEl.value;
+        const swEl = modal.querySelector('#op4_av_switch_now');
+        if (swEl) switchPersonaNow = swEl.checked;
+      };
+
+      const updateFinalPreviewLive = () => {
+        const pres = modal.querySelectorAll('.op4-av-final-pre');
+        if (pres.length < 2) return;
+        const live = buildAvatarPayload({
+          targetType,
+          targetName: getTargetInfo().name,
+          positive: positiveVal,
+          negative: negativeVal,
+          useAutoPrefix,
+          profilePrefix,
+          profileNegative,
+          keepMainArtist,
+          artistPrefix,
+          ratio,
+        });
+        pres[0].textContent = live.meta.mainPrompt || '(vide)';
+        pres[1].textContent = live.meta.mainNegative || '(vide)';
+      };
+
+      modal.querySelectorAll('[data-av-type]').forEach(btn => {
+        btn.onclick = () => {
+          syncInputsToVars();
+          const nextType = btn.getAttribute('data-av-type');
+          if (nextType === targetType) return;
+          targetType = nextType;
+          statusObj = null;
+          renderAvatarModal();
+        };
+      });
+      modal.querySelectorAll('[data-av-mode]').forEach(btn => {
+        btn.onclick = () => {
+          syncInputsToVars();
+          const nextMode = btn.getAttribute('data-av-mode');
+          if (nextMode === mode) return;
+          mode = nextMode;
+          statusObj = null;
+          renderAvatarModal();
+        };
+      });
+      modal.querySelector('#op4_av_select')?.addEventListener('change', (ev) => {
+        syncInputsToVars();
+        if (targetType === 'persona') selectedPersonaId = ev.target.value;
+        else selectedBotAvatar = ev.target.value;
+        statusObj = null;
+        renderAvatarModal();
+      });
+      modal.querySelector('#op4_av_load_sheet')?.addEventListener('click', () => {
+        syncInputsToVars();
+        const info = getTargetInfo();
+        const sheet = findOpusSheetForTarget(targetType, info.id, info.name);
+        if (!sheet) {
+          statusObj = { kind: 'info', text: 'Aucune fiche Opus Pro trouvée pour « ' + info.name + ' ». Ouvre d’abord ce perso ou remplis le prompt.' };
+          renderAvatarModal();
+          return;
+        }
+        const fromSheet = buildPromptFromSheet(sheet);
+        positiveVal = fromSheet.positive;
+        negativeVal = fromSheet.negative;
+        statusObj = { kind: 'ok', text: 'Tags chargés depuis la fiche de ' + sheet.name + ' ! Ajoute juste ta pose.' };
+        renderAvatarModal();
+      });
+      modal.querySelector('#op4_av_auto_prefix')?.addEventListener('change', (ev) => {
+        syncInputsToVars();
+        useAutoPrefix = ev.target.checked;
+        persistAvatarPrefs();
+        updateFinalPreviewLive();
+      });
+      modal.querySelector('#op4_av_ratio')?.addEventListener('change', (ev) => {
+        syncInputsToVars();
+        ratio = ev.target.value;
+        persistAvatarPrefs();
+      });
+      modal.querySelector('#op4_av_keep_artist')?.addEventListener('change', (ev) => {
+        syncInputsToVars();
+        keepMainArtist = ev.target.checked;
+        persistAvatarPrefs();
+        renderAvatarModal();
+      });
+      modal.querySelector('#op4_av_reset_prefix')?.addEventListener('click', () => {
+        syncInputsToVars();
+        profilePrefix = DEFAULT_AVATAR_PROFILE_PREFIX;
+        profileNegative = DEFAULT_AVATAR_PROFILE_NEGATIVE;
+        useAutoPrefix = true;
+        persistAvatarPrefs();
+        statusObj = { kind: 'info', text: 'Préfixe photo de profil par défaut rétabli.' };
+        renderAvatarModal();
+      });
+
+      ['#op4_av_pos', '#op4_av_neg', '#op4_av_prefix', '#op4_av_prefix_neg', '#op4_av_artist'].forEach(sel => {
+        modal.querySelector(sel)?.addEventListener('input', () => {
+          syncInputsToVars();
+          updateFinalPreviewLive();
+        });
+      });
+      ['#op4_av_new_name', '#op4_av_new_desc'].forEach(sel => {
+        modal.querySelector(sel)?.addEventListener('input', syncInputsToVars);
+      });
+      modal.querySelector('#op4_av_switch_now')?.addEventListener('change', syncInputsToVars);
+
+      modal.querySelector('#op4_av_gen')?.addEventListener('click', async () => {
+        syncInputsToVars();
+        persistAvatarPrefs();
+        busyLocal = true;
+        statusObj = { kind: 'info', text: 'Génération de la photo de profil en cours…' };
+        renderAvatarModal();
+        try {
+          const info = getTargetInfo();
+          const res = await generateAvatarImage({
+            targetType,
+            targetName: info.name,
+            positive: positiveVal,
+            negative: negativeVal,
+            useAutoPrefix,
+            profilePrefix,
+            profileNegative,
+            keepMainArtist,
+            artistPrefix,
+            ratio,
+          });
+          generated = res;
+          statusObj = { kind: 'ok', text: 'Photo prête ! Tu peux l’agrandir, la régénérer ou l’appliquer directement.' };
+        } catch (e) {
+          addDiag('Profil', 'err', e?.message || String(e));
+          statusObj = { kind: 'err', text: e?.message || String(e) };
+        } finally {
+          busyLocal = false;
+          renderAvatarModal();
+        }
+      });
+
+      modal.querySelector('#op4_av_preview_img')?.addEventListener('click', () => {
+        if (generated?.dataUrl) openLightbox(generated.dataUrl, generated.meta || {});
+      });
+
+      modal.querySelector('#op4_av_dl')?.addEventListener('click', () => {
+        if (!generated?.dataUrl) return;
+        const slug = slugKey(getTargetInfo().name || 'profil') || 'profil';
+        downloadDataUrl(generated.dataUrl, 'opus_profil_' + slug + '.png');
+        if (globalThis.toastr) globalThis.toastr.success('Téléchargement lancé !', 'Opus Pro');
+      });
+
+      modal.querySelector('#op4_av_apply')?.addEventListener('click', async () => {
+        syncInputsToVars();
+        if (!generated?.dataUrl) return;
+        busyLocal = true;
+        statusObj = { kind: 'info', text: 'Envoi vers SillyTavern…' };
+        renderAvatarModal();
+        try {
+          if (targetType === 'persona' && mode === 'existing') {
+            await applyAvatarToExistingPersona(selectedPersonaId, generated.dataUrl);
+            statusObj = { kind: 'ok', text: 'Photo du persona mise à jour dans SillyTavern !' };
+          } else if (targetType === 'persona' && mode === 'new') {
+            const createdId = await createNewPersonaWithAvatar({
+              name: newName,
+              description: newDesc,
+              switchNow: switchPersonaNow,
+              dataUrl: generated.dataUrl,
+            });
+            selectedPersonaId = createdId;
+            personas.length = 0;
+            personas.push(...listPersonas());
+            statusObj = { kind: 'ok', text: 'Nouveau persona « ' + newName.trim() + ' » créé avec cette photo !' };
+          } else if (targetType === 'bot' && mode === 'existing') {
+            await applyAvatarToExistingBot(selectedBotAvatar, generated.dataUrl);
+            statusObj = { kind: 'ok', text: 'Photo du bot mise à jour dans SillyTavern !' };
+          } else {
+            const createdAvatar = await createNewBotWithAvatar({
+              name: newName,
+              description: newDesc,
+              dataUrl: generated.dataUrl,
+            });
+            if (createdAvatar) selectedBotAvatar = createdAvatar;
+            bots.length = 0;
+            bots.push(...listBots());
+            statusObj = { kind: 'ok', text: 'Nouveau bot « ' + newName.trim() + ' » créé avec cette photo !' };
+          }
+          if (globalThis.toastr) globalThis.toastr.success(statusObj.text, 'Opus Pro');
+        } catch (e) {
+          addDiag('Profil', 'err', e?.message || String(e));
+          statusObj = { kind: 'err', text: (e?.message || String(e)) + ' (Tu peux aussi télécharger le PNG.)' };
+        } finally {
+          busyLocal = false;
+          renderAvatarModal();
+        }
+      });
+    };
+
+    renderAvatarModal();
+    document.body.appendChild(modal);
   }
 
   async function applyOrGenerateBotBackground({ name, prompt, reuseName = '', forceNew = false }) {
@@ -4562,14 +5424,21 @@
           '<button type="button" class="op4-btn op4-btn-prompt" id="op4_gd_gen_prompt">Générer avec ce prompt</button>' +
           '<button type="button" class="op4-btn" id="op4_gd_copy">Copier le prompt</button>' +
           '<button type="button" class="op4-btn op4-btn-danger" id="op4_gd_del">Supprimer</button>'
-        : '<button type="button" class="op4-btn op4-btn-primary" id="op4_gd_copy">Copier le prompt</button>' +
+        : (meta.kind === 'avatar' ? '<button type="button" class="op4-btn op4-btn-primary" id="op4_gd_use_avatar">Utiliser en photo</button>' : '') +
+          '<button type="button" class="op4-btn ' + (meta.kind === 'avatar' ? '' : 'op4-btn-primary') + '" id="op4_gd_copy">Copier le prompt</button>' +
           '<button type="button" class="op4-btn" id="op4_gd_dl">Télécharger</button>' +
           '<button type="button" class="op4-btn op4-btn-danger" id="op4_gd_del">Supprimer</button>';
 
       modal.innerHTML =
         '<div class="op4-modal-sheet">' +
         '<div class="op4-modal-head">' +
-        '<div><h3>' + (meta.kind === 'background' ? 'Décor : ' + esc(meta.name || 'Sans nom') + (meta.botName ? ' · ' + esc(meta.botName) : '') : 'Image générée') + '</h3><div class="op4-sub">' + esc(dateStr) + '</div></div>' +
+        '<div><h3>' + (
+          meta.kind === 'background'
+            ? 'Décor : ' + esc(meta.name || 'Sans nom') + (meta.botName ? ' · ' + esc(meta.botName) : '')
+            : meta.kind === 'avatar'
+            ? 'Photo de profil : ' + esc(meta.name || 'Sans nom')
+            : 'Image générée'
+        ) + '</h3><div class="op4-sub">' + esc(dateStr) + '</div></div>' +
         '<div style="display:flex;align-items:center;gap:8px;">' + navHtml + '<button type="button" class="op4-close-btn" data-close>×</button></div>' +
         '</div>' +
         '<div class="op4-modal-body">' +
@@ -4731,8 +5600,18 @@
           else globalThis.toastr.error('Copie impossible sur cet appareil.', 'Opus Pro');
         }
       });
+      modal.querySelector('#op4_gd_use_avatar')?.addEventListener('click', () => {
+        openAvatarCreator({
+          targetType: meta.targetType === 'bot' ? 'bot' : 'persona',
+          mode: 'existing',
+          positive: meta.cleanPositive || meta.mainPrompt || '',
+          negative: meta.cleanNegative || '',
+          initialDataUrl: entry.dataUrl,
+          initialMeta: meta,
+        });
+      });
       modal.querySelector('#op4_gd_dl')?.addEventListener('click', () => {
-        const prefix = meta.kind === 'background' ? 'opus_decor_' : 'opus_scene_';
+        const prefix = meta.kind === 'background' ? 'opus_decor_' : meta.kind === 'avatar' ? 'opus_profil_' : 'opus_scene_';
         downloadDataUrl(entry.dataUrl, prefix + (meta.seed || Date.now()) + '.png');
         if (globalThis.toastr) globalThis.toastr.success('Téléchargement lancé !', 'Opus Pro');
       });
@@ -4971,6 +5850,7 @@
       '<textarea id="op4_ce_source_desc" class="op4-textarea op4-source-desc" placeholder="Colle ou modifie ici la fiche complète du personnage (rien n’est coupé)…">' + esc(ch.sourceDesc || '') + '</textarea>' +
       '</div>' +
       '<button type="button" id="op4_ce_analyze" class="op4-btn op4-btn-analyze op4-btn-full">Analyser la fiche en profondeur (série / film / jeu)</button>' +
+      (canReloadFromST ? '<button type="button" id="op4_ce_avatar_studio" class="op4-btn op4-btn-soft op4-btn-full">Créer / changer la photo de profil</button>' : '') +
       '<div class="op4-hint" style="margin-top:-4px;">Appuie seulement si ce perso vient d’une série, un film, un anime ou un jeu. Ignore ce bouton pour un OC original.</div>' +
       '<div id="op4_ce_ai_status" class="op4-ce-status" style="display:none;"></div>' +
       '<div class="op4-grid2">' +
@@ -5635,6 +6515,24 @@
       }
       if (srcEl) srcEl.value = fresh;
       setAiStatus('ok', 'Description rechargée depuis SillyTavern (' + fresh.length + ' caractères). Clique sur Enregistrer pour conserver.');
+    });
+
+    modal.querySelector('#op4_ce_avatar_studio')?.addEventListener('click', () => {
+      const posVal = dedupeTags([
+        ...splitTags(modal.querySelector('#op4_ce_canon')?.value || ''),
+        ...splitTags(modal.querySelector('#op4_ce_pos')?.value || ''),
+        ...splitTags(modal.querySelector('#op4_ce_hair')?.value || ''),
+        ...splitTags(modal.querySelector('#op4_ce_outfit')?.value || ''),
+      ]).join(', ');
+      const negVal = dedupeTags(splitTags(modal.querySelector('#op4_ce_neg')?.value || '')).join(', ');
+      openAvatarCreator({
+        targetType: ch.role === 'bot' ? 'bot' : 'persona',
+        mode: 'existing',
+        personaId: ch.role === 'user' ? getCurrentPersonaId() : undefined,
+        botAvatar: ch.role === 'bot' ? getActiveBotAvatarFile() : undefined,
+        positive: posVal,
+        negative: negVal,
+      });
     });
 
     const analyzeBtn = modal.querySelector('#op4_ce_analyze');
@@ -6317,6 +7215,7 @@
         '- POSES & DISTANCE STRICTLY FROM LATEST MESSAGE: Determine where characters are placed RIGHT NOW (touching vs. opposite sides / far apart) from the latest message ONLY—never carry over old touching/sitting-next-to poses from the history!\n' +
         '- OFF-FRAME OBJECTS & NO PROPS IN CAST: "cast" holds ONLY living characters or animals—NEVER add a dropped hat/garment/prop as a "cast" entry! Never write "... removed" or "without ..." in positive fields (omit it and add it to "undesired" instead). Omit any off-frame floor/ground surface ("wooden floor") or dropped item completely from "prompt" during upper-body/cowboy/counter/table/bed shots!\n' +
         '- CHECK NUDITY & OUTFITS FOR EVERY CHARACTER SEPARATELY (NEVER FORGET THE BOT!): Read ALL 12 recent messages + latest message. Once a character takes off their clothes, they stay nude until dressed again. In shower/bath/onsen scenes, treat characters in the shower/water as fully nude ("undressed": true, "outfit": "") unless the text explicitly says they kept clothes/towel/swimwear on—NEVER paste defaultOutfit items onto a naked character!\n' +
+        '- NSFW OCCLUSION, COUNT & INTENSE EXPRESSIONS: Use exact count tags ("2boys", "2girls", "1girl, 1boy"—never "1boy" for 2 men). During penetrative sex, set "close_contact": true, NEVER tag occluded genital piercings ("prince albert piercing", "penis piercing", "cock ring") when buried inside the partner, NEVER put a partner\'s hair/eye/skin colors, tattoos, or piercings in the other character\'s "undesired", avoid slang like "bouncing on cock", and give EACH partner distinct, intense role-matched pleasure expressions (receiving: pleasure/ecstasy/torogao/glazed eyes/teary eyes/open mouth/moaning/drooling/biting lip/head tilted back; active: intense expression/lust/gritted teeth/bared teeth/heavy breathing/darkened eyes/neck vein)—never copy-paste flat "aroused, half-closed eyes, parted lips, sweat"!\n' +
         '- Check active "versions/transformations" ("form" = exact version name, or "" for base) and hairstyles.\n' +
         '- If a character has \"refSections\" listed, set \"ref_section\" to the best matching section name (\"\" if unsure, \"none\" if text-only is better).\n' +
         '- Current background: \"' + (lastBgPreview?.botKey === curBotCtx.botKey ? (lastBgPreview?.name || 'none yet') : 'none yet') + '\"' +
@@ -6634,7 +7533,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.14.5 ===',
+        '=== Rapport Opus Pro 4.15.1 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -6662,13 +7561,14 @@
     const filteredGallery = galleryItemsCache.filter(it => {
       if (galleryOwner && galleryOwnerOf(it) !== galleryOwner) return false;
       if (galleryFilter === 'background') return it.meta?.kind === 'background';
-      if (galleryFilter === 'scene') return it.meta?.kind !== 'background';
+      if (galleryFilter === 'avatar') return it.meta?.kind === 'avatar';
+      if (galleryFilter === 'scene') return it.meta?.kind !== 'background' && it.meta?.kind !== 'avatar';
       return true;
     });
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.13.2</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.15.1</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -6723,6 +7623,7 @@
         '<div class="op4-gal-filters">' +
         '<button type="button" class="op4-gal-filter ' + (galleryFilter === 'all' ? 'active' : '') + '" data-gal-filter="all">Toutes</button>' +
         '<button type="button" class="op4-gal-filter ' + (galleryFilter === 'scene' ? 'active' : '') + '" data-gal-filter="scene">Scènes</button>' +
+        '<button type="button" class="op4-gal-filter ' + (galleryFilter === 'avatar' ? 'active' : '') + '" data-gal-filter="avatar">Profils</button>' +
         '<button type="button" class="op4-gal-filter ' + (galleryFilter === 'background' ? 'active' : '') + '" data-gal-filter="background">Décors</button>' +
         '</div>' +
         '<select id="op4_gal_owner" class="op4-select"><option value="">Tous les personnages</option>' +
@@ -6734,6 +7635,8 @@
               '<img src="' + esc(it.dataUrl) + '" loading="lazy" alt="" />' +
               (it.meta?.kind === 'background'
                 ? '<span class="op4-gal-badge">Décor' + (it.meta?.botName ? ' · ' + esc(it.meta.botName) : '') + '</span>'
+                : it.meta?.kind === 'avatar'
+                ? '<span class="op4-gal-badge">Profil' + (it.meta?.name ? ' · ' + esc(it.meta.name) : '') + '</span>'
                 : (it.versionTotal > 1 ? '<span class="op4-gal-badge">v' + (it.versionIndex + 1) + '/' + it.versionTotal + '</span>' : '')) +
               '</button>'
             ).join('') + '</div>'
@@ -6745,6 +7648,7 @@
       (activeTab === 'chars' ? (
         '<div class="op4-section">' +
         '<div class="op4-section-head"><span class="op4-section-title">Personnages</span><button type="button" id="op4_sync_st" class="op4-btn op4-btn-sm op4-btn-quiet">Synchroniser</button></div>' +
+        '<button type="button" id="op4_open_avatar_creator" class="op4-btn op4-btn-soft op4-btn-full">Créer une photo de profil (bot / persona)</button>' +
         '<div class="op4-hint">Ouvre une fiche pour adapter son prompt positif, ses vêtements par défaut ou son négatif.</div>' +
         '<div class="op4-section-label">Mon Persona</div>' +
         (personas.length > 1
@@ -7125,6 +8029,7 @@
         renderPanel();
       };
     });
+    root.querySelector('#op4_open_avatar_creator')?.addEventListener('click', () => openAvatarCreator());
     root.querySelector('#op4_add_npc')?.addEventListener('click', () => openCharacterEditor(null));
     root.querySelectorAll('[data-open-char]').forEach(btn => {
       btn.onclick = () => openCharacterEditor(btn.getAttribute('data-open-char'));
@@ -8053,7 +8958,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.14.5',
+    version: '4.15.1',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
@@ -8093,6 +8998,14 @@
     resetPromptRulesToDefault,
     isCustomPromptRulesModified,
     openPromptRulesEditor,
+    listBots,
+    buildAvatarPayload,
+    generateAvatarImage,
+    applyAvatarToExistingPersona,
+    createNewPersonaWithAvatar,
+    applyAvatarToExistingBot,
+    createNewBotWithAvatar,
+    openAvatarCreator,
     generateBackground,
     analyzeAndMaybeUpdateBackground,
     analyzeCharacterSheetDeep,
