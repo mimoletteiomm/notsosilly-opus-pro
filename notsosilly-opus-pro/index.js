@@ -396,6 +396,36 @@
     return String(chatId) + '::' + String(mesId);
   }
 
+  function parseGalleryMesKey(rawMesId) {
+    const str = String(rawMesId || '').trim();
+    const hashIdx = str.indexOf('#');
+    const beforeScene = hashIdx >= 0 ? str.slice(0, hashIdx) : str;
+    const scene = hashIdx >= 0 ? str.slice(hashIdx + 1) : '';
+    const swipeMatch = beforeScene.match(/^(.+?)~s(\d+)$/);
+    if (swipeMatch) {
+      return { baseId: swipeMatch[1], swipeId: Number(swipeMatch[2]), scene };
+    }
+    return { baseId: beforeScene, swipeId: null, scene };
+  }
+
+  function getMessageSwipeId(mesId) {
+    const baseId = parseGalleryMesKey(mesId).baseId;
+    const idx = Number(baseId);
+    if (!Number.isInteger(idx) || idx < 0) return 0;
+    const msgObj = getCtx()?.chat?.[idx];
+    const raw = Number(msgObj?.swipe_id);
+    return Number.isInteger(raw) && raw >= 0 ? raw : 0;
+  }
+
+  function makeSwipeMesKey(baseMesId, swipeId) {
+    const base = parseGalleryMesKey(baseMesId).baseId;
+    const parsedNum = Number(swipeId);
+    const sId = swipeId !== undefined && swipeId !== null && Number.isInteger(parsedNum) && parsedNum >= 0
+      ? parsedNum
+      : getMessageSwipeId(base);
+    return sId > 0 ? (base + '~s' + sId) : base;
+  }
+
   function openGalleryDB() {
     if (galleryDbPromise) return galleryDbPromise;
     galleryDbPromise = new Promise((resolve) => {
@@ -738,10 +768,19 @@
       meta,
       createdAt: meta.createdAt || new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
     });
+    const parsedKey = parseGalleryMesKey(mid);
+    const explicitSwipe = Number(meta?.swipeId);
+    const resolvedSwipeId = Number.isInteger(explicitSwipe) && explicitSwipe >= 0
+      ? explicitSwipe
+      : (parsedKey.swipeId !== null ? parsedKey.swipeId : undefined);
+    if (cid !== BG_CHAT_ID && resolvedSwipeId !== undefined && meta && typeof meta === 'object') {
+      meta.swipeId = resolvedSwipeId;
+    }
     const rec = {
       key: makeGalleryKey(cid, mid),
       chatId: cid,
       mesId: mid,
+      ...(cid !== BG_CHAT_ID && resolvedSwipeId !== undefined ? { swipeId: resolvedSwipeId } : {}),
       activeIndex: items.length - 1,
       items,
     };
@@ -881,35 +920,80 @@
     return rec;
   }
 
-  async function restoreImagesForVisibleChat() {
-    const chatId = getCurrentChatId();
-    const records = await galleryGetAllForChat(chatId);
-    const pendingErrors = getPendingInlineErrorsForChat(chatId);
-    if (!records.length && !pendingErrors.length) return 0;
+  function selectRecordsForActiveSwipe(msgRecords, curSwipeId, allowLegacyOnNonZero = true) {
+    const exact = msgRecords.filter(rec => {
+      const p = parseGalleryMesKey(rec.mesId);
+      const recSwipe = Number.isInteger(Number(rec?.swipeId)) && Number(rec.swipeId) >= 0
+        ? Number(rec.swipeId)
+        : p.swipeId;
+      return recSwipe === curSwipeId;
+    });
+    if (exact.length > 0) return exact;
+
+    const legacy = msgRecords.filter(rec => {
+      const p = parseGalleryMesKey(rec.mesId);
+      const hasExplicitSwipe = (rec?.swipeId !== undefined && rec?.swipeId !== null && rec?.swipeId !== '') || p.swipeId !== null;
+      return !hasExplicitSwipe;
+    });
+    if (!legacy.length) return [];
+    if (curSwipeId === 0 || allowLegacyOnNonZero) return legacy;
+    return [];
+  }
+
+  function selectErrorsForActiveSwipe(msgErrors, curSwipeId, allowLegacyOnNonZero = true) {
+    const exact = msgErrors.filter(err => parseGalleryMesKey(err.mesId).swipeId === curSwipeId);
+    if (exact.length > 0) return exact;
+    const legacy = msgErrors.filter(err => parseGalleryMesKey(err.mesId).swipeId === null);
+    if (!legacy.length) return [];
+    if (curSwipeId === 0 || allowLegacyOnNonZero) return legacy;
+    return [];
+  }
+
+  function restoreRecordsIntoMsgEl(msgEl, chatId, baseId, curSwipeId, chatRecords, chatErrors, opts = {}) {
+    if (!msgEl) return { restored: 0, restoredErrs: 0 };
+    const mesText = msgEl.querySelector('.mes_text');
+    if (!mesText) return { restored: 0, restoredErrs: 0 };
+
+    const activeSwipeKey = makeSwipeMesKey(baseId, curSwipeId);
+    const allowLegacyOnNonZero = opts.allowLegacyOnNonZero !== undefined
+      ? Boolean(opts.allowLegacyOnNonZero)
+      : (!isStGenerating && !inFlightMesIds.has(activeSwipeKey));
+
+    const msgRecords = chatRecords.filter(r => parseGalleryMesKey(r.mesId).baseId === baseId);
+    const activeRecords = selectRecordsForActiveSwipe(msgRecords, curSwipeId, allowLegacyOnNonZero)
+      .sort((a, b) => String(a.mesId).localeCompare(String(b.mesId), 'fr', { numeric: true }));
+
+    const msgErrors = chatErrors.filter(err => err?.mesId && parseGalleryMesKey(err.mesId).baseId === baseId);
+    const activeErrors = selectErrorsForActiveSwipe(msgErrors, curSwipeId, allowLegacyOnNonZero);
+
+    // Retire toute carte / erreur résiduelle appartenant à un autre swipe de ce message.
+    const allowedKeys = new Set(activeRecords.map(r => r.key));
+    mesText.querySelectorAll('.op4-inline-wrap').forEach(el => {
+      const k = el.getAttribute('data-op4-key') || el.dataset?.op4Key || '';
+      if (k && !allowedKeys.has(k)) el.remove();
+    });
+    const allowedErrIds = new Set(activeErrors.map(e => String(e.mesId)));
+    mesText.querySelectorAll('.op4-inline-error').forEach(el => {
+      const m = el.getAttribute('data-op4-mesid') || el.dataset?.op4Mesid || '';
+      if (m && !allowedErrIds.has(m)) el.remove();
+    });
 
     let restored = 0;
-    const ordered = [...records].sort((a, b) => String(a.mesId).localeCompare(String(b.mesId), 'fr', { numeric: true }));
-    for (const rec of ordered) {
-      const [baseId, scene] = String(rec.mesId).split('#');
-      const msgEl = document.querySelector('#chat .mes[mesid="' + baseId + '"]');
-      if (!msgEl) continue;
-      const mesText = msgEl.querySelector('.mes_text');
-      if (!mesText) continue;
-
-      // Ne supprime les erreurs DOM que s'il n'y a aucune erreur encore en attente sur ce message
-      if (!hasPendingInlineError(chatId, baseId)) {
+    for (const rec of activeRecords) {
+      const { scene } = parseGalleryMesKey(rec.mesId);
+      const hasPendingErrForRec = activeErrors.some(e => e.mesId === rec.mesId || e.mesId === baseId);
+      if (!hasPendingErrForRec) {
         clearMessageInlineErrors(mesText);
       }
       const existingCard = mesText.querySelector('.op4-inline-wrap[data-op4-key="' + rec.key + '"]');
       if (existingCard) continue;
 
-      // Remove/replace any broken [IMG:GEN] sun placeholder left after reload
       const broken = mesText.querySelector('img[data-iig-instruction], img[src="[IMG:GEN]"]');
       if (scene) {
         broken?.remove();
         const holder = document.createElement('div');
         const active = rec.items[rec.activeIndex || 0] || rec.items[0];
-        const total = records.filter(r => String(r.mesId).startsWith(baseId + '#')).length;
+        const total = activeRecords.filter(r => parseGalleryMesKey(r.mesId).scene !== '').length;
         placeSceneNode(mesText, holder, active?.meta?.anchor, Number(scene) - 1, total);
         renderInlineImageCardFromRecord(rec, holder);
       } else if (broken) {
@@ -923,11 +1007,9 @@
     }
 
     let restoredErrs = 0;
-    for (const err of pendingErrors) {
+    for (const err of activeErrors) {
       if (!err?.mesId || inFlightMesIds.has(err.mesId)) continue;
-      const msgEl = document.querySelector('#chat .mes[mesid="' + err.mesId + '"]');
-      const mesText = msgEl?.querySelector('.mes_text');
-      if (!mesText || mesText.querySelector('.op4-inline-error')) continue;
+      if (mesText.querySelector('.op4-inline-error[data-op4-mesid="' + err.mesId + '"]')) continue;
       const errBox = createInlineErrorCard(err.message, {
         msgEl,
         mesKey: err.mesId,
@@ -939,6 +1021,61 @@
       });
       mesText.appendChild(errBox);
       restoredErrs++;
+    }
+    return { restored, restoredErrs };
+  }
+
+  async function restoreImagesForMessage(mesId) {
+    const baseId = parseGalleryMesKey(mesId).baseId;
+    if (!baseId) return 0;
+    const msgEl = document.querySelector('#chat .mes[mesid="' + baseId + '"]');
+    if (!msgEl) return 0;
+    const chatId = getCurrentChatId();
+    const records = await galleryGetAllForChat(chatId);
+    const pendingErrors = getPendingInlineErrorsForChat(chatId);
+    const curSwipeId = getMessageSwipeId(baseId);
+    const { restored, restoredErrs } = restoreRecordsIntoMsgEl(msgEl, chatId, baseId, curSwipeId, records, pendingErrors);
+    return restored + restoredErrs;
+  }
+
+  const swipeRestoreTimers = new Map();
+  function scheduleRestoreForMessage(mesId) {
+    const baseId = parseGalleryMesKey(mesId).baseId;
+    if (!baseId) return;
+    const prev = swipeRestoreTimers.get(baseId);
+    if (Array.isArray(prev)) prev.forEach(t => clearTimeout(t));
+    restoreImagesForMessage(baseId).catch(() => {});
+    const t1 = setTimeout(() => restoreImagesForMessage(baseId).catch(() => {}), 120);
+    const t2 = setTimeout(() => restoreImagesForMessage(baseId).catch(() => {}), 380);
+    swipeRestoreTimers.set(baseId, [t1, t2]);
+  }
+
+  async function restoreImagesForVisibleChat() {
+    const chatId = getCurrentChatId();
+    const records = await galleryGetAllForChat(chatId);
+    const pendingErrors = getPendingInlineErrorsForChat(chatId);
+    if (!records.length && !pendingErrors.length) return 0;
+
+    const baseIds = new Set();
+    records.forEach(r => {
+      const b = parseGalleryMesKey(r.mesId).baseId;
+      if (b) baseIds.add(b);
+    });
+    pendingErrors.forEach(e => {
+      const b = parseGalleryMesKey(e?.mesId).baseId;
+      if (b) baseIds.add(b);
+    });
+
+    let restored = 0;
+    let restoredErrs = 0;
+    const orderedIds = Array.from(baseIds).sort((a, b) => String(a).localeCompare(String(b), 'fr', { numeric: true }));
+    for (const baseId of orderedIds) {
+      const msgEl = document.querySelector('#chat .mes[mesid="' + baseId + '"]');
+      if (!msgEl) continue;
+      const curSwipeId = getMessageSwipeId(baseId);
+      const res = restoreRecordsIntoMsgEl(msgEl, chatId, baseId, curSwipeId, records, pendingErrors);
+      restored += res.restored;
+      restoredErrs += res.restoredErrs;
     }
 
     if (restored > 0) addDiag('Galerie', 'ok', restored + ' image(s) restaurée(s) dans le chat.');
@@ -6013,11 +6150,13 @@
         return;
       }
 
-      const msgEl = opts.msgEl || (resolvedMesKey ? document.querySelector('#chat .mes[mesid="' + resolvedMesKey + '"]') : null);
-      const mesKey = resolvedMesKey || (msgEl?.getAttribute('mesid') || '');
+      const baseMesId = parseGalleryMesKey(resolvedMesKey).baseId;
+      const msgEl = opts.msgEl || (baseMesId ? document.querySelector('#chat .mes[mesid="' + baseMesId + '"]') : null);
+      const mesKey = resolvedMesKey || (msgEl?.getAttribute('mesid') ? makeSwipeMesKey(msgEl.getAttribute('mesid'), getMessageSwipeId(msgEl.getAttribute('mesid'))) : '');
       const mesTextEl = msgEl?.querySelector('.mes_text') || errBox.parentNode;
       const ctx = getCtx();
-      const idxNum = mesKey !== '' ? Number(mesKey) : -1;
+      const idxBase = parseGalleryMesKey(mesKey).baseId;
+      const idxNum = idxBase !== '' ? Number(idxBase) : -1;
       const freshText = String(
         (Number.isInteger(idxNum) && idxNum >= 0 ? ctx?.chat?.[idxNum]?.mes : '') ||
         opts.rawMesText ||
@@ -6215,18 +6354,27 @@
 
       // Save permanently in IndexedDB (appends as a new swipe/version without deleting older ones!)
       const chatId = getCurrentChatId();
-      const targetMesKey = mesKey || String(document.querySelector('#chat .mes:last-child')?.getAttribute('mesid') || built.meta.id);
+      const lastDomId = document.querySelector('#chat .mes:last-child')?.getAttribute('mesid') || '';
+      const targetMesKey = mesKey || (lastDomId ? makeSwipeMesKey(lastDomId, getMessageSwipeId(lastDomId)) : built.meta.id);
+      const targetParsed = parseGalleryMesKey(targetMesKey);
       const rec = await galleryAddImage(chatId, targetMesKey, dataUrl, built.meta);
       loader.stop();
       clearMessageInlineErrors(messageEl || targetHost);
 
-      // If this message already had an image card, update it cleanly with the new version; else replace loader
-      const existingCard = targetHost?.querySelector('.op4-inline-wrap[data-op4-key="' + rec.key + '"]');
-      if (existingCard) {
-        renderInlineImageCardFromRecord(rec, existingCard);
-        loader.el.remove();
+      // Si l'utilisateur est passé sur un autre swipe pendant la génération, l'image reste sauvegardée
+      // et réapparaîtra dès qu'elle revient sur ce swipe (évite d'afficher l'image sur le mauvais message).
+      const liveSwipeId = targetParsed.baseId ? getMessageSwipeId(targetParsed.baseId) : null;
+      const stillOnSameSwipe = targetParsed.swipeId === null || liveSwipeId === null || liveSwipeId === targetParsed.swipeId;
+      if (stillOnSameSwipe) {
+        const existingCard = targetHost?.querySelector('.op4-inline-wrap[data-op4-key="' + rec.key + '"]');
+        if (existingCard) {
+          renderInlineImageCardFromRecord(rec, existingCard);
+          loader.el.remove();
+        } else {
+          renderInlineImageCardFromRecord(rec, loader.el);
+        }
       } else {
-        renderInlineImageCardFromRecord(rec, loader.el);
+        loader.el.remove();
       }
       addDiag('Scène', 'ok', 'Illustration sauvegardée (version ' + rec.items.length + ').');
 
@@ -6269,15 +6417,16 @@
 
   async function processInlineTagsInMessage(mesId) {
     if (!state.enabled) return false;
-    const msgEl = document.querySelector('#chat .mes[mesid="' + mesId + '"]');
+    const baseMesId = parseGalleryMesKey(mesId).baseId;
+    const msgEl = document.querySelector('#chat .mes[mesid="' + baseMesId + '"]');
     if (!msgEl) return false;
     const imgs = Array.from(msgEl.querySelectorAll('img[data-iig-instruction]'));
     if (imgs.length === 0) return false;
 
-    const mesKey = String(mesId);
+    const mesKey = makeSwipeMesKey(baseMesId, getMessageSwipeId(baseMesId));
     if (inFlightMesIds.has(mesKey)) return true;
 
-    // If we already have saved images for this message, restore them instead of regenerating!
+    // If we already have saved images for this message swipe, restore them instead of regenerating!
     const chatId = getCurrentChatId();
     const savedRec = await galleryGetRecord(chatId, mesKey);
     if (savedRec && Array.isArray(savedRec.items) && savedRec.items.length > 0) {
@@ -6462,7 +6611,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.14.2 ===',
+        '=== Rapport Opus Pro 4.14.3 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -6874,7 +7023,7 @@
       }
       const lastMsg = chatArr[lastIdx];
       const msgEl = document.querySelector('#chat .mes[mesid="' + lastIdx + '"]');
-      const lastKey = String(lastIdx);
+      const lastKey = makeSwipeMesKey(String(lastIdx), getMessageSwipeId(lastIdx));
       processedBgMesIds.delete(lastKey);
       startPanelBusy('Analyse de la scène…');
       uiStatus = null;
@@ -7146,6 +7295,7 @@
   }
 
   let generationStopped = false;
+  let isStGenerating = false;
 
   function hasUserSpokenBefore(chat, mesId) {
     return Array.isArray(chat) && chat.slice(0, Number(mesId) + 1).some(m => m?.is_user);
@@ -7295,11 +7445,39 @@
     }
 
     if (ctx.event_types.GENERATION_STOPPED) {
-      ctx.eventSource.on(ctx.event_types.GENERATION_STOPPED, () => { generationStopped = true; });
+      ctx.eventSource.on(ctx.event_types.GENERATION_STOPPED, () => {
+        generationStopped = true;
+        isStGenerating = false;
+      });
+    }
+    if (ctx.event_types.GENERATION_ENDED) {
+      ctx.eventSource.on(ctx.event_types.GENERATION_ENDED, () => {
+        isStGenerating = false;
+      });
     }
     if (ctx.event_types.GENERATION_STARTED) {
       ctx.eventSource.on(ctx.event_types.GENERATION_STARTED, (type, options, dryRun) => {
-        if (!dryRun && type !== 'quiet') generationStopped = false;
+        if (!dryRun && type !== 'quiet') {
+          generationStopped = false;
+          isStGenerating = true;
+        }
+      });
+    }
+
+    if (ctx.event_types.MESSAGE_SWIPED) {
+      ctx.eventSource.on(ctx.event_types.MESSAGE_SWIPED, (mesId) => {
+        scheduleRestoreForMessage(mesId);
+      });
+    }
+    if (ctx.event_types.MESSAGE_EDITED) {
+      ctx.eventSource.on(ctx.event_types.MESSAGE_EDITED, (mesId) => {
+        scheduleRestoreForMessage(mesId);
+      });
+    }
+    if (ctx.event_types.MESSAGE_UPDATED) {
+      ctx.eventSource.on(ctx.event_types.MESSAGE_UPDATED, (mesId) => {
+        if (isStGenerating) return;
+        scheduleRestoreForMessage(mesId);
       });
     }
 
@@ -7321,19 +7499,22 @@
 
     if (ctx.event_types.CHARACTER_MESSAGE_RENDERED) {
       ctx.eventSource.on(ctx.event_types.CHARACTER_MESSAGE_RENDERED, async (mesId) => {
+        isStGenerating = false;
         if (!state.enabled) return;
         // Les messages du téléphone ne sont jamais illustrés tout seuls (aucun Anlas dépensé).
         if (ctx.chat?.[mesId]?.extra?.stp_phone) return;
-        const mesKey = String(mesId);
-        const msgEl = document.querySelector('#chat .mes[mesid="' + mesKey + '"]');
+        const baseMesId = parseGalleryMesKey(mesId).baseId;
+        const curSwipeId = getMessageSwipeId(baseMesId);
+        const mesKey = makeSwipeMesKey(baseMesId, curSwipeId);
+        const msgEl = document.querySelector('#chat .mes[mesid="' + baseMesId + '"]');
         const msg = ctx.chat?.[mesId]?.mes || '';
 
         if ((await getSceneRecords(getCurrentChatId(), mesKey)).length) {
-          await restoreImagesForVisibleChat();
+          await restoreImagesForMessage(baseMesId);
           return;
         }
 
-        // Restore saved gallery images for this message if present (prevents sun placeholder & double gen)
+        // Restore saved gallery images for THIS swipe if present (prevents sun placeholder & double gen)
         const chatIdNow = getCurrentChatId();
         const savedErr = getPendingInlineError(chatIdNow, mesKey);
         const existingSaved = await galleryGetRecord(chatIdNow, mesKey);
@@ -7549,10 +7730,14 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.14.2',
+    version: '4.14.3',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
+    parseGalleryMesKey,
+    getMessageSwipeId,
+    makeSwipeMesKey,
+    restoreImagesForMessage,
     restoreImagesForVisibleChat,
     restoreChatBackground,
     clearChatBackgroundCss,
