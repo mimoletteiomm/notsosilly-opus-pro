@@ -4708,7 +4708,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.12.1 ===',
+        '=== Rapport Opus Pro 4.12.2 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -4742,7 +4742,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.12.1</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.12.2</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -5643,6 +5643,7 @@
       const res = await callProxyLLM([
         { role: 'system', content: (state.settings.customPromptRules || '') +
           '\n\nThis is a PHONE PHOTO, not a story scene. Draw only what the description shows. Put a character in "cast" only if they are visible in the photo.\n' +
+          'AGE RULE (overrides everything above): if the photo is sexual or suggestive and anyone in it is under 18 or looks childlike, return only {"blocked_minor":true}.\n' +
           'If a character has "versions", set "form" to the EXACT version name they are in: the description decides first, then the recent messages. Leave "form" empty for the base sheet. A version that is not human gets no human clothes unless described.\nACTIVE CHARACTERS:\n' + roster +
           '\n\nReturn ONLY one valid JSON object: {"prompt":"framing, setting, lighting","aspect_ratio":"2:3","pov":false,"nsfw":false,"cast":[{"name":"ExactName","form":"","pose":"","expression":"","outfit":"","x":0.5,"y":0.5}]}' },
         { role: 'user', content: (recent ? 'Recent messages:\n' + recent + '\n\n' : '') + (from ? 'Sent by: ' + from + '\n' : '') + 'Photo: ' + desc },
@@ -5652,6 +5653,8 @@
     } catch (e) {
       addDiag('Téléphone', 'info', 'Proxy non utilisé : ' + (e?.message || e));
     }
+
+    if (parsed.blocked_minor) throw new Error('Aucune image : contenu sexuel impliquant un personnage mineur.');
 
     // Le téléphone choisit lui-même s'il envoie les images de référence.
     // Les prompts d'apparence des fiches sont utilisés dans les deux cas.
@@ -5689,7 +5692,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.12.1',
+    version: '4.12.2',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
