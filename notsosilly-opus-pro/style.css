@@ -726,6 +726,10 @@
   overscroll-behavior: contain;
 }
 
+.op4-modal.op4-modal-top {
+  z-index: 100030;
+}
+
 @media (min-width: 640px) {
   .op4-modal {
     align-items: center;
@@ -808,6 +812,46 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.op4-prompt-edit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.op4-prompt-edit-area {
+  width: 100%;
+  min-height: 76px;
+  max-height: 190px;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.42;
+}
+
+.op4-prompt-status {
+  font-size: 11.5px;
+  color: #b7aca0;
+  line-height: 1.38;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(255, 245, 235, 0.04);
+  border: 1px solid #302b26;
+}
+
+.op4-prompt-status.modified {
+  color: #f3c8b7;
+  background: rgba(207, 125, 97, 0.14);
+  border-color: rgba(207, 125, 97, 0.48);
+}
+
+.op4-btn-warn {
+  border-color: rgba(217, 146, 84, 0.65);
+  background: rgba(217, 146, 84, 0.16);
+  color: #f6d7b8;
 }
 
 .op4-prompt-block-label {
@@ -915,6 +959,19 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+}
+
+.op4-zoom-viewport {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .op4-lightbox img {
@@ -924,14 +981,58 @@
   border-radius: 12px;
   border: 1px solid #302a25;
   background: #0d0b0a;
+  transform-origin: center center;
+  will-change: transform;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.op4-zoom-toolbar {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 10px;
+  background: rgba(20, 17, 15, 0.84);
+  border: 1px solid rgba(255, 245, 235, 0.2);
+  backdrop-filter: blur(4px);
+}
+
+.op4-zoom-btn {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 245, 235, 0.14);
+  background: rgba(255, 245, 235, 0.06);
+  color: #efe8df;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.op4-zoom-btn:active {
+  background: rgba(207, 125, 97, 0.35);
 }
 
 .op4-detail-media {
   position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  gap: 5px;
+}
+
+.op4-detail-zoom-hint {
+  font-size: 11px;
+  color: #9e9386;
 }
 
 .op4-stage-arrow {

@@ -758,6 +758,25 @@
     return rec;
   }
 
+  async function galleryUpdateItemMeta(chatId, mesId, itemIdOrIndex, nextMeta) {
+    const rec = await galleryGetRecord(chatId, mesId);
+    if (!rec || !Array.isArray(rec.items) || rec.items.length === 0) return null;
+    let idx = -1;
+    if (typeof itemIdOrIndex === 'string' && itemIdOrIndex) {
+      idx = rec.items.findIndex(it => String(it?.id || it?.meta?.id || '') === itemIdOrIndex);
+    }
+    if (idx < 0 && Number.isInteger(itemIdOrIndex) && itemIdOrIndex >= 0 && itemIdOrIndex < rec.items.length) {
+      idx = itemIdOrIndex;
+    }
+    if (idx < 0) idx = Math.max(0, Math.min(rec.items.length - 1, rec.activeIndex || 0));
+    const curItem = rec.items[idx];
+    if (!curItem) return null;
+    curItem.meta = nextMeta;
+    await galleryPutRecord(rec);
+    await galleryGetAllImages().catch(() => {});
+    return rec;
+  }
+
   async function galleryDeleteActiveVersion(chatId, mesId) {
     const rec = await galleryGetRecord(chatId, mesId);
     if (!rec || !Array.isArray(rec.items) || rec.items.length === 0) return null;
@@ -2001,6 +2020,191 @@
     return { request, meta, preciseChars, v5 };
   }
 
+  function clonePromptSnapshot(meta) {
+    return {
+      mainPrompt: String(meta?.mainPrompt || ''),
+      mainNegative: String(meta?.mainNegative || ''),
+      ratio: String(meta?.ratio || ''),
+      characters: Array.isArray(meta?.characters)
+        ? meta.characters.map(c => ({
+            name: String(c?.name || ''),
+            x: Number.isFinite(Number(c?.x)) ? Number(c.x) : 0.5,
+            y: Number.isFinite(Number(c?.y)) ? Number(c.y) : 0.5,
+            positive: String(c?.positive || ''),
+            negative: String(c?.negative || ''),
+            formUsed: String(c?.formUsed || ''),
+            refSectionUsed: String(c?.refSectionUsed || ''),
+          }))
+        : [],
+    };
+  }
+
+  function getOriginalPromptSnapshot(meta) {
+    if (meta?.originalPrompt && typeof meta.originalPrompt === 'object') {
+      return clonePromptSnapshot(meta.originalPrompt);
+    }
+    return clonePromptSnapshot(meta);
+  }
+
+  function isPromptModifiedFromOriginal(meta, draft) {
+    const orig = getOriginalPromptSnapshot(meta);
+    const cur = draft || clonePromptSnapshot(meta);
+    if (String(cur.mainPrompt || '').trim() !== String(orig.mainPrompt || '').trim()) return true;
+    if (String(cur.mainNegative || '').trim() !== String(orig.mainNegative || '').trim()) return true;
+    const curChars = Array.isArray(cur.characters) ? cur.characters : [];
+    const origChars = Array.isArray(orig.characters) ? orig.characters : [];
+    if (curChars.length !== origChars.length) return true;
+    for (let i = 0; i < origChars.length; i++) {
+      if (String(curChars[i]?.positive || '').trim() !== String(origChars[i]?.positive || '').trim()) return true;
+      if (String(curChars[i]?.negative || '').trim() !== String(origChars[i]?.negative || '').trim()) return true;
+    }
+    return false;
+  }
+
+  function buildNovelRequestFromMetaPrompt(meta, editedDraft) {
+    const s = state.settings;
+    const baseCaption = String(editedDraft?.mainPrompt ?? meta?.mainPrompt ?? '').trim();
+    const mainNegative = String(editedDraft?.mainNegative ?? meta?.mainNegative ?? '').trim();
+    const srcChars = Array.isArray(editedDraft?.characters)
+      ? editedDraft.characters
+      : (Array.isArray(meta?.characters) ? meta.characters : []);
+    const charEntries = srcChars
+      .map(c => ({
+        name: String(c?.name || ''),
+        x: Number.isFinite(Number(c?.x)) ? Number(c.x) : 0.5,
+        y: Number.isFinite(Number(c?.y)) ? Number(c.y) : 0.5,
+        pos: String(c?.positive || '').trim(),
+        neg: String(c?.negative || '').trim(),
+        formUsed: String(c?.formUsed || ''),
+        refSectionUsed: String(c?.refSectionUsed || ''),
+      }))
+      .filter(e => e.pos);
+
+    const ratio = NOVEL_SIZES[editedDraft?.ratio]
+      ? editedDraft.ratio
+      : (NOVEL_SIZES[meta?.ratio] ? meta.ratio : (NOVEL_SIZES[s.defaultRatio] ? s.defaultRatio : '2:3'));
+    const [width, height] = NOVEL_SIZES[ratio] || [meta?.width || 832, meta?.height || 1216];
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+    const useCoords = charEntries.length > 1;
+    const v5 = String(s.model || meta?.model || '').startsWith('nai-diffusion-5');
+
+    const charCaptions = charEntries.map(e => ({ char_caption: e.pos, centers: [{ x: e.x, y: e.y }] }));
+    const charNegCaptions = charEntries.map(e => ({ char_caption: e.neg, centers: [{ x: e.x, y: e.y }] }));
+
+    const request = {
+      action: 'generate',
+      input: baseCaption,
+      model: s.model || meta?.model || 'nai-diffusion-4-5-full',
+      parameters: {
+        params_version: 3,
+        width,
+        height,
+        n_samples: 1,
+        steps: Math.max(1, Math.min(50, Math.round(Number(s.steps) || Number(meta?.steps) || 28))),
+        scale: Math.max(0, Math.min(10, Number(s.promptGuidance ?? meta?.scale ?? 5))),
+        cfg_rescale: Math.max(0, Math.min(1, Number(s.guidanceRescale ?? meta?.cfgRescale ?? 0))),
+        ucPreset: Math.max(0, Math.min(3, Math.round(Number(s.ucPreset ?? meta?.ucPreset ?? 0)))),
+        qualityToggle: false,
+        seed,
+        sampler: s.sampler || meta?.sampler || 'k_euler_ancestral',
+        noise_schedule: s.noiseSchedule || meta?.noiseSchedule || 'karras',
+        negative_prompt: mainNegative,
+        use_coords: useCoords,
+        v4_prompt: {
+          caption: { base_caption: baseCaption, char_captions: charCaptions },
+          use_coords: useCoords,
+          use_order: true,
+        },
+        v4_negative_prompt: {
+          caption: { base_caption: mainNegative, char_captions: charNegCaptions },
+        },
+      },
+    };
+
+    const preciseChars = [];
+    if (s.referenceMode === 'multi_precise' && meta?.kind !== 'background') {
+      charEntries.forEach((e) => {
+        if (preciseChars.length >= 4) return;
+        const sheet = findCharacterByName(e.name);
+        if (!sheet) return;
+        const activeForm = findCharacterForm(sheet, e.formUsed || e.refSectionUsed);
+        const selectedRef = resolveSelectedRefForCharacter(sheet, { ref_section: e.refSectionUsed }, activeForm);
+        if (selectedRef) preciseChars.push(selectedRef);
+      });
+    }
+
+    const origSnap = getOriginalPromptSnapshot(meta);
+    const nowTs = Date.now();
+    const nextCharacters = charEntries.map(e => ({
+      name: e.name,
+      x: e.x,
+      y: e.y,
+      positive: e.pos,
+      negative: e.neg,
+      formUsed: e.formUsed,
+      refSectionUsed: e.refSectionUsed,
+    }));
+    const nextMeta = {
+      ...(meta || {}),
+      id: (meta?.kind === 'background' ? 'bg_' : 'img_') + nowTs + '_' + Math.random().toString(36).slice(2, 6),
+      kind: meta?.kind || 'scene',
+      timestamp: nowTs,
+      dateLabel: formatFrDateTime(nowTs),
+      createdAt: new Date(nowTs).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+      model: request.model,
+      ratio,
+      width,
+      height,
+      steps: request.parameters.steps,
+      scale: request.parameters.scale,
+      cfgRescale: request.parameters.cfg_rescale,
+      ucPreset: request.parameters.ucPreset,
+      sampler: request.parameters.sampler,
+      noiseSchedule: request.parameters.noise_schedule,
+      seed,
+      mainPrompt: baseCaption,
+      mainNegative,
+      characters: nextCharacters,
+      originalPrompt: origSnap,
+      customEdited: isPromptModifiedFromOriginal({ originalPrompt: origSnap }, {
+        mainPrompt: baseCaption,
+        mainNegative,
+        characters: nextCharacters,
+      }),
+    };
+
+    return { request, meta: nextMeta, preciseChars, v5 };
+  }
+
+  async function persistEditedPromptMeta(meta, draft, opts = {}) {
+    const origSnap = getOriginalPromptSnapshot(meta);
+    const mergedChars = (Array.isArray(meta?.characters) ? meta.characters : []).map((ch, idx) => ({
+      ...ch,
+      positive: String(draft?.characters?.[idx]?.positive ?? ch.positive ?? ''),
+      negative: String(draft?.characters?.[idx]?.negative ?? ch.negative ?? ''),
+    }));
+    const nextMeta = {
+      ...(meta || {}),
+      mainPrompt: String(draft?.mainPrompt ?? meta?.mainPrompt ?? ''),
+      mainNegative: String(draft?.mainNegative ?? meta?.mainNegative ?? ''),
+      characters: mergedChars,
+      originalPrompt: origSnap,
+      customEdited: isPromptModifiedFromOriginal({ originalPrompt: origSnap }, {
+        mainPrompt: draft?.mainPrompt ?? meta?.mainPrompt ?? '',
+        mainNegative: draft?.mainNegative ?? meta?.mainNegative ?? '',
+        characters: mergedChars,
+      }),
+    };
+    if (nextMeta.id) savePromptRecord(nextMeta.id, nextMeta);
+    let updatedRec = null;
+    if (opts?.chatId && opts?.mesId) {
+      updatedRec = await galleryUpdateItemMeta(opts.chatId, opts.mesId, opts.itemId || nextMeta.id || opts.itemIndex, nextMeta);
+      if (updatedRec) opts.cardApi?.applyRecord?.(updatedRec);
+    }
+    opts?.onMetaSaved?.(nextMeta, updatedRec);
+    return { meta: nextMeta, rec: updatedRec };
+  }
+
   // NovelAI Precise Reference official preprocessing:
   // Fit & black-pad reference image to 1024x1536 (portrait), 1536x1024 (landscape) or 1472x1472 (square)
   async function preparePreciseRefPngDataUrl(dataUrl) {
@@ -2968,7 +3172,28 @@
       nav.style.display = total > 1 ? 'inline-flex' : 'none';
       const nChars = Array.isArray(cur.meta?.characters) ? cur.meta.characters.length : 0;
       infoEl.textContent = (cur.meta?.ratio || '') + (nChars ? ' · ' + nChars + ' perso(s)' : '');
-      viewBtn.onclick = () => openPromptInspector(cur.meta);
+      viewBtn.onclick = () => openPromptInspector(cur.meta, {
+        chatId,
+        mesId,
+        itemId: cur.id || cur.meta?.id,
+        itemIndex: rec.activeIndex,
+        cardApi: wrap._op4CardApi,
+        onMetaSaved(updatedMeta, updatedRec) {
+          if (updatedRec) {
+            rec = updatedRec;
+            syncView();
+          } else if (updatedMeta) {
+            cur.meta = updatedMeta;
+            syncView();
+          }
+        },
+        onGenerated(updatedRec) {
+          if (updatedRec) {
+            rec = updatedRec;
+            syncView();
+          }
+        },
+      });
       img.onclick = () => {
         const cardEntries = Array.from(document.querySelectorAll('#chat .op4-inline-wrap'))
           .map(el => el._op4CardApi)
@@ -3025,7 +3250,13 @@
         regenBtn.textContent = ((Date.now() - started) / 1000).toFixed(1) + 's';
       }, 100);
       try {
-        const built = buildNovelPayload(cur.meta.instruction || { prompt: cur.meta.mainPrompt });
+        const built = (cur.meta?.customEdited || !cur.meta?.instruction)
+          ? buildNovelRequestFromMetaPrompt(cur.meta)
+          : buildNovelPayload(cur.meta.instruction);
+        if (cur.meta?.originalPrompt && !built.meta.originalPrompt) {
+          built.meta.originalPrompt = clonePromptSnapshot(cur.meta.originalPrompt);
+        }
+        if (cur.meta?.customEdited) built.meta.customEdited = true;
         const newUrl = await enqueueNovelTask(() => sendNovelAIRequest(built.request, built.preciseChars, built.v5));
         savePromptRecord(built.meta.id, built.meta);
         const updated = await galleryAddImage(chatId, mesId, newUrl, built.meta);
@@ -3157,6 +3388,30 @@
     const stage = document.createElement('div');
     stage.className = 'op4-lightbox-stage';
 
+    const zoomToolbar = document.createElement('div');
+    zoomToolbar.className = 'op4-zoom-toolbar';
+    const zoomOutBtn = document.createElement('button');
+    zoomOutBtn.type = 'button';
+    zoomOutBtn.className = 'op4-zoom-btn';
+    zoomOutBtn.title = 'Dézoomer';
+    zoomOutBtn.textContent = '−';
+    const zoomResetBtn = document.createElement('button');
+    zoomResetBtn.type = 'button';
+    zoomResetBtn.className = 'op4-zoom-btn';
+    zoomResetBtn.title = 'Réinitialiser le zoom';
+    zoomResetBtn.textContent = '100%';
+    const zoomInBtn = document.createElement('button');
+    zoomInBtn.type = 'button';
+    zoomInBtn.className = 'op4-zoom-btn';
+    zoomInBtn.title = 'Zoomer';
+    zoomInBtn.textContent = '+';
+    zoomToolbar.appendChild(zoomOutBtn);
+    zoomToolbar.appendChild(zoomResetBtn);
+    zoomToolbar.appendChild(zoomInBtn);
+
+    const zoomViewport = document.createElement('div');
+    zoomViewport.className = 'op4-zoom-viewport';
+
     const stagePrev = document.createElement('button');
     stagePrev.type = 'button';
     stagePrev.className = 'op4-stage-arrow prev';
@@ -3171,9 +3426,234 @@
     stageNext.title = 'Image suivante';
     stageNext.textContent = '›';
 
+    zoomViewport.appendChild(img);
+    stage.appendChild(zoomToolbar);
     stage.appendChild(stagePrev);
-    stage.appendChild(img);
+    stage.appendChild(zoomViewport);
     stage.appendChild(stageNext);
+
+    // Contrôle du zoom tactile (pincement 2 doigts, glisser, double-tap, boutons +/-)
+    let zoomScale = 1;
+    let panX = 0;
+    let panY = 0;
+    let lastTouchTapTime = 0;
+    let lastTouchTapX = 0;
+    let lastTouchTapY = 0;
+    let gestureMoved = false;
+    let suppressBackdropUntil = 0;
+
+    let pinchStartDist = 0;
+    let pinchStartScale = 1;
+    let pinchStartPanX = 0;
+    let pinchStartPanY = 0;
+    let pinchStartMidX = 0;
+    let pinchStartMidY = 0;
+
+    let panStartX = 0;
+    let panStartY = 0;
+    let panOriginX = 0;
+    let panOriginY = 0;
+    let isTouchPanning = false;
+    let isMousePanning = false;
+
+    const clampZoom = (s) => Math.max(1, Math.min(5, s));
+    const clampPan = (nextScale, nx, ny) => {
+      if (nextScale <= 1.01) return { x: 0, y: 0 };
+      const vpRect = zoomViewport.getBoundingClientRect?.() || { width: 360, height: 480 };
+      const baseW = img.offsetWidth || vpRect.width || 360;
+      const baseH = img.offsetHeight || vpRect.height || 480;
+      const maxX = Math.max(40, (baseW * nextScale - (vpRect.width || baseW)) / 2 + 40);
+      const maxY = Math.max(40, (baseH * nextScale - (vpRect.height || baseH)) / 2 + 40);
+      return {
+        x: Math.max(-maxX, Math.min(maxX, nx)),
+        y: Math.max(-maxY, Math.min(maxY, ny)),
+      };
+    };
+
+    const updateZoomArrows = () => {
+      const zoomed = zoomScale > 1.05;
+      stagePrev.style.visibility = zoomed ? 'hidden' : '';
+      stageNext.style.visibility = zoomed ? 'hidden' : '';
+      zoomResetBtn.textContent = Math.round(zoomScale * 100) + '%';
+    };
+
+    const applyZoomTransform = (animate = false) => {
+      const clamped = clampPan(zoomScale, panX, panY);
+      panX = clamped.x;
+      panY = clamped.y;
+      img.style.transition = animate ? 'transform 0.16s ease-out' : 'none';
+      img.style.transform = 'translate3d(' + panX.toFixed(1) + 'px, ' + panY.toFixed(1) + 'px, 0) scale(' + zoomScale.toFixed(3) + ')';
+      updateZoomArrows();
+    };
+
+    const resetZoom = (animate = false) => {
+      zoomScale = 1;
+      panX = 0;
+      panY = 0;
+      applyZoomTransform(animate);
+    };
+
+    const zoomToFactor = (nextScale, clientX, clientY, animate = true) => {
+      const clampedScale = clampZoom(nextScale);
+      if (clampedScale <= 1.01) {
+        resetZoom(animate);
+        return;
+      }
+      if (Number.isFinite(clientX) && Number.isFinite(clientY) && zoomViewport.getBoundingClientRect) {
+        const rect = zoomViewport.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dx = clientX - cx;
+        const dy = clientY - cy;
+        const ratio = clampedScale / zoomScale;
+        panX = dx - ratio * (dx - panX);
+        panY = dy - ratio * (dy - panY);
+      }
+      zoomScale = clampedScale;
+      applyZoomTransform(animate);
+    };
+
+    zoomOutBtn.onclick = (e) => {
+      e.stopPropagation();
+      zoomToFactor(zoomScale <= 1.35 ? 1 : zoomScale - 0.6, null, null, true);
+    };
+    zoomInBtn.onclick = (e) => {
+      e.stopPropagation();
+      zoomToFactor(zoomScale + 0.65, null, null, true);
+    };
+    zoomResetBtn.onclick = (e) => {
+      e.stopPropagation();
+      resetZoom(true);
+    };
+
+    const touchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    const touchMid = (t1, t2) => ({ x: (t1.clientX + t2.clientX) / 2, y: (t1.clientY + t2.clientY) / 2 });
+
+    zoomViewport.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        isTouchPanning = false;
+        gestureMoved = true;
+        suppressBackdropUntil = Date.now() + 350;
+        pinchStartDist = Math.max(10, touchDist(e.touches[0], e.touches[1]));
+        const mid = touchMid(e.touches[0], e.touches[1]);
+        pinchStartMidX = mid.x;
+        pinchStartMidY = mid.y;
+        pinchStartScale = zoomScale;
+        pinchStartPanX = panX;
+        pinchStartPanY = panY;
+      } else if (e.touches.length === 1) {
+        gestureMoved = false;
+        panStartX = e.touches[0].clientX;
+        panStartY = e.touches[0].clientY;
+        panOriginX = panX;
+        panOriginY = panY;
+        isTouchPanning = zoomScale > 1.02;
+      }
+    }, { passive: false });
+
+    zoomViewport.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        gestureMoved = true;
+        suppressBackdropUntil = Date.now() + 350;
+        const curDist = touchDist(e.touches[0], e.touches[1]);
+        const mid = touchMid(e.touches[0], e.touches[1]);
+        const nextScale = clampZoom(pinchStartScale * (curDist / (pinchStartDist || 1)));
+        const rect = zoomViewport.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dx = pinchStartMidX - cx;
+        const dy = pinchStartMidY - cy;
+        const ratio = nextScale / (pinchStartScale || 1);
+        panX = dx - ratio * (dx - pinchStartPanX) + (mid.x - pinchStartMidX);
+        panY = dy - ratio * (dy - pinchStartPanY) + (mid.y - pinchStartMidY);
+        zoomScale = nextScale;
+        applyZoomTransform(false);
+      } else if (e.touches.length === 1 && isTouchPanning && zoomScale > 1.02) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - panStartX;
+        const dy = e.touches[0].clientY - panStartY;
+        if (Math.hypot(dx, dy) > 4) {
+          gestureMoved = true;
+          suppressBackdropUntil = Date.now() + 350;
+        }
+        panX = panOriginX + dx;
+        panY = panOriginY + dy;
+        applyZoomTransform(false);
+      }
+    }, { passive: false });
+
+    zoomViewport.addEventListener('touchend', (e) => {
+      if (e.touches.length === 1) {
+        // Transition fluide de 2 doigts -> 1 doigt restant
+        panStartX = e.touches[0].clientX;
+        panStartY = e.touches[0].clientY;
+        panOriginX = panX;
+        panOriginY = panY;
+        isTouchPanning = zoomScale > 1.02;
+        return;
+      }
+      if (e.touches.length === 0) {
+        isTouchPanning = false;
+        if (zoomScale < 1.06) {
+          resetZoom(true);
+        }
+        if (!gestureMoved && e.changedTouches?.length === 1) {
+          const t = e.changedTouches[0];
+          const now = Date.now();
+          if (now - lastTouchTapTime < 280 && Math.hypot(t.clientX - lastTouchTapX, t.clientY - lastTouchTapY) < 28) {
+            lastTouchTapTime = 0;
+            suppressBackdropUntil = now + 400;
+            if (zoomScale > 1.08) resetZoom(true);
+            else zoomToFactor(2.5, t.clientX, t.clientY, true);
+          } else {
+            lastTouchTapTime = now;
+            lastTouchTapX = t.clientX;
+            lastTouchTapY = t.clientY;
+          }
+        }
+      }
+    });
+
+    img.addEventListener('dblclick', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (zoomScale > 1.08) resetZoom(true);
+      else zoomToFactor(2.5, e.clientX, e.clientY, true);
+    });
+
+    zoomViewport.addEventListener('mousedown', (e) => {
+      if (zoomScale <= 1.02 || e.button !== 0) return;
+      e.preventDefault();
+      isMousePanning = true;
+      gestureMoved = false;
+      panStartX = e.clientX;
+      panStartY = e.clientY;
+      panOriginX = panX;
+      panOriginY = panY;
+    });
+    const onWinMouseMove = (e) => {
+      if (!isMousePanning) return;
+      const dx = e.clientX - panStartX;
+      const dy = e.clientY - panStartY;
+      if (Math.hypot(dx, dy) > 4) {
+        gestureMoved = true;
+        suppressBackdropUntil = Date.now() + 250;
+      }
+      panX = panOriginX + dx;
+      panY = panOriginY + dy;
+      applyZoomTransform(false);
+    };
+    const onWinMouseUp = () => { isMousePanning = false; };
+    window.addEventListener('mousemove', onWinMouseMove);
+    window.addEventListener('mouseup', onWinMouseUp);
+
+    zoomViewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.18 : 0.85;
+      zoomToFactor(zoomScale * factor, e.clientX, e.clientY, false);
+    }, { passive: false });
 
     const actions = document.createElement('div');
     actions.className = 'op4-lightbox-actions';
@@ -3226,7 +3706,7 @@
     const promptBtn = document.createElement('button');
     promptBtn.type = 'button';
     promptBtn.className = 'op4-btn op4-btn-primary';
-    promptBtn.textContent = 'Voir le prompt';
+    promptBtn.textContent = 'Voir / modifier le prompt';
 
     const dlBtn = document.createElement('button');
     dlBtn.type = 'button';
@@ -3275,7 +3755,55 @@
       const cur = getCur();
       if (!cur) return;
       img.src = cur.dataUrl;
-      promptBtn.onclick = () => openPromptInspector(cur.meta);
+      resetZoom(false);
+      promptBtn.onclick = () => {
+        const curRec = isRecordMode ? getCurrentRec() : null;
+        openPromptInspector(cur.meta, {
+          topLayer: true,
+          chatId: isGalleryMode ? cur.chatId : curRec?.chatId,
+          mesId: isGalleryMode ? cur.mesId : curRec?.mesId,
+          itemId: isGalleryMode ? cur.itemId : (cur.id || cur.meta?.id),
+          itemIndex: isGalleryMode ? galleryIdx : curRec?.activeIndex,
+          cardApi: getCurrentCard(),
+          onMetaSaved(updatedMeta, updatedRec) {
+            if (isGalleryMode && galleryList[galleryIdx]) {
+              galleryList[galleryIdx].meta = updatedMeta;
+              onGalleryListChange?.(galleryList, galleryIdx);
+            } else if (isRecordMode && updatedRec) {
+              getCurrentCard()?.applyRecord?.(updatedRec);
+            } else {
+              singleMeta = updatedMeta;
+            }
+            syncBox();
+          },
+          onGenerated(updatedRec, newUrl, newMeta) {
+            if (isGalleryMode && newUrl && newMeta) {
+              const curEntry = galleryList[galleryIdx] || {};
+              const newItem = {
+                key: updatedRec?.key || curEntry.key,
+                chatId: curEntry.chatId,
+                mesId: curEntry.mesId,
+                itemId: newMeta.id,
+                dataUrl: newUrl,
+                meta: newMeta,
+                createdAt: newMeta.dateLabel || newMeta.createdAt || '',
+                timestamp: newMeta.timestamp || Date.now(),
+                versionIndex: updatedRec ? updatedRec.items.length - 1 : 0,
+                versionTotal: updatedRec ? updatedRec.items.length : 1,
+              };
+              galleryList.splice(galleryIdx + 1, 0, newItem);
+              galleryIdx = galleryIdx + 1;
+              onGalleryListChange?.(galleryList, galleryIdx);
+            } else if (isRecordMode && updatedRec) {
+              getCurrentCard()?.applyRecord?.(updatedRec);
+            } else if (newUrl && newMeta) {
+              singleUrl = newUrl;
+              singleMeta = newMeta;
+            }
+            syncBox();
+          },
+        });
+      };
       dlBtn.onclick = () => {
         const prefix = cur.meta?.kind === 'background' ? 'opus_decor_' : 'opus_scene_';
         downloadDataUrl(cur.dataUrl, prefix + (cur.meta?.seed || Date.now()) + '.png');
@@ -3343,6 +3871,7 @@
         regenBtn.style.display = cur.meta?.kind === 'scene' ? '' : 'none';
         delBtn.style.display = 'none';
       }
+      updateZoomArrows();
     };
 
     const goVersionStep = async (delta) => {
@@ -3389,12 +3918,15 @@
     stageNext.onclick = () => goSlideStep(1);
 
     const onKey = (e) => {
+      if (document.querySelector('.op4-modal[data-op4-role="prompt-inspector"]')) return;
       if (e.key === 'Escape') { e.preventDefault(); closeBox(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); goSlideStep(-1); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); goSlideStep(1); }
     };
     const closeBox = () => {
       document.removeEventListener('keydown', onKey);
+      window.removeEventListener('mousemove', onWinMouseMove);
+      window.removeEventListener('mouseup', onWinMouseUp);
       removeModalSafely(box, wasExtOpen);
     };
     document.addEventListener('keydown', onKey);
@@ -3411,7 +3943,13 @@
         regenBtn.textContent = ((Date.now() - started) / 1000).toFixed(1) + 's';
       }, 100);
       try {
-        const built = buildNovelPayload(cur.meta.instruction || { prompt: cur.meta.mainPrompt });
+        const built = (cur.meta.customEdited || !cur.meta.instruction)
+          ? buildNovelRequestFromMetaPrompt(cur.meta)
+          : buildNovelPayload(cur.meta.instruction);
+        if (cur.meta.originalPrompt && !built.meta.originalPrompt) {
+          built.meta.originalPrompt = clonePromptSnapshot(cur.meta.originalPrompt);
+        }
+        if (cur.meta.customEdited) built.meta.customEdited = true;
         const newUrl = await enqueueNovelTask(() => sendNovelAIRequest(built.request, built.preciseChars, built.v5));
         savePromptRecord(built.meta.id, built.meta);
         if (rec) {
@@ -3489,7 +4027,10 @@
     actions.appendChild(closeBtn);
     box.appendChild(stage);
     box.appendChild(actions);
-    box.addEventListener('click', e => { if (e.target === box || e.target === stage) closeBox(); });
+    box.addEventListener('click', e => {
+      if (Date.now() < suppressBackdropUntil || zoomScale > 1.04) return;
+      if (e.target === box || e.target === stage || e.target === zoomViewport) closeBox();
+    });
     isolateModalEvents(box);
     syncBox();
     document.body.appendChild(box);
@@ -3555,6 +4096,85 @@
     ].join('\n\n');
   }
 
+  function renderPromptEditorFieldsHtml(meta) {
+    const chars = Array.isArray(meta?.characters) ? meta.characters : [];
+    const charEditBlocks = chars.map((ch, idx) =>
+      '<div class="op4-prompt-block">' +
+      '<div class="op4-prompt-block-label">Personnage ' + (idx + 1) + ' : ' + esc(ch.name) + ' (x: ' + ch.x + ', y: ' + ch.y + ')' +
+      (ch.formUsed ? '<span class="op4-badge-form">Version : ' + esc(ch.formUsed) + '</span>' : '') +
+      (ch.refSectionUsed ? '<span class="op4-badge-ref">Réf. img : ' + esc(ch.refSectionUsed) + '</span>' : '') +
+      '</div>' +
+      '<label class="op4-hint" for="op4_pe_cpos_' + idx + '">Positif :</label>' +
+      '<textarea class="op4-textarea op4-prompt-edit-area" id="op4_pe_cpos_' + idx + '" data-pe-cpos="' + idx + '">' + esc(ch.positive || '') + '</textarea>' +
+      '<label class="op4-hint" for="op4_pe_cneg_' + idx + '">Négatif :</label>' +
+      '<textarea class="op4-textarea op4-prompt-edit-area" id="op4_pe_cneg_' + idx + '" data-pe-cneg="' + idx + '">' + esc(ch.negative || '') + '</textarea>' +
+      '</div>'
+    ).join('');
+
+    return (
+      '<div class="op4-prompt-status" id="op4_pe_status"></div>' +
+      '<div class="op4-prompt-block">' +
+      '<div class="op4-prompt-block-label">Prompt positif (base_caption)</div>' +
+      '<textarea class="op4-textarea op4-prompt-edit-area" id="op4_pe_main_pos">' + esc(meta?.mainPrompt || '') + '</textarea>' +
+      '</div>' +
+      '<div class="op4-prompt-block">' +
+      '<div class="op4-prompt-block-label">Prompt négatif</div>' +
+      '<textarea class="op4-textarea op4-prompt-edit-area" id="op4_pe_main_neg">' + esc(meta?.mainNegative || '') + '</textarea>' +
+      '</div>' +
+      charEditBlocks
+    );
+  }
+
+  function wirePromptEditorInputs(container, meta, callbacks = {}) {
+    const mainPosEl = container.querySelector('#op4_pe_main_pos');
+    const mainNegEl = container.querySelector('#op4_pe_main_neg');
+    const statusEl = container.querySelector('#op4_pe_status');
+    const chars = Array.isArray(meta?.characters) ? meta.characters : [];
+
+    const readDraft = () => ({
+      mainPrompt: mainPosEl ? mainPosEl.value : String(meta?.mainPrompt || ''),
+      mainNegative: mainNegEl ? mainNegEl.value : String(meta?.mainNegative || ''),
+      characters: chars.map((ch, idx) => ({
+        ...ch,
+        positive: container.querySelector('[data-pe-cpos="' + idx + '"]')?.value ?? String(ch?.positive || ''),
+        negative: container.querySelector('[data-pe-cneg="' + idx + '"]')?.value ?? String(ch?.negative || ''),
+      })),
+    });
+
+    const syncStatus = () => {
+      const modified = isPromptModifiedFromOriginal(meta, readDraft());
+      if (statusEl) {
+        statusEl.classList.toggle('modified', modified);
+        statusEl.textContent = modified
+          ? 'Prompt modifié — l’ancien prompt reste conservé si tu veux le remettre.'
+          : 'Prompt d’origine (tu peux le modifier ci-dessous).';
+      }
+      callbacks.onModifiedChange?.(modified);
+      return modified;
+    };
+
+    const applyOriginalToInputs = () => {
+      const orig = getOriginalPromptSnapshot(meta);
+      if (mainPosEl) mainPosEl.value = orig.mainPrompt || '';
+      if (mainNegEl) mainNegEl.value = orig.mainNegative || '';
+      (orig.characters || []).forEach((och, idx) => {
+        const pEl = container.querySelector('[data-pe-cpos="' + idx + '"]');
+        const nEl = container.querySelector('[data-pe-cneg="' + idx + '"]');
+        if (pEl) pEl.value = och.positive || '';
+        if (nEl) nEl.value = och.negative || '';
+      });
+      syncStatus();
+      return orig;
+    };
+
+    container.querySelectorAll('.op4-prompt-edit-area').forEach(el => {
+      el.addEventListener('input', syncStatus);
+    });
+    syncStatus();
+
+    return { readDraft, syncStatus, applyOriginalToInputs };
+  }
+
   function openGalleryImageDetail(entryOrList, indexOrOnDeleted, maybeOnDeleted) {
     document.querySelector('.op4-modal')?.remove();
     const wasExtOpen = isExtensionsDrawerOpen();
@@ -3569,9 +4189,16 @@
     modal.className = 'op4-modal';
     let delArmed = false;
     let delTimer = null;
+    let isEditingPrompt = false;
+    let editorApi = null;
 
     const onKey = (e) => {
       if (document.querySelector('.op4-lightbox')) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'TEXTAREA' || tag === 'INPUT') {
+        if (e.key === 'Escape') { e.preventDefault(); closeModal(); }
+        return;
+      }
       if (e.key === 'Escape') { e.preventDefault(); closeModal(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
@@ -3588,6 +4215,7 @@
       if (next < 0 || next >= list.length) return;
       curIdx = next;
       delArmed = false;
+      isEditingPrompt = false;
       clearTimeout(delTimer);
       renderDetail();
       const bodyEl = modal.querySelector('.op4-modal-body');
@@ -3627,6 +4255,37 @@
           '</div>'
         : '';
 
+      const canRevertSaved = Boolean(meta.customEdited || (meta.originalPrompt && isPromptModifiedFromOriginal(meta)));
+
+      const promptSectionHtml = isEditingPrompt
+        ? '<div class="op4-prompt-edit-head">' +
+          '<strong style="font-size:12.5px;">Modifier le prompt</strong>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+          '<button type="button" class="op4-btn op4-btn-sm op4-btn-warn" id="op4_gd_revert">↩ Ancien prompt</button>' +
+          '<button type="button" class="op4-btn op4-btn-sm op4-btn-quiet" id="op4_gd_cancel_edit">Annuler</button>' +
+          '</div>' +
+          '</div>' +
+          renderPromptEditorFieldsHtml(meta)
+        : '<div class="op4-prompt-edit-head">' +
+          '<strong style="font-size:12.5px;">Prompt utilisé' + (canRevertSaved ? ' (modifié)' : '') + '</strong>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+          (canRevertSaved ? '<button type="button" class="op4-btn op4-btn-sm op4-btn-warn" id="op4_gd_revert">↩ Ancien prompt</button>' : '') +
+          '<button type="button" class="op4-btn op4-btn-sm op4-btn-prompt" id="op4_gd_edit_prompt">Modifier</button>' +
+          '</div>' +
+          '</div>' +
+          '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Prompt positif</div><pre>' + esc(meta.mainPrompt || '(vide)') + '</pre></div>' +
+          '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Prompt négatif</div><pre>' + esc(meta.mainNegative || '(vide)') + '</pre></div>' +
+          (charBlocks || '<div class="op4-hint">Aucun prompt de personnage individuel (décor ou image simple).</div>');
+
+      const footerHtml = isEditingPrompt
+        ? '<button type="button" class="op4-btn op4-btn-primary" id="op4_gd_save_prompt">Enregistrer</button>' +
+          '<button type="button" class="op4-btn op4-btn-prompt" id="op4_gd_gen_prompt">Générer avec ce prompt</button>' +
+          '<button type="button" class="op4-btn" id="op4_gd_copy">Copier le prompt</button>' +
+          '<button type="button" class="op4-btn op4-btn-danger" id="op4_gd_del">Supprimer</button>'
+        : '<button type="button" class="op4-btn op4-btn-primary" id="op4_gd_copy">Copier le prompt</button>' +
+          '<button type="button" class="op4-btn" id="op4_gd_dl">Télécharger</button>' +
+          '<button type="button" class="op4-btn op4-btn-danger" id="op4_gd_del">Supprimer</button>';
+
       modal.innerHTML =
         '<div class="op4-modal-sheet">' +
         '<div class="op4-modal-head">' +
@@ -3638,6 +4297,7 @@
         (hasMany ? '<button type="button" class="op4-stage-arrow prev" id="op4_gd_stage_prev" title="Image précédente" ' + (curIdx <= 0 ? 'disabled' : '') + '>‹</button>' : '') +
         '<img src="' + esc(entry.dataUrl) + '" class="op4-detail-img" id="op4_gd_img" alt="" />' +
         (hasMany ? '<button type="button" class="op4-stage-arrow next" id="op4_gd_stage_next" title="Image suivante" ' + (curIdx >= list.length - 1 ? 'disabled' : '') + '>›</button>' : '') +
+        '<div class="op4-detail-zoom-hint">Appuie sur l’image pour agrandir et pincer (zoom)</div>' +
         '</div>' +
         '<div class="op4-detail-kv">' +
         '<div class="op4-detail-cell"><div class="op4-detail-k">Modèle</div><div class="op4-detail-v">' + esc(meta.model || '—') + '</div></div>' +
@@ -3645,20 +4305,120 @@
         '<div class="op4-detail-cell" style="grid-column:span 2;"><div class="op4-detail-k">Réglages</div><div class="op4-detail-v">' + esc(settingsLine || '—') + '</div></div>' +
         '<div class="op4-detail-cell" style="grid-column:span 2;"><div class="op4-detail-k">Date</div><div class="op4-detail-v">' + esc(dateStr) + '</div></div>' +
         '</div>' +
-        '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Prompt positif</div><pre>' + esc(meta.mainPrompt || '(vide)') + '</pre></div>' +
-        '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Prompt négatif</div><pre>' + esc(meta.mainNegative || '(vide)') + '</pre></div>' +
-        (charBlocks || '<div class="op4-hint">Aucun prompt de personnage individuel (décor ou image simple).</div>') +
+        promptSectionHtml +
         '</div>' +
-        '<div class="op4-modal-foot" style="flex-wrap:wrap;">' +
-        '<button type="button" class="op4-btn op4-btn-primary" id="op4_gd_copy">Copier le prompt</button>' +
-        '<button type="button" class="op4-btn" id="op4_gd_dl">Télécharger</button>' +
-        '<button type="button" class="op4-btn op4-btn-danger" id="op4_gd_del">Supprimer</button>' +
-        '</div>' +
+        '<div class="op4-modal-foot">' + footerHtml + '</div>' +
         '</div>';
 
       modal.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModal);
       modal.querySelector('#op4_gd_stage_prev')?.addEventListener('click', () => step(-1));
       modal.querySelector('#op4_gd_stage_next')?.addEventListener('click', () => step(1));
+
+      if (isEditingPrompt) {
+        const revertBtn = modal.querySelector('#op4_gd_revert');
+        editorApi = wirePromptEditorInputs(modal, meta, {
+          onModifiedChange(modified) {
+            if (revertBtn) revertBtn.disabled = !modified;
+          },
+        });
+        revertBtn?.addEventListener('click', async () => {
+          const orig = editorApi?.applyOriginalToInputs?.();
+          if (orig) {
+            const res = await persistEditedPromptMeta(meta, orig, {
+              chatId: entry.chatId,
+              mesId: entry.mesId,
+              itemId: entry.itemId,
+            });
+            entry.meta = res.meta;
+            isEditingPrompt = false;
+            renderDetail();
+            if (globalThis.toastr) globalThis.toastr.info('Ancien prompt rétabli !', 'Opus Pro');
+          }
+        });
+        modal.querySelector('#op4_gd_cancel_edit')?.addEventListener('click', () => {
+          isEditingPrompt = false;
+          renderDetail();
+        });
+        modal.querySelector('#op4_gd_save_prompt')?.addEventListener('click', async () => {
+          const draft = editorApi?.readDraft?.();
+          if (!draft) return;
+          const res = await persistEditedPromptMeta(meta, draft, {
+            chatId: entry.chatId,
+            mesId: entry.mesId,
+            itemId: entry.itemId,
+          });
+          entry.meta = res.meta;
+          isEditingPrompt = false;
+          renderDetail();
+          if (globalThis.toastr) globalThis.toastr.success('Prompt modifié enregistré !', 'Opus Pro');
+        });
+        modal.querySelector('#op4_gd_gen_prompt')?.addEventListener('click', async () => {
+          const btn = modal.querySelector('#op4_gd_gen_prompt');
+          const draft = editorApi?.readDraft?.();
+          if (!btn || !draft) return;
+          btn.disabled = true;
+          const started = Date.now();
+          const iv = setInterval(() => {
+            btn.textContent = 'Génération… ' + ((Date.now() - started) / 1000).toFixed(1) + 's';
+          }, 100);
+          try {
+            const built = buildNovelRequestFromMetaPrompt(meta, draft);
+            const newUrl = await enqueueNovelTask(() => sendNovelAIRequest(built.request, built.preciseChars, built.v5));
+            savePromptRecord(built.meta.id, built.meta);
+            let rec = null;
+            if (entry.chatId && entry.mesId) {
+              rec = await galleryAddImage(entry.chatId, entry.mesId, newUrl, built.meta);
+            }
+            if (meta.kind === 'background' && getCurrentBotContext().isInChat) {
+              applyChatBackgroundCss(newUrl);
+            }
+            const nextEntry = {
+              ...entry,
+              itemId: built.meta.id,
+              dataUrl: newUrl,
+              meta: built.meta,
+              createdAt: built.meta.dateLabel || built.meta.createdAt || '',
+              timestamp: built.meta.timestamp || Date.now(),
+              versionIndex: rec ? rec.items.length - 1 : 0,
+              versionTotal: rec ? rec.items.length : 1,
+            };
+            list.splice(curIdx + 1, 0, nextEntry);
+            curIdx = curIdx + 1;
+            isEditingPrompt = false;
+            await galleryGetAllImages().catch(() => {});
+            onDeleted?.();
+            renderDetail();
+            if (globalThis.toastr) globalThis.toastr.success('Nouvelle image générée avec le prompt modifié !', 'Opus Pro');
+          } catch (e) {
+            addDiag('Scène', 'err', e?.message || String(e));
+            if (globalThis.toastr) globalThis.toastr.error(e?.message || String(e), 'Opus Pro');
+          } finally {
+            clearInterval(iv);
+            if (btn.isConnected) {
+              btn.disabled = false;
+              btn.textContent = 'Générer avec ce prompt';
+            }
+          }
+        });
+      } else {
+        editorApi = null;
+        modal.querySelector('#op4_gd_edit_prompt')?.addEventListener('click', () => {
+          isEditingPrompt = true;
+          renderDetail();
+        });
+        modal.querySelector('#op4_gd_revert')?.addEventListener('click', async () => {
+          const orig = getOriginalPromptSnapshot(meta);
+          const res = await persistEditedPromptMeta(meta, orig, {
+            chatId: entry.chatId,
+            mesId: entry.mesId,
+            itemId: entry.itemId,
+          });
+          entry.meta = res.meta;
+          renderDetail();
+          if (globalThis.toastr) globalThis.toastr.info('Ancien prompt rétabli !', 'Opus Pro');
+        });
+      }
+
       modal.querySelector('#op4_gd_img')?.addEventListener('click', () => {
         openLightbox({
           mode: 'gallery',
@@ -3666,6 +4426,7 @@
           index: curIdx,
           onIndexChange(nextIdx) {
             curIdx = Math.max(0, Math.min(list.length - 1, nextIdx));
+            isEditingPrompt = false;
             renderDetail();
           },
           onListChange(nextList, nextIdx) {
@@ -3676,13 +4437,15 @@
               return;
             }
             curIdx = Math.max(0, Math.min(list.length - 1, nextIdx));
+            isEditingPrompt = false;
             renderDetail();
             galleryGetAllImages().then(() => onDeleted?.()).catch(() => onDeleted?.());
           },
         });
       });
       modal.querySelector('#op4_gd_copy')?.addEventListener('click', async () => {
-        const ok = await copyTextSafe(formatPromptForCopy(meta));
+        const draftMeta = isEditingPrompt && editorApi ? { ...meta, ...editorApi.readDraft() } : meta;
+        const ok = await copyTextSafe(formatPromptForCopy(draftMeta));
         if (globalThis.toastr) {
           if (ok) globalThis.toastr.success('Prompt copié !', 'Opus Pro');
           else globalThis.toastr.error('Copie impossible sur cet appareil.', 'Opus Pro');
@@ -3717,6 +4480,7 @@
           return;
         }
         curIdx = Math.min(curIdx, list.length - 1);
+        isEditingPrompt = false;
         renderDetail();
       });
     };
@@ -3727,47 +4491,99 @@
     document.body.appendChild(modal);
   }
 
-  function openPromptInspector(meta) {
-    document.querySelector('.op4-modal')?.remove();
+  function openPromptInspector(meta, opts = {}) {
+    document.querySelector('.op4-modal[data-op4-role="prompt-inspector"]')?.remove();
+    if (!opts?.topLayer) {
+      document.querySelector('.op4-modal')?.remove();
+    }
     const wasExtOpen = isExtensionsDrawerOpen();
     const modal = document.createElement('div');
-    modal.className = 'op4-modal';
-    const closeModal = () => removeModalSafely(modal, wasExtOpen);
+    modal.className = 'op4-modal' + (opts?.topLayer ? ' op4-modal-top' : '');
+    modal.dataset.op4Role = 'prompt-inspector';
+    const closeModal = () => removeModalSafely(modal, opts?.topLayer ? false : wasExtOpen);
 
-    const charBlocks = (meta.characters || []).map((ch, idx) =>
-      '<div class="op4-prompt-block">' +
-      '<div class="op4-prompt-block-label">Personnage ' + (idx + 1) + ' : ' + esc(ch.name) + ' (x: ' + ch.x + ', y: ' + ch.y + ')' +
-      (ch.formUsed ? '<span class="op4-badge-form">Version : ' + esc(ch.formUsed) + '</span>' : '') +
-      (ch.refSectionUsed ? '<span class="op4-badge-ref">Réf. img : ' + esc(ch.refSectionUsed) + '</span>' : '') +
-      '</div>' +
-      '<pre><b>Positif :</b> ' + esc(ch.positive || '(vide)') + '\n<b>Négatif :</b> ' + esc(ch.negative || '(vide)') + '</pre>' +
-      '</div>'
-    ).join('');
-
-    const fullCopy = formatPromptForCopy(meta);
+    let currentMeta = meta || {};
 
     modal.innerHTML =
       '<div class="op4-modal-sheet">' +
-      '<div class="op4-modal-head"><div><h3>Prompt utilisé</h3><div class="op4-sub">' + esc(meta.model) + ' · ' + esc(meta.ratio) + ' · Steps ' + esc(meta.steps) + ' · CFG ' + esc(meta.scale) + ' · Seed ' + esc(meta.seed) + (meta.dateLabel ? ' · ' + esc(meta.dateLabel) : '') + '</div></div><button type="button" class="op4-close-btn" data-close>×</button></div>' +
+      '<div class="op4-modal-head"><div><h3>Prompt (voir et modifier)</h3><div class="op4-sub">' + esc(currentMeta.model) + ' · ' + esc(currentMeta.ratio) + ' · Steps ' + esc(currentMeta.steps) + ' · CFG ' + esc(currentMeta.scale) + ' · Seed ' + esc(currentMeta.seed) + (currentMeta.dateLabel ? ' · ' + esc(currentMeta.dateLabel) : '') + '</div></div><button type="button" class="op4-close-btn" data-close>×</button></div>' +
       '<div class="op4-modal-body">' +
-      '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Main prompt (base_caption)</div><pre>' + esc(meta.mainPrompt) + '</pre></div>' +
-      '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Main négatif</div><pre>' + esc(meta.mainNegative) + '</pre></div>' +
-      charBlocks +
+      renderPromptEditorFieldsHtml(currentMeta) +
       '</div>' +
       '<div class="op4-modal-foot">' +
-      '<button type="button" class="op4-btn op4-btn-primary" id="op4_copy_prompt">Copier tout</button>' +
-      '<button type="button" class="op4-btn" data-close>Fermer</button>' +
+      '<button type="button" class="op4-btn op4-btn-primary" id="op4_save_prompt">Enregistrer</button>' +
+      '<button type="button" class="op4-btn op4-btn-prompt" id="op4_gen_prompt">Générer</button>' +
+      '<button type="button" class="op4-btn op4-btn-warn" id="op4_revert_prompt">↩ Ancien prompt</button>' +
+      '<button type="button" class="op4-btn" id="op4_copy_prompt">Copier tout</button>' +
       '</div>' +
       '</div>';
 
+    const revertBtn = modal.querySelector('#op4_revert_prompt');
+    const editorApi = wirePromptEditorInputs(modal, currentMeta, {
+      onModifiedChange(modified) {
+        if (revertBtn) revertBtn.disabled = !modified;
+      },
+    });
+
     modal.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModal);
+
+    revertBtn.onclick = async () => {
+      const orig = editorApi.applyOriginalToInputs();
+      const res = await persistEditedPromptMeta(currentMeta, orig, opts);
+      currentMeta = res.meta;
+      if (globalThis.toastr) globalThis.toastr.info('Ancien prompt rétabli !', 'Opus Pro');
+    };
+
+    modal.querySelector('#op4_save_prompt').onclick = async () => {
+      const draft = editorApi.readDraft();
+      const res = await persistEditedPromptMeta(currentMeta, draft, opts);
+      currentMeta = res.meta;
+      if (globalThis.toastr) globalThis.toastr.success('Prompt modifié enregistré !', 'Opus Pro');
+    };
+
+    modal.querySelector('#op4_gen_prompt').onclick = async () => {
+      const genBtn = modal.querySelector('#op4_gen_prompt');
+      const draft = editorApi.readDraft();
+      genBtn.disabled = true;
+      const started = Date.now();
+      const iv = setInterval(() => {
+        genBtn.textContent = ((Date.now() - started) / 1000).toFixed(1) + 's';
+      }, 100);
+      try {
+        const built = buildNovelRequestFromMetaPrompt(currentMeta, draft);
+        const newUrl = await enqueueNovelTask(() => sendNovelAIRequest(built.request, built.preciseChars, built.v5));
+        savePromptRecord(built.meta.id, built.meta);
+        let updatedRec = null;
+        if (opts?.chatId && opts?.mesId) {
+          updatedRec = await galleryAddImage(opts.chatId, opts.mesId, newUrl, built.meta);
+        }
+        if (currentMeta.kind === 'background' && getCurrentBotContext().isInChat) {
+          applyChatBackgroundCss(newUrl);
+        }
+        opts?.onGenerated?.(updatedRec, newUrl, built.meta);
+        if (globalThis.toastr) globalThis.toastr.success('Image générée avec le prompt modifié !', 'Opus Pro');
+        closeModal();
+      } catch (e) {
+        addDiag('Scène', 'err', e?.message || String(e));
+        if (globalThis.toastr) globalThis.toastr.error(e?.message || String(e), 'Opus Pro');
+      } finally {
+        clearInterval(iv);
+        if (genBtn.isConnected) {
+          genBtn.disabled = false;
+          genBtn.textContent = 'Générer';
+        }
+      }
+    };
+
     modal.querySelector('#op4_copy_prompt').onclick = async () => {
-      const ok = await copyTextSafe(fullCopy);
+      const draftMeta = { ...currentMeta, ...editorApi.readDraft() };
+      const ok = await copyTextSafe(formatPromptForCopy(draftMeta));
       if (globalThis.toastr) {
         if (ok) globalThis.toastr.success('Prompt copié !', 'Opus Pro');
         else globalThis.toastr.error('Copie impossible sur cet appareil.', 'Opus Pro');
       }
     };
+
     modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
     isolateModalEvents(modal);
     document.body.appendChild(modal);
@@ -5515,7 +6331,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.13.9 ===',
+        '=== Rapport Opus Pro 4.14.0 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -6602,7 +7418,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.13.9',
+    version: '4.14.0',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
@@ -6626,6 +7442,10 @@
     resolveSelectedRefForCharacter,
     preparePreciseRefPngDataUrl,
     buildNovelPayload,
+    buildNovelRequestFromMetaPrompt,
+    clonePromptSnapshot,
+    getOriginalPromptSnapshot,
+    isPromptModifiedFromOriginal,
     generateBackground,
     analyzeAndMaybeUpdateBackground,
     analyzeCharacterSheetDeep,
