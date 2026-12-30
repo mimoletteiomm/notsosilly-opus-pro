@@ -33,11 +33,11 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       css: 'style.css',
       author: 'mimoletteiomm (refonte inspirée de aceenvw & 0xl0cal)',
       license: 'AGPL-3.0-only',
-      version: '4.8.1',
+      version: '4.8.2',
       homePage: 'https://github.com/mimoletteiomm/notsosilly-opus-pro',
       auto_update: false,
       description:
-        'Extension SillyTavern en français pour NovelAI Opus : versions & transformations nommées (Humain, Chat…) en texte 0 Anlas ou image cachée, suppression auto des tenues par défaut dès que le chat change les vêtements, prompt DeepSeek mis à jour (Règle 13), décors V5 et galerie permanente.',
+        'Extension SillyTavern en français pour NovelAI Opus : restauration permanente des décors depuis IndexedDB (sans limite localStorage), versions & transformations nommées, suppression auto des tenues par défaut, prompt DeepSeek mis à jour et galerie permanente.',
     },
     null,
     2
@@ -2828,18 +2828,17 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   // 3. BACKGROUND DÉDIÉ (SON PROPRE ARTISTE + SON PROPRE PROMPT + APPLICATION DIRECTE)
   // -------------------------------------------------------------------------
   function applyChatBackgroundCss(dataUrl) {
-    const bg1 = document.getElementById('bg1');
-    if (bg1) {
-      bg1.style.backgroundImage = 'url("' + dataUrl + '")';
-      bg1.style.backgroundSize = 'cover';
-      bg1.style.backgroundPosition = 'center';
-    }
-    const bgCustom = document.getElementById('bg_custom');
-    if (bgCustom) {
-      bgCustom.style.backgroundImage = 'url("' + dataUrl + '")';
-      bgCustom.style.backgroundSize = 'cover';
-      bgCustom.style.backgroundPosition = 'center';
-    }
+    if (!dataUrl) return;
+    const applyToEl = (el) => {
+      if (!el) return;
+      el.style.backgroundImage = 'url("' + dataUrl + '")';
+      el.style.backgroundSize = 'cover';
+      el.style.backgroundPosition = 'center';
+      el.style.backgroundRepeat = 'no-repeat';
+      el.style.opacity = '1';
+    };
+    applyToEl(document.getElementById('bg1'));
+    applyToEl(document.getElementById('bg_custom'));
   }
 
   async function tryUploadBackgroundToST(dataUrl, filename) {
@@ -2916,19 +2915,12 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     const filename = 'opus_bg_' + slug + '.png';
     const uploaded = await tryUploadBackgroundToST(dataUrl, filename);
 
-    // Save in chat cache so it persists on reload
-    try {
-      const ctx = getCtx();
-      const chatKey = ctx?.getCurrentChatId?.() || 'global';
-      const cache = JSON.parse(localStorage.getItem(BG_CACHE_KEY) || '{}');
-      cache[chatKey] = { name: name || slug, dataUrl, prompt: input };
-      localStorage.setItem(BG_CACHE_KEY, JSON.stringify(cache));
-    } catch (_) {}
-
+    const chatKey = getCurrentChatId();
     const bgTs = Date.now();
     const meta = {
       id: 'bg_' + bgTs,
       kind: 'background',
+      chatKey,
       name: name || 'Décor',
       timestamp: bgTs,
       dateLabel: formatFrDateTime(bgTs),
@@ -2951,7 +2943,16 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     };
     savePromptRecord(meta.id, meta);
     await galleryAddImage(BG_CHAT_ID, meta.id, dataUrl, meta).catch(() => {});
+
+    // Save tiny pointer (no base64 bloat in localStorage!) so each chat restores its background from IndexedDB
+    try {
+      const cache = JSON.parse(localStorage.getItem(BG_CACHE_KEY) || '{}');
+      cache[chatKey] = { id: meta.id, name: name || slug, prompt: input };
+      localStorage.setItem(BG_CACHE_KEY, JSON.stringify(cache));
+    } catch (_) {}
+
     lastBgPreview = { id: meta.id, name: name || 'Décor actuel', dataUrl, prompt: input, meta };
+    lastAnalyzedBgKey = String(meta.name || input || '').toLowerCase().trim();
 
     if (saveToPresets) {
       state.backgrounds.unshift({
@@ -2969,16 +2970,59 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     return { dataUrl, meta, uploaded };
   }
 
-  function restoreChatBackground() {
+  async function restoreChatBackground() {
     try {
-      const ctx = getCtx();
-      const chatKey = ctx?.getCurrentChatId?.() || 'global';
-      const cache = JSON.parse(localStorage.getItem(BG_CACHE_KEY) || '{}');
-      if (cache[chatKey]?.dataUrl) {
-        applyChatBackgroundCss(cache[chatKey].dataUrl);
-        lastBgPreview = cache[chatKey];
+      const chatKey = getCurrentChatId();
+      let ptrId = '';
+      try {
+        const cache = JSON.parse(localStorage.getItem(BG_CACHE_KEY) || '{}');
+        if (cache[chatKey]?.dataUrl) {
+          applyChatBackgroundCss(cache[chatKey].dataUrl);
+          lastBgPreview = cache[chatKey];
+          if (cache[chatKey].name) lastAnalyzedBgKey = String(cache[chatKey].name).toLowerCase().trim();
+          return true;
+        }
+        ptrId = cache[chatKey]?.id || '';
+      } catch (_) {}
+
+      if (ptrId) {
+        const directRec = await galleryGetRecord(BG_CHAT_ID, ptrId);
+        const directItem = Array.isArray(directRec?.items) ? directRec.items[directRec.items.length - 1] : null;
+        if (directItem?.dataUrl) {
+          applyChatBackgroundCss(directItem.dataUrl);
+          lastBgPreview = {
+            id: ptrId,
+            name: directItem.meta?.name || 'Décor actuel',
+            dataUrl: directItem.dataUrl,
+            prompt: directItem.meta?.mainPrompt || '',
+            meta: directItem.meta || {},
+          };
+          if (lastBgPreview.name) lastAnalyzedBgKey = String(lastBgPreview.name).toLowerCase().trim();
+          if (activeTab === 'bg') renderPanel();
+          return true;
+        }
+      }
+
+      const allImgs = await galleryGetAllImages();
+      const bgs = allImgs.filter(it => it?.meta?.kind === 'background' && it.dataUrl);
+      const chosen = bgs.find(it => it.meta?.chatKey === chatKey) ||
+        bgs.find(it => !it.meta?.chatKey) ||
+        null;
+      if (chosen?.dataUrl) {
+        applyChatBackgroundCss(chosen.dataUrl);
+        lastBgPreview = {
+          id: chosen.itemId,
+          name: chosen.meta?.name || 'Décor actuel',
+          dataUrl: chosen.dataUrl,
+          prompt: chosen.meta?.mainPrompt || '',
+          meta: chosen.meta || {},
+        };
+        if (lastBgPreview.name) lastAnalyzedBgKey = String(lastBgPreview.name).toLowerCase().trim();
+        if (activeTab === 'bg') renderPanel();
+        return true;
       }
     } catch (_) {}
+    return false;
   }
 
   function detectMatchingBackgroundPreset(text) {
@@ -4980,7 +5024,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.8.1 ===',
+        '=== Rapport Opus Pro 4.8.2 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -5218,8 +5262,12 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     });
     root.querySelector('#op4_diag_restore')?.addEventListener('click', async () => {
       const n = await restoreImagesForVisibleChat();
+      const bgOk = await restoreChatBackground();
       await refreshGalleryStats();
-      setStatus(n > 0 ? 'ok' : 'info', n > 0 ? n + ' image(s) restaurée(s) dans ce chat.' : 'Aucune image manquante à restaurer ici.');
+      if (n > 0 && bgOk) setStatus('ok', n + ' image(s) et le décor du chat restaurés !');
+      else if (n > 0) setStatus('ok', n + ' image(s) restaurée(s) dans ce chat.');
+      else if (bgOk) setStatus('ok', 'Décor du chat restauré !');
+      else setStatus('info', 'Aucune image ni décor manquant à restaurer ici.');
     });
     let wipeArmed = false;
     let wipeTimer = null;
@@ -5474,7 +5522,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   // -------------------------------------------------------------------------
   function hookSillyTavern() {
     syncBotAndPersona();
-    restoreChatBackground();
+    restoreChatBackground().catch(() => {});
     mountUI();
 
     if (hooksRegistered) return;
@@ -5485,26 +5533,41 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     if (ctx.event_types.APP_READY) {
       ctx.eventSource.on(ctx.event_types.APP_READY, () => {
         syncBotAndPersona();
-        restoreChatBackground();
+        restoreChatBackground().catch(() => {});
         mountUI();
         restoreImagesForVisibleChat().catch(() => {});
-        setTimeout(() => restoreImagesForVisibleChat().catch(() => {}), 900);
+        setTimeout(() => {
+          restoreImagesForVisibleChat().catch(() => {});
+          restoreChatBackground().catch(() => {});
+        }, 500);
+        setTimeout(() => restoreChatBackground().catch(() => {}), 1500);
       });
     }
 
     if (ctx.event_types.CHAT_CHANGED) {
       ctx.eventSource.on(ctx.event_types.CHAT_CHANGED, () => {
+        lastBgPreview = null;
+        lastAnalyzedBgKey = '';
         syncBotAndPersona();
-        restoreChatBackground();
+        restoreChatBackground().catch(() => {});
         renderPanel();
-        setTimeout(() => restoreImagesForVisibleChat().catch(() => {}), 250);
-        setTimeout(() => restoreImagesForVisibleChat().catch(() => {}), 1000);
+        setTimeout(() => {
+          restoreImagesForVisibleChat().catch(() => {});
+          restoreChatBackground().catch(() => {});
+        }, 350);
+        setTimeout(() => {
+          restoreImagesForVisibleChat().catch(() => {});
+          restoreChatBackground().catch(() => {});
+        }, 1200);
       });
     }
 
     if (ctx.event_types.MORE_MESSAGES_LOADED) {
       ctx.eventSource.on(ctx.event_types.MORE_MESSAGES_LOADED, () => {
-        setTimeout(() => restoreImagesForVisibleChat().catch(() => {}), 150);
+        setTimeout(() => {
+          restoreImagesForVisibleChat().catch(() => {});
+          restoreChatBackground().catch(() => {});
+        }, 150);
       });
     }
 
@@ -5569,8 +5632,14 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     // Immediate restore pass on boot (covers Android tab reloads!)
     loadAllCharRefsToCache().catch(() => {});
     refreshGalleryStats().catch(() => {});
-    setTimeout(() => restoreImagesForVisibleChat().catch(() => {}), 350);
-    setTimeout(() => restoreImagesForVisibleChat().catch(() => {}), 1400);
+    setTimeout(() => {
+      restoreImagesForVisibleChat().catch(() => {});
+      restoreChatBackground().catch(() => {});
+    }, 400);
+    setTimeout(() => {
+      restoreImagesForVisibleChat().catch(() => {});
+      restoreChatBackground().catch(() => {});
+    }, 1500);
   }
 
   // Mount safely whether APP_READY already fired or not
@@ -5584,10 +5653,11 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   }, 400);
 
   globalThis[MODULE_KEY] = {
-    version: '4.8.1',
+    version: '4.8.2',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     restoreImagesForVisibleChat,
+    restoreChatBackground,
     refreshGalleryStats,
     galleryGetAllImages,
     syncBotAndPersona,
@@ -5610,10 +5680,14 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 })();
 `;
 
-  const readmeFr = `# Opus Pro v4.8.1 — Extension SillyTavern
+  const readmeFr = `# Opus Pro v4.8.2 — Extension SillyTavern
 
 Extension autonome en français, conçue spécialement pour téléphone et **NovelAI Opus**.
 Inspirée par **aceeenvw/notsosillynotsoimages** & **0xl0cal/sillyimages** (licence **AGPL-3.0-only**).
+
+## Nouveautés v4.8.2
+
+- **Restauration permanente du décor (background)** : les décors sont désormais restaurés depuis **IndexedDB** (plus aucune limite \`localStorage\` de 5 Mo) au démarrage, après chargement de SillyTavern, au changement de chat et avec le bouton **Recharger les images** dans **Journal** (avec passes décalées à 400 ms / 1500 ms pour que SillyTavern n’écrase plus le fond).
 
 ## Nouveautés v4.8.1
 

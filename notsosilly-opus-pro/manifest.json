@@ -7,8 +7,8 @@
   "css": "style.css",
   "author": "mimoletteiomm (refonte inspirée de aceenvw & 0xl0cal)",
   "license": "AGPL-3.0-only",
-  "version": "4.8.1",
+  "version": "4.8.2",
   "homePage": "https://github.com/mimoletteiomm/notsosilly-opus-pro",
   "auto_update": false,
-  "description": "Extension SillyTavern en français pour NovelAI Opus : versions & transformations nommées (Humain, Chat…) en texte 0 Anlas ou image cachée, suppression auto des tenues par défaut dès que le chat change les vêtements, prompt DeepSeek mis à jour (Règle 13), décors V5 et galerie permanente."
+  "description": "Extension SillyTavern en français pour NovelAI Opus : restauration permanente des décors depuis IndexedDB (sans limite localStorage), versions & transformations nommées, suppression auto des tenues par défaut, prompt DeepSeek mis à jour et galerie permanente."
 }

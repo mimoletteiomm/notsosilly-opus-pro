@@ -1,7 +1,11 @@
-# Opus Pro v4.8.1 — Extension SillyTavern
+# Opus Pro v4.8.2 — Extension SillyTavern
 
 Extension autonome en français, conçue spécialement pour téléphone et **NovelAI Opus**.
 Inspirée par **aceeenvw/notsosillynotsoimages** & **0xl0cal/sillyimages** (licence **AGPL-3.0-only**).
+
+## Nouveautés v4.8.2
+
+- **Restauration permanente du décor (background)** : les décors sont désormais restaurés depuis **IndexedDB** (plus aucune limite `localStorage` de 5 Mo) au démarrage, après chargement de SillyTavern, au changement de chat et avec le bouton **Recharger les images** dans **Journal** (avec passes décalées à 400 ms / 1500 ms pour que SillyTavern n’écrase plus le fond).
 
 ## Nouveautés v4.8.1
 
