@@ -263,6 +263,7 @@
   function getCharRefKey(ch) {
     if (!ch) return 'unknown';
     if (ch.role === 'npc') return 'npc::' + String(ch.id || slugKey(ch.name));
+    if (ch.role === 'user' && String(ch.profileKey || '').startsWith('user::av_')) return ch.profileKey;
     return String(ch.role || 'char') + '::' + slugKey(ch.name || ch.id);
   }
 
@@ -1198,8 +1199,12 @@
     const personaAvatarUrl = resolvePersonaAvatarUrl(ctx);
     const nextUserKey = personaProfileKey(personaName);
 
+    if (personasTried && adoptOldPersonaSheet(personaName, nextUserKey)) changed = true;
+
     let userChar = state.characters.find(c => c.role === 'user');
-    if (!userChar) {
+    if (!personasTried && userChar) {
+      // Module pas encore chargé : on ne devine pas quelle persona est active.
+    } else if (!userChar) {
       const savedUser = profiles[nextUserKey];
       userChar = savedUser ? {
         ...structuredClone(savedUser),
@@ -4619,7 +4624,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.11.1 ===',
+        '=== Rapport Opus Pro 4.11.2 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -4653,7 +4658,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.11.1</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.11.2</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -4729,7 +4734,7 @@
           ? '<div class="op4-persona-nav">' +
             '<button type="button" class="op4-mini-btn" data-persona-step="-1" title="Persona précédente">‹</button>' +
             '<select id="op4_persona_select" class="op4-select">' +
-            personas.map(p => '<option value="' + esc(p.id) + '" ' + (p.id === personaId ? 'selected' : '') + '>' + esc(p.name) + '</option>').join('') +
+            personas.map(p => '<option value="' + esc(p.id) + '" ' + (p.id === personaId ? 'selected' : '') + '>' + esc(personaLabel(p)) + '</option>').join('') +
             '</select>' +
             '<button type="button" class="op4-mini-btn" data-persona-step="1" title="Persona suivante">›</button>' +
             '</div>'
@@ -5267,12 +5272,14 @@
 
   // Module personas de SillyTavern (liste, persona active, changement de persona)
   let stPersonas = null;
+  let personasTried = false;
   async function loadPersonasModule() {
     try {
       stPersonas = await import('/scripts/personas.js');
     } catch (e) {
       addDiag('Persona', 'info', 'Module personas indisponible : ' + (e?.message || e));
     }
+    personasTried = true;
   }
 
   function listPersonas() {
@@ -5288,12 +5295,50 @@
     return listPersonas().find(p => p.name === name)?.id || '';
   }
 
-  // Deux personas portant le même nom gardent chacune leur fiche.
+  // Une fiche par persona SillyTavern (et non par nom) : plusieurs « Yun » restent séparés.
   function personaProfileKey(name) {
-    const base = 'user::' + slugKey(name || 'user');
     const id = getCurrentPersonaId();
-    const twins = listPersonas().filter(p => slugKey(p.name) === slugKey(name)).length;
-    return twins > 1 && id ? base + '__' + slugKey(id) : base;
+    return id ? 'user::av_' + slugKey(id) : 'user::' + slugKey(name || 'user');
+  }
+
+  // Titre ou début de description, pour distinguer des personas de même nom.
+  function personaLabel(persona) {
+    const info = getCtx()?.powerUserSettings?.persona_descriptions?.[persona.id] || {};
+    const hint = String(info.title || info.description || '').replace(/\s+/g, ' ').trim();
+    if (!hint) return persona.name;
+    return persona.name + ' — ' + (hint.length > 40 ? hint.slice(0, 40).trim() + '…' : hint);
+  }
+
+  // Reprend une seule fois l'ancienne fiche rangée par nom : elle va à la persona active.
+  function adoptOldPersonaSheet(name, nextKey) {
+    const profiles = ensureSavedProfilesMap();
+    if (!nextKey.startsWith('user::av_') || profiles[nextKey]) return false;
+    const base = 'user::' + slugKey(name || 'user');
+    const current = state.characters.find(c => c.role === 'user');
+    for (const oldKey of [base + '__' + slugKey(getCurrentPersonaId()), base]) {
+      if (current && current.profileKey === oldKey) {
+        current.profileKey = nextKey;
+        saveProfileSnapshot(nextKey, current);
+      } else if (profiles[oldKey]) {
+        profiles[nextKey] = { ...profiles[oldKey], profileKey: nextKey };
+      } else {
+        continue;
+      }
+      delete profiles[oldKey];
+      moveCharRefConfig(base, nextKey).catch(e => addDiag('Références', 'err', e?.message || String(e)));
+      return true;
+    }
+    return false;
+  }
+
+  async function moveCharRefConfig(oldKey, newKey) {
+    await loadAllCharRefsToCache();
+    const old = charRefCache.get(oldKey);
+    if (!old || charRefCache.has(newKey)) return;
+    if (!await saveCharRefConfig({ ...structuredClone(old), charKey: newKey })) return;
+    charRefCache.delete(oldKey);
+    const db = await openGalleryDB();
+    db?.transaction(CHAR_REFS_STORE, 'readwrite').objectStore(CHAR_REFS_STORE).delete(oldKey);
   }
 
   async function switchPersona(id) {
@@ -5549,7 +5594,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.11.1',
+    version: '4.11.2',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
