@@ -4609,7 +4609,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.9.2 ===',
+        '=== Rapport Opus Pro 4.9.3 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -4640,7 +4640,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.9.2</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.9.3</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -5367,6 +5367,8 @@
     if (ctx.event_types.CHARACTER_MESSAGE_RENDERED) {
       ctx.eventSource.on(ctx.event_types.CHARACTER_MESSAGE_RENDERED, async (mesId) => {
         if (!state.enabled) return;
+        // Les messages du téléphone ne sont jamais illustrés tout seuls (aucun Anlas dépensé).
+        if (ctx.chat?.[mesId]?.extra?.stp_phone) return;
         const mesKey = String(mesId);
         const msgEl = document.querySelector('#chat .mes[mesid="' + mesKey + '"]');
         const msg = ctx.chat?.[mesId]?.mes || '';
@@ -5460,7 +5462,9 @@
     const target = info.target || {};
     const desc = String(target.image || description || '').trim();
     const from = String(target.from || target.name || '').trim();
-    const roster = getActiveCharactersForCurrentBot()
+    const savedSender = findCharacterByName(from) ? null
+      : Object.values(state.savedProfiles || {}).find(p => String(p?.name || '').toLowerCase() === from.toLowerCase());
+    const roster = [...getActiveCharactersForCurrentBot(), ...(savedSender ? [savedSender] : [])]
       .map(c => {
         const forms = (Array.isArray(c.forms) ? c.forms : []).map(x => ({ name: x.name, when: x.whenHint || '' }));
         return '- ' + c.name + ' (' + c.role + ', appearance: "' + String(c.appearanceTags || '').slice(0, 110) + '", defaultOutfit: "' + (c.outfitTags || '') + '"' +
@@ -5472,7 +5476,7 @@
 
     // Sans proxy (ou s'il répond mal), la description sert directement de prompt.
     // Sans proxy, une version est choisie si son nom est écrit dans la description.
-    const sender = from ? findCharacterByName(from) : null;
+    const sender = from ? (findCharacterByName(from) || savedSender) : null;
     const named = (sender?.forms || []).find(x => x.name && desc.toLowerCase().includes(x.name.toLowerCase()));
     let parsed = { prompt: desc, cast: sender ? [{ name: from, form: named?.name || '' }] : [] };
     try {
@@ -5493,10 +5497,21 @@
     // Les prompts d'apparence des fiches sont utilisés dans les deux cas.
     const previousMode = state.settings.referenceMode;
     state.settings.referenceMode = info.useRefs ? 'multi_precise' : 'tags_only';
+    // Un contact d'un autre bot a sa fiche rangée à part : elle est prêtée le temps de composer l'image.
+    const borrowed = [];
+    const wanted = [from, ...(parsed.cast || []).map(c => c.name)].filter(Boolean).map(n => String(n).toLowerCase());
+    const active = getActiveCharactersForCurrentBot().map(c => String(c.name || '').toLowerCase());
+    for (const profile of Object.values(state.savedProfiles || {})) {
+      const name = String(profile?.name || '').toLowerCase();
+      if (name && wanted.includes(name) && !active.includes(name) && !borrowed.some(b => b.name === profile.name)) borrowed.push({ ...profile });
+    }
+    const ownCharacters = state.characters;
+    state.characters = [...borrowed, ...ownCharacters.filter(c => !borrowed.some(b => String(b.name).toLowerCase() === String(c.name).toLowerCase()))];
     let built;
     try {
       built = buildNovelPayload(parsed);
     } finally {
+      state.characters = ownCharacters;
       state.settings.referenceMode = previousMode;
     }
     const dataUrl = await enqueueNovelTask(() => sendNovelAIRequest(built.request, built.preciseChars, built.v5));
@@ -5513,7 +5528,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.10.0',
+    version: '4.10.1',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
