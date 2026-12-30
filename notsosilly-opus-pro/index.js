@@ -4827,7 +4827,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.13.0 ===',
+        '=== Rapport Opus Pro 4.13.1 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -4861,7 +4861,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.13.0</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.13.1</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -5489,6 +5489,22 @@
   // -------------------------------------------------------------------------
   // 9. BOOTSTRAP & ÉVÉNEMENTS SILLYTAVERN
   // -------------------------------------------------------------------------
+  // Réponse coupée en route : elle s’arrête au milieu d’une phrase, d’un dialogue ou d’une action.
+  function looksCutOff(text) {
+    const raw = String(text || '');
+    if ((raw.match(/```/g) || []).length % 2) return true;
+    const clean = raw.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]*>/g, '').trim();
+    if (!clean) return true;
+    if (!/(?:[.!?…。！？"”»’'*_~`)\]}>|—–♡♥]|\p{Extended_Pictographic}\uFE0F?)$/u.test(clean)) return true;
+    const last = clean.split(/\n+/).pop();
+    const count = re => (last.match(re) || []).length;
+    // Un dialogue ou une action ouverts dans le dernier paragraphe et jamais refermés.
+    return count(/"/g) % 2 === 1 || count(/“/g) > count(/”/g) || count(/«/g) > count(/»/g) ||
+      (!/^\s*\* /.test(last) && count(/\*/g) % 2 === 1);
+  }
+
+  let generationStopped = false;
+
   function hasUserSpokenBefore(chat, mesId) {
     return Array.isArray(chat) && chat.slice(0, Number(mesId) + 1).some(m => m?.is_user);
   }
@@ -5636,6 +5652,15 @@
       });
     }
 
+    if (ctx.event_types.GENERATION_STOPPED) {
+      ctx.eventSource.on(ctx.event_types.GENERATION_STOPPED, () => { generationStopped = true; });
+    }
+    if (ctx.event_types.GENERATION_STARTED) {
+      ctx.eventSource.on(ctx.event_types.GENERATION_STARTED, (type, options, dryRun) => {
+        if (!dryRun && type !== 'quiet') generationStopped = false;
+      });
+    }
+
     if (ctx.event_types.CHARACTER_SELECTED) {
       ctx.eventSource.on(ctx.event_types.CHARACTER_SELECTED, () => {
         setTimeout(() => restoreChatBackground().catch(() => {}), 100);
@@ -5685,6 +5710,14 @@
         // Salutation : rien n'est généré tant que je n'ai pas envoyé mon premier message.
         if (!hasUserSpokenBefore(ctx.chat, mesId)) {
           msgEl?.querySelectorAll('img[data-iig-instruction], img[src="[IMG:GEN]"]').forEach(im => im.remove());
+          return;
+        }
+
+        // Réponse coupée ou arrêtée : pas d’image tant qu’elle n’est pas terminée.
+        if (generationStopped || looksCutOff(msg)) {
+          msgEl?.querySelectorAll('img[data-iig-instruction], img[src="[IMG:GEN]"]').forEach(im => im.remove());
+          addDiag('Scène', 'info', 'Message #' + mesKey + ' coupé avant la fin : aucune image.');
+          if (state.autoIllustrate) globalThis.toastr?.info('Réponse coupée : pas d’image. Continue-la, ou illustre-la à la main.', 'Opus Pro');
           return;
         }
 
@@ -5825,7 +5858,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.13.0',
+    version: '4.13.1',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
