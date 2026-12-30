@@ -2825,16 +2825,36 @@
       const nChars = Array.isArray(cur.meta?.characters) ? cur.meta.characters.length : 0;
       infoEl.textContent = (cur.meta?.ratio || '') + (nChars ? ' · ' + nChars + ' perso(s)' : '');
       viewBtn.onclick = () => openPromptInspector(cur.meta);
-      img.onclick = () => openLightbox(rec, {
-        onRecordChange(updated) {
-          if (!updated) {
-            wrap.remove();
-            return;
-          }
-          rec = updated;
-          syncView();
-        },
-      });
+      img.onclick = () => {
+        const cardEntries = Array.from(document.querySelectorAll('#chat .op4-inline-wrap'))
+          .map(el => el._op4CardApi)
+          .filter(Boolean);
+        const cardIndex = cardEntries.indexOf(wrap._op4CardApi);
+        openLightbox(rec, {
+          chatCards: cardEntries.length ? cardEntries : [wrap._op4CardApi],
+          cardIndex: cardIndex >= 0 ? cardIndex : 0,
+          onRecordChange(updated) {
+            if (!updated) {
+              wrap.remove();
+              return;
+            }
+            rec = updated;
+            syncView();
+          },
+        });
+      };
+    };
+
+    wrap._op4CardApi = {
+      getRecord: () => rec,
+      applyRecord(updated) {
+        if (!updated) {
+          wrap.remove();
+          return;
+        }
+        rec = updated;
+        syncView();
+      },
     };
 
     prevBtn.onclick = async () => {
@@ -2965,37 +2985,96 @@
     }
   }
 
-  function openLightbox(recordOrUrl, metaOrOpts) {
+  function openLightbox(recordOrUrlOrOpts, metaOrOpts) {
     document.querySelector('.op4-lightbox')?.remove();
     const wasExtOpen = isExtensionsDrawerOpen();
-    const isRecordMode = Boolean(recordOrUrl && typeof recordOrUrl === 'object' && Array.isArray(recordOrUrl.items));
-    let rec = isRecordMode ? recordOrUrl : null;
-    const onRecordChange = isRecordMode ? metaOrOpts?.onRecordChange : null;
-    let singleUrl = isRecordMode ? '' : recordOrUrl;
-    let singleMeta = isRecordMode ? null : metaOrOpts;
+    const isGalleryMode = Boolean(recordOrUrlOrOpts && typeof recordOrUrlOrOpts === 'object' && recordOrUrlOrOpts.mode === 'gallery' && Array.isArray(recordOrUrlOrOpts.items));
+    const isRecordMode = Boolean(!isGalleryMode && recordOrUrlOrOpts && typeof recordOrUrlOrOpts === 'object' && Array.isArray(recordOrUrlOrOpts.items));
+
+    let galleryList = isGalleryMode ? recordOrUrlOrOpts.items : [];
+    let galleryIdx = isGalleryMode ? Math.max(0, Math.min(galleryList.length - 1, Number(recordOrUrlOrOpts.index) || 0)) : 0;
+    const onGalleryIndexChange = isGalleryMode ? recordOrUrlOrOpts.onIndexChange : null;
+    const onGalleryListChange = isGalleryMode ? recordOrUrlOrOpts.onListChange : null;
+
+    let chatCards = isRecordMode
+      ? (Array.isArray(metaOrOpts?.chatCards) && metaOrOpts.chatCards.length > 0
+          ? [...metaOrOpts.chatCards]
+          : [{ getRecord: () => recordOrUrlOrOpts, applyRecord: metaOrOpts?.onRecordChange }])
+      : [];
+    let cardIdx = isRecordMode ? Math.max(0, Math.min(chatCards.length - 1, Number(metaOrOpts?.cardIndex) || 0)) : 0;
+
+    let singleUrl = (!isGalleryMode && !isRecordMode) ? recordOrUrlOrOpts : '';
+    let singleMeta = (!isGalleryMode && !isRecordMode) ? metaOrOpts : null;
 
     const box = document.createElement('div');
     box.className = 'op4-lightbox';
-    const closeBox = () => removeModalSafely(box, wasExtOpen);
+
+    const stage = document.createElement('div');
+    stage.className = 'op4-lightbox-stage';
+
+    const stagePrev = document.createElement('button');
+    stagePrev.type = 'button';
+    stagePrev.className = 'op4-stage-arrow prev';
+    stagePrev.title = 'Image précédente';
+    stagePrev.textContent = '‹';
 
     const img = document.createElement('img');
+
+    const stageNext = document.createElement('button');
+    stageNext.type = 'button';
+    stageNext.className = 'op4-stage-arrow next';
+    stageNext.title = 'Image suivante';
+    stageNext.textContent = '›';
+
+    stage.appendChild(stagePrev);
+    stage.appendChild(img);
+    stage.appendChild(stageNext);
 
     const actions = document.createElement('div');
     actions.className = 'op4-lightbox-actions';
 
+    // Navigation entre les images (galerie ou images du chat)
+    const chatNav = document.createElement('div');
+    chatNav.className = 'op4-swipe-nav';
+    const chatPrevBtn = document.createElement('button');
+    chatPrevBtn.type = 'button';
+    chatPrevBtn.className = 'op4-nav-btn';
+    chatPrevBtn.title = 'Image précédente';
+    chatPrevBtn.textContent = '‹';
+    const chatLabelEl = document.createElement('span');
+    chatLabelEl.className = 'op4-lb-nav-label';
+    const chatCountEl = document.createElement('span');
+    chatCountEl.className = 'op4-swipe-count';
+    const chatNextBtn = document.createElement('button');
+    chatNextBtn.type = 'button';
+    chatNextBtn.className = 'op4-nav-btn';
+    chatNextBtn.title = 'Image suivante';
+    chatNextBtn.textContent = '›';
+    chatNav.appendChild(chatPrevBtn);
+    chatNav.appendChild(chatLabelEl);
+    chatNav.appendChild(chatCountEl);
+    chatNav.appendChild(chatNextBtn);
+
+    // Navigation entre les versions régénérées d'un même message
     const nav = document.createElement('div');
     nav.className = 'op4-swipe-nav';
     const prevBtn = document.createElement('button');
     prevBtn.type = 'button';
     prevBtn.className = 'op4-nav-btn';
+    prevBtn.title = 'Version précédente';
     prevBtn.textContent = '‹';
+    const verLabelEl = document.createElement('span');
+    verLabelEl.className = 'op4-lb-nav-label';
+    verLabelEl.textContent = 'Ver.';
     const countEl = document.createElement('span');
     countEl.className = 'op4-swipe-count';
     const nextBtn = document.createElement('button');
     nextBtn.type = 'button';
     nextBtn.className = 'op4-nav-btn';
+    nextBtn.title = 'Version suivante';
     nextBtn.textContent = '›';
     nav.appendChild(prevBtn);
+    nav.appendChild(verLabelEl);
     nav.appendChild(countEl);
     nav.appendChild(nextBtn);
 
@@ -3028,11 +3107,23 @@
       delBtn.textContent = 'Suppr.';
     };
 
+    const getCurrentCard = () => (isRecordMode ? chatCards[cardIdx] || null : null);
+    const getCurrentRec = () => getCurrentCard()?.getRecord?.() || null;
+
     const getCur = () => {
-      if (!rec) return { dataUrl: singleUrl, meta: singleMeta };
-      const idx = Math.max(0, Math.min(rec.items.length - 1, rec.activeIndex || 0));
-      rec.activeIndex = idx;
-      return rec.items[idx];
+      if (isGalleryMode) {
+        if (!galleryList.length) return null;
+        galleryIdx = Math.max(0, Math.min(galleryList.length - 1, galleryIdx));
+        return galleryList[galleryIdx];
+      }
+      if (isRecordMode) {
+        const rec = getCurrentRec();
+        if (!rec || !Array.isArray(rec.items) || !rec.items.length) return null;
+        const idx = Math.max(0, Math.min(rec.items.length - 1, rec.activeIndex || 0));
+        rec.activeIndex = idx;
+        return rec.items[idx];
+      }
+      return { dataUrl: singleUrl, meta: singleMeta };
     };
 
     const syncBox = () => {
@@ -3045,37 +3136,123 @@
         downloadDataUrl(cur.dataUrl, prefix + (cur.meta?.seed || Date.now()) + '.png');
         if (globalThis.toastr) globalThis.toastr.success('Téléchargement lancé !', 'Opus Pro');
       };
-      if (rec) {
-        const total = rec.items.length;
-        countEl.textContent = (rec.activeIndex + 1) + ' / ' + total;
-        prevBtn.disabled = rec.activeIndex <= 0;
-        nextBtn.disabled = rec.activeIndex >= total - 1;
-        nav.style.display = total > 1 ? 'inline-flex' : 'none';
-      } else {
+
+      if (isGalleryMode) {
+        const total = galleryList.length;
+        chatLabelEl.textContent = 'Galerie';
+        chatCountEl.textContent = (galleryIdx + 1) + ' / ' + total;
+        chatPrevBtn.disabled = galleryIdx <= 0;
+        chatNextBtn.disabled = galleryIdx >= total - 1;
+        chatNav.style.display = total > 1 ? 'inline-flex' : 'none';
         nav.style.display = 'none';
+        stagePrev.style.display = total > 1 ? 'inline-flex' : 'none';
+        stageNext.style.display = total > 1 ? 'inline-flex' : 'none';
+        stagePrev.disabled = galleryIdx <= 0;
+        stageNext.disabled = galleryIdx >= total - 1;
+        regenBtn.style.display = 'none';
+        delBtn.style.display = '';
+      } else if (isRecordMode) {
+        const rec = getCurrentRec();
+        const verTotal = rec?.items?.length || 0;
+        const verIdx = rec?.activeIndex || 0;
+        countEl.textContent = (verIdx + 1) + ' / ' + verTotal;
+        prevBtn.disabled = verIdx <= 0;
+        nextBtn.disabled = verIdx >= verTotal - 1;
+        nav.style.display = verTotal > 1 ? 'inline-flex' : 'none';
+
+        const cardTotal = chatCards.length;
+        chatLabelEl.textContent = 'Chat';
+        chatCountEl.textContent = (cardIdx + 1) + ' / ' + cardTotal;
+        chatPrevBtn.disabled = cardIdx <= 0;
+        chatNextBtn.disabled = cardIdx >= cardTotal - 1;
+        chatNav.style.display = cardTotal > 1 ? 'inline-flex' : 'none';
+
+        if (cardTotal > 1) {
+          stagePrev.style.display = 'inline-flex';
+          stageNext.style.display = 'inline-flex';
+          stagePrev.disabled = cardIdx <= 0;
+          stageNext.disabled = cardIdx >= cardTotal - 1;
+        } else if (verTotal > 1) {
+          stagePrev.style.display = 'inline-flex';
+          stageNext.style.display = 'inline-flex';
+          stagePrev.disabled = verIdx <= 0;
+          stageNext.disabled = verIdx >= verTotal - 1;
+        } else {
+          stagePrev.style.display = 'none';
+          stageNext.style.display = 'none';
+        }
+        regenBtn.style.display = cur.meta?.kind === 'scene' ? '' : 'none';
+        delBtn.style.display = '';
+      } else {
+        chatNav.style.display = 'none';
+        nav.style.display = 'none';
+        stagePrev.style.display = 'none';
+        stageNext.style.display = 'none';
+        regenBtn.style.display = cur.meta?.kind === 'scene' ? '' : 'none';
+        delBtn.style.display = 'none';
       }
-      regenBtn.style.display = cur.meta?.kind === 'scene' ? '' : 'none';
-      delBtn.style.display = rec ? '' : 'none';
     };
 
-    prevBtn.onclick = async () => {
+    const goVersionStep = async (delta) => {
       resetDel();
-      if (!rec || rec.activeIndex <= 0) return;
-      const updated = await gallerySetActiveIndex(rec.chatId, rec.mesId, rec.activeIndex - 1);
-      if (updated) { rec = updated; onRecordChange?.(rec); syncBox(); }
+      const card = getCurrentCard();
+      const rec = getCurrentRec();
+      if (!rec) return;
+      const target = rec.activeIndex + delta;
+      if (target < 0 || target >= rec.items.length) return;
+      const updated = await gallerySetActiveIndex(rec.chatId, rec.mesId, target);
+      if (updated) {
+        card?.applyRecord?.(updated);
+        syncBox();
+      }
     };
 
-    nextBtn.onclick = async () => {
+    const goSlideStep = (delta) => {
       resetDel();
-      if (!rec || rec.activeIndex >= rec.items.length - 1) return;
-      const updated = await gallerySetActiveIndex(rec.chatId, rec.mesId, rec.activeIndex + 1);
-      if (updated) { rec = updated; onRecordChange?.(rec); syncBox(); }
+      if (isGalleryMode) {
+        const next = galleryIdx + delta;
+        if (next < 0 || next >= galleryList.length) return;
+        galleryIdx = next;
+        onGalleryIndexChange?.(galleryIdx);
+        syncBox();
+        return;
+      }
+      if (isRecordMode) {
+        if (chatCards.length > 1) {
+          const next = cardIdx + delta;
+          if (next < 0 || next >= chatCards.length) return;
+          cardIdx = next;
+          syncBox();
+        } else {
+          goVersionStep(delta);
+        }
+      }
     };
+
+    prevBtn.onclick = () => goVersionStep(-1);
+    nextBtn.onclick = () => goVersionStep(1);
+    chatPrevBtn.onclick = () => goSlideStep(-1);
+    chatNextBtn.onclick = () => goSlideStep(1);
+    stagePrev.onclick = () => goSlideStep(-1);
+    stageNext.onclick = () => goSlideStep(1);
+
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); closeBox(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); goSlideStep(-1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); goSlideStep(1); }
+    };
+    const closeBox = () => {
+      document.removeEventListener('keydown', onKey);
+      removeModalSafely(box, wasExtOpen);
+    };
+    document.addEventListener('keydown', onKey);
 
     regenBtn.onclick = async () => {
       resetDel();
       const cur = getCur();
       if (!cur?.meta) return;
+      const card = getCurrentCard();
+      const rec = getCurrentRec();
       const started = Date.now();
       regenBtn.disabled = true;
       const iv = setInterval(() => {
@@ -3086,8 +3263,8 @@
         const newUrl = await enqueueNovelTask(() => sendNovelAIRequest(built.request, built.preciseChars, built.v5));
         savePromptRecord(built.meta.id, built.meta);
         if (rec) {
-          rec = await galleryAddImage(rec.chatId, rec.mesId, newUrl, built.meta);
-          onRecordChange?.(rec);
+          const updated = await galleryAddImage(rec.chatId, rec.mesId, newUrl, built.meta);
+          card?.applyRecord?.(updated);
         } else {
           singleUrl = newUrl;
           singleMeta = built.meta;
@@ -3104,7 +3281,7 @@
     };
 
     delBtn.onclick = async () => {
-      if (!rec) return;
+      if (!isRecordMode && !isGalleryMode) return;
       if (!deleteArmed) {
         deleteArmed = true;
         delBtn.classList.add('op4-btn-del-confirm');
@@ -3113,13 +3290,35 @@
         return;
       }
       resetDel();
-      const updated = await galleryDeleteActiveVersion(rec.chatId, rec.mesId);
-      onRecordChange?.(updated);
-      if (!updated) {
-        closeBox();
+      if (isGalleryMode) {
+        const cur = galleryList[galleryIdx];
+        if (!cur) return;
+        await galleryDeleteByItem(cur.chatId, cur.mesId, cur.itemId);
+        addDiag('Galerie', 'info', 'Image supprimée depuis la galerie.');
+        galleryList.splice(galleryIdx, 1);
+        if (galleryList.length === 0) {
+          onGalleryListChange?.(galleryList, 0);
+          closeBox();
+          return;
+        }
+        galleryIdx = Math.min(galleryIdx, galleryList.length - 1);
+        onGalleryListChange?.(galleryList, galleryIdx);
+        syncBox();
         return;
       }
-      rec = updated;
+      const card = getCurrentCard();
+      const rec = getCurrentRec();
+      if (!rec) return;
+      const updated = await galleryDeleteActiveVersion(rec.chatId, rec.mesId);
+      card?.applyRecord?.(updated);
+      if (!updated) {
+        chatCards.splice(cardIdx, 1);
+        if (chatCards.length === 0) {
+          closeBox();
+          return;
+        }
+        cardIdx = Math.min(cardIdx, chatCards.length - 1);
+      }
       syncBox();
     };
 
@@ -3129,15 +3328,16 @@
     closeBtn.textContent = 'Fermer';
     closeBtn.onclick = closeBox;
 
+    actions.appendChild(chatNav);
     actions.appendChild(nav);
     actions.appendChild(promptBtn);
     actions.appendChild(dlBtn);
     actions.appendChild(regenBtn);
     actions.appendChild(delBtn);
     actions.appendChild(closeBtn);
-    box.appendChild(img);
+    box.appendChild(stage);
     box.appendChild(actions);
-    box.addEventListener('click', e => { if (e.target === box) closeBox(); });
+    box.addEventListener('click', e => { if (e.target === box || e.target === stage) closeBox(); });
     isolateModalEvents(box);
     syncBox();
     document.body.appendChild(box);
@@ -3203,92 +3403,177 @@
     ].join('\n\n');
   }
 
-  function openGalleryImageDetail(entry, onDeleted) {
+  function openGalleryImageDetail(entryOrList, indexOrOnDeleted, maybeOnDeleted) {
     document.querySelector('.op4-modal')?.remove();
     const wasExtOpen = isExtensionsDrawerOpen();
+    let list = Array.isArray(entryOrList) ? [...entryOrList] : (entryOrList ? [entryOrList] : []);
+    if (list.length === 0) return;
+    let curIdx = Array.isArray(entryOrList)
+      ? Math.max(0, Math.min(list.length - 1, Number(indexOrOnDeleted) || 0))
+      : 0;
+    const onDeleted = Array.isArray(entryOrList) ? maybeOnDeleted : indexOrOnDeleted;
+
     const modal = document.createElement('div');
     modal.className = 'op4-modal';
-    const closeModal = () => removeModalSafely(modal, wasExtOpen);
-    const meta = entry.meta || {};
-    const dateStr = meta.dateLabel || entry.createdAt || meta.createdAt || '—';
-    const settingsLine = [
-      meta.ratio ? meta.ratio : '',
-      meta.width && meta.height ? meta.width + '×' + meta.height : '',
-      meta.steps !== undefined ? 'Steps ' + meta.steps : '',
-      meta.scale !== undefined ? 'CFG ' + meta.scale : '',
-      meta.sampler || '',
-      meta.noiseSchedule || '',
-      meta.cfgRescale !== undefined ? 'Rescale ' + meta.cfgRescale : '',
-      meta.ucPreset !== undefined ? 'UC ' + meta.ucPreset : '',
-    ].filter(Boolean).join(' · ');
-
-    const charBlocks = (meta.characters || []).map((ch, idx) =>
-      '<div class="op4-prompt-block">' +
-      '<div class="op4-prompt-block-label">Personnage ' + (idx + 1) + ' : ' + esc(ch.name) + ' (x: ' + ch.x + ', y: ' + ch.y + ')' +
-      (ch.formUsed ? '<span class="op4-badge-form">Version : ' + esc(ch.formUsed) + '</span>' : '') +
-      (ch.refSectionUsed ? '<span class="op4-badge-ref">Réf. img : ' + esc(ch.refSectionUsed) + '</span>' : '') +
-      '</div>' +
-      '<pre><b>Positif :</b> ' + esc(ch.positive || '(vide)') + '\n<b>Négatif :</b> ' + esc(ch.negative || '(vide)') + '</pre>' +
-      '</div>'
-    ).join('');
-
-    modal.innerHTML =
-      '<div class="op4-modal-sheet">' +
-      '<div class="op4-modal-head"><div><h3>' + (meta.kind === 'background' ? 'Décor : ' + esc(meta.name || 'Sans nom') + (meta.botName ? ' · ' + esc(meta.botName) : '') : 'Image générée') + '</h3><div class="op4-sub">' + esc(dateStr) + '</div></div><button type="button" class="op4-close-btn" data-close>×</button></div>' +
-      '<div class="op4-modal-body">' +
-      '<img src="' + esc(entry.dataUrl) + '" class="op4-detail-img" id="op4_gd_img" alt="" />' +
-      '<div class="op4-detail-kv">' +
-      '<div class="op4-detail-cell"><div class="op4-detail-k">Modèle</div><div class="op4-detail-v">' + esc(meta.model || '—') + '</div></div>' +
-      '<div class="op4-detail-cell"><div class="op4-detail-k">Seed</div><div class="op4-detail-v op4-mono">' + esc(meta.seed ?? '—') + '</div></div>' +
-      '<div class="op4-detail-cell" style="grid-column:span 2;"><div class="op4-detail-k">Réglages</div><div class="op4-detail-v">' + esc(settingsLine || '—') + '</div></div>' +
-      '<div class="op4-detail-cell" style="grid-column:span 2;"><div class="op4-detail-k">Date</div><div class="op4-detail-v">' + esc(dateStr) + '</div></div>' +
-      '</div>' +
-      '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Prompt positif</div><pre>' + esc(meta.mainPrompt || '(vide)') + '</pre></div>' +
-      '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Prompt négatif</div><pre>' + esc(meta.mainNegative || '(vide)') + '</pre></div>' +
-      (charBlocks || '<div class="op4-hint">Aucun prompt de personnage individuel (décor ou image simple).</div>') +
-      '</div>' +
-      '<div class="op4-modal-foot" style="flex-wrap:wrap;">' +
-      '<button type="button" class="op4-btn op4-btn-primary" id="op4_gd_copy">Copier le prompt</button>' +
-      '<button type="button" class="op4-btn" id="op4_gd_dl">Télécharger</button>' +
-      '<button type="button" class="op4-btn op4-btn-danger" id="op4_gd_del">Supprimer</button>' +
-      '</div>' +
-      '</div>';
-
-    modal.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModal);
-    modal.querySelector('#op4_gd_img')?.addEventListener('click', () => openLightbox(entry.dataUrl, meta));
-    modal.querySelector('#op4_gd_copy')?.addEventListener('click', async () => {
-      const ok = await copyTextSafe(formatPromptForCopy(meta));
-      if (globalThis.toastr) {
-        if (ok) globalThis.toastr.success('Prompt copié !', 'Opus Pro');
-        else globalThis.toastr.error('Copie impossible sur cet appareil.', 'Opus Pro');
-      }
-    });
-    modal.querySelector('#op4_gd_dl')?.addEventListener('click', () => {
-      const prefix = meta.kind === 'background' ? 'opus_decor_' : 'opus_scene_';
-      downloadDataUrl(entry.dataUrl, prefix + (meta.seed || Date.now()) + '.png');
-      if (globalThis.toastr) globalThis.toastr.success('Téléchargement lancé !', 'Opus Pro');
-    });
-
     let delArmed = false;
     let delTimer = null;
-    const delBtn = modal.querySelector('#op4_gd_del');
-    delBtn?.addEventListener('click', async () => {
-      if (!delArmed) {
-        delArmed = true;
-        delBtn.textContent = 'Confirmer ?';
-        delTimer = setTimeout(() => {
-          delArmed = false;
-          delBtn.textContent = 'Supprimer';
-        }, 3500);
-        return;
-      }
-      clearTimeout(delTimer);
-      await galleryDeleteByItem(entry.chatId, entry.mesId, entry.itemId);
-      addDiag('Galerie', 'info', 'Image supprimée depuis la galerie.');
-      closeModal();
-      onDeleted?.();
-    });
 
+    const onKey = (e) => {
+      if (document.querySelector('.op4-lightbox')) return;
+      if (e.key === 'Escape') { e.preventDefault(); closeModal(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
+    };
+    const closeModal = () => {
+      clearTimeout(delTimer);
+      document.removeEventListener('keydown', onKey);
+      removeModalSafely(modal, wasExtOpen);
+    };
+    document.addEventListener('keydown', onKey);
+
+    const step = (delta) => {
+      const next = curIdx + delta;
+      if (next < 0 || next >= list.length) return;
+      curIdx = next;
+      delArmed = false;
+      clearTimeout(delTimer);
+      renderDetail();
+      const bodyEl = modal.querySelector('.op4-modal-body');
+      if (bodyEl) bodyEl.scrollTop = 0;
+    };
+
+    const renderDetail = () => {
+      const entry = list[curIdx];
+      if (!entry) return;
+      const meta = entry.meta || {};
+      const dateStr = meta.dateLabel || entry.createdAt || meta.createdAt || '—';
+      const settingsLine = [
+        meta.ratio ? meta.ratio : '',
+        meta.width && meta.height ? meta.width + '×' + meta.height : '',
+        meta.steps !== undefined ? 'Steps ' + meta.steps : '',
+        meta.scale !== undefined ? 'CFG ' + meta.scale : '',
+        meta.sampler || '',
+        meta.noiseSchedule || '',
+        meta.cfgRescale !== undefined ? 'Rescale ' + meta.cfgRescale : '',
+        meta.ucPreset !== undefined ? 'UC ' + meta.ucPreset : '',
+      ].filter(Boolean).join(' · ');
+
+      const charBlocks = (meta.characters || []).map((ch, idx) =>
+        '<div class="op4-prompt-block">' +
+        '<div class="op4-prompt-block-label">Personnage ' + (idx + 1) + ' : ' + esc(ch.name) + ' (x: ' + ch.x + ', y: ' + ch.y + ')' +
+        (ch.formUsed ? '<span class="op4-badge-form">Version : ' + esc(ch.formUsed) + '</span>' : '') +
+        (ch.refSectionUsed ? '<span class="op4-badge-ref">Réf. img : ' + esc(ch.refSectionUsed) + '</span>' : '') +
+        '</div>' +
+        '<pre><b>Positif :</b> ' + esc(ch.positive || '(vide)') + '\n<b>Négatif :</b> ' + esc(ch.negative || '(vide)') + '</pre>' +
+        '</div>'
+      ).join('');
+
+      const hasMany = list.length > 1;
+      const navHtml = hasMany
+        ? '<div class="op4-swipe-nav">' +
+          '<button type="button" class="op4-nav-btn" id="op4_gd_prev" title="Image précédente" ' + (curIdx <= 0 ? 'disabled' : '') + '>‹</button>' +
+          '<span class="op4-swipe-count">' + (curIdx + 1) + ' / ' + list.length + '</span>' +
+          '<button type="button" class="op4-nav-btn" id="op4_gd_next" title="Image suivante" ' + (curIdx >= list.length - 1 ? 'disabled' : '') + '>›</button>' +
+          '</div>'
+        : '';
+
+      modal.innerHTML =
+        '<div class="op4-modal-sheet">' +
+        '<div class="op4-modal-head">' +
+        '<div><h3>' + (meta.kind === 'background' ? 'Décor : ' + esc(meta.name || 'Sans nom') + (meta.botName ? ' · ' + esc(meta.botName) : '') : 'Image générée') + '</h3><div class="op4-sub">' + esc(dateStr) + '</div></div>' +
+        '<div style="display:flex;align-items:center;gap:8px;">' + navHtml + '<button type="button" class="op4-close-btn" data-close>×</button></div>' +
+        '</div>' +
+        '<div class="op4-modal-body">' +
+        '<div class="op4-detail-media">' +
+        (hasMany ? '<button type="button" class="op4-stage-arrow prev" id="op4_gd_stage_prev" title="Image précédente" ' + (curIdx <= 0 ? 'disabled' : '') + '>‹</button>' : '') +
+        '<img src="' + esc(entry.dataUrl) + '" class="op4-detail-img" id="op4_gd_img" alt="" />' +
+        (hasMany ? '<button type="button" class="op4-stage-arrow next" id="op4_gd_stage_next" title="Image suivante" ' + (curIdx >= list.length - 1 ? 'disabled' : '') + '>›</button>' : '') +
+        '</div>' +
+        '<div class="op4-detail-kv">' +
+        '<div class="op4-detail-cell"><div class="op4-detail-k">Modèle</div><div class="op4-detail-v">' + esc(meta.model || '—') + '</div></div>' +
+        '<div class="op4-detail-cell"><div class="op4-detail-k">Seed</div><div class="op4-detail-v op4-mono">' + esc(meta.seed ?? '—') + '</div></div>' +
+        '<div class="op4-detail-cell" style="grid-column:span 2;"><div class="op4-detail-k">Réglages</div><div class="op4-detail-v">' + esc(settingsLine || '—') + '</div></div>' +
+        '<div class="op4-detail-cell" style="grid-column:span 2;"><div class="op4-detail-k">Date</div><div class="op4-detail-v">' + esc(dateStr) + '</div></div>' +
+        '</div>' +
+        '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Prompt positif</div><pre>' + esc(meta.mainPrompt || '(vide)') + '</pre></div>' +
+        '<div class="op4-prompt-block"><div class="op4-prompt-block-label">Prompt négatif</div><pre>' + esc(meta.mainNegative || '(vide)') + '</pre></div>' +
+        (charBlocks || '<div class="op4-hint">Aucun prompt de personnage individuel (décor ou image simple).</div>') +
+        '</div>' +
+        '<div class="op4-modal-foot" style="flex-wrap:wrap;">' +
+        '<button type="button" class="op4-btn op4-btn-primary" id="op4_gd_copy">Copier le prompt</button>' +
+        '<button type="button" class="op4-btn" id="op4_gd_dl">Télécharger</button>' +
+        '<button type="button" class="op4-btn op4-btn-danger" id="op4_gd_del">Supprimer</button>' +
+        '</div>' +
+        '</div>';
+
+      modal.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModal);
+      modal.querySelector('#op4_gd_prev')?.addEventListener('click', () => step(-1));
+      modal.querySelector('#op4_gd_next')?.addEventListener('click', () => step(1));
+      modal.querySelector('#op4_gd_stage_prev')?.addEventListener('click', () => step(-1));
+      modal.querySelector('#op4_gd_stage_next')?.addEventListener('click', () => step(1));
+      modal.querySelector('#op4_gd_img')?.addEventListener('click', () => {
+        openLightbox({
+          mode: 'gallery',
+          items: list,
+          index: curIdx,
+          onIndexChange(nextIdx) {
+            curIdx = Math.max(0, Math.min(list.length - 1, nextIdx));
+            renderDetail();
+          },
+          onListChange(nextList, nextIdx) {
+            list = nextList;
+            if (!list.length) {
+              closeModal();
+              galleryGetAllImages().then(() => onDeleted?.()).catch(() => onDeleted?.());
+              return;
+            }
+            curIdx = Math.max(0, Math.min(list.length - 1, nextIdx));
+            renderDetail();
+            galleryGetAllImages().then(() => onDeleted?.()).catch(() => onDeleted?.());
+          },
+        });
+      });
+      modal.querySelector('#op4_gd_copy')?.addEventListener('click', async () => {
+        const ok = await copyTextSafe(formatPromptForCopy(meta));
+        if (globalThis.toastr) {
+          if (ok) globalThis.toastr.success('Prompt copié !', 'Opus Pro');
+          else globalThis.toastr.error('Copie impossible sur cet appareil.', 'Opus Pro');
+        }
+      });
+      modal.querySelector('#op4_gd_dl')?.addEventListener('click', () => {
+        const prefix = meta.kind === 'background' ? 'opus_decor_' : 'opus_scene_';
+        downloadDataUrl(entry.dataUrl, prefix + (meta.seed || Date.now()) + '.png');
+        if (globalThis.toastr) globalThis.toastr.success('Téléchargement lancé !', 'Opus Pro');
+      });
+
+      const delBtn = modal.querySelector('#op4_gd_del');
+      delBtn?.addEventListener('click', async () => {
+        if (!delArmed) {
+          delArmed = true;
+          delBtn.textContent = 'Confirmer ?';
+          delTimer = setTimeout(() => {
+            delArmed = false;
+            delBtn.textContent = 'Supprimer';
+          }, 3500);
+          return;
+        }
+        clearTimeout(delTimer);
+        delArmed = false;
+        await galleryDeleteByItem(entry.chatId, entry.mesId, entry.itemId);
+        addDiag('Galerie', 'info', 'Image supprimée depuis la galerie.');
+        list.splice(curIdx, 1);
+        await galleryGetAllImages().catch(() => {});
+        onDeleted?.();
+        if (list.length === 0) {
+          closeModal();
+          return;
+        }
+        curIdx = Math.min(curIdx, list.length - 1);
+        renderDetail();
+      });
+    };
+
+    renderDetail();
     modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
     isolateModalEvents(modal);
     document.body.appendChild(modal);
@@ -4956,7 +5241,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.13.2 ===',
+        '=== Rapport Opus Pro 4.13.3 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -5334,9 +5619,8 @@
     root.querySelectorAll('[data-gal-idx]').forEach(btn => {
       btn.onclick = () => {
         const idx = Number(btn.getAttribute('data-gal-idx'));
-        const entry = filteredGallery[idx];
-        if (!entry) return;
-        openGalleryImageDetail(entry, () => renderPanel());
+        if (!filteredGallery[idx]) return;
+        openGalleryImageDetail(filteredGallery, idx, () => renderPanel());
       };
     });
 
@@ -6031,7 +6315,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.13.2',
+    version: '4.13.3',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
