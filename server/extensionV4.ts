@@ -33,11 +33,11 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       css: 'style.css',
       author: 'mimoletteiomm (refonte inspirée de aceenvw & 0xl0cal)',
       license: 'AGPL-3.0-only',
-      version: '4.8.6',
+      version: '4.8.7',
       homePage: 'https://github.com/mimoletteiomm/notsosilly-opus-pro',
       auto_update: false,
       description:
-        'Extension SillyTavern en français pour NovelAI Opus : affichage prioritaire (!important) sur #bg1/#bg_custom, récupération des anciens décors sans bot, isolation stricte par bot et diagnostic détaillé.',
+        'Extension SillyTavern en français pour NovelAI Opus : aucune génération auto sur le message de salutation, changement direct de Persona dans Persos et synchro instantanée au changement de bot.',
     },
     null,
     2
@@ -1364,6 +1364,29 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   padding: 0 7px;
   text-align: center;
 }
+
+.op4-persona-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.op4-persona-nav .op4-nav-btn {
+  min-width: 36px;
+  min-height: 36px;
+  border: 1px solid var(--op4-line);
+  background: var(--op4-surface);
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.op4-persona-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 36px;
+  font-weight: 600;
+}
 `;
 
   const indexJs = `/**
@@ -1433,6 +1456,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   let novelQueue = Promise.resolve();
   const inFlightMesIds = new Set();
   const processedBgMesIds = new Set();
+  const processedGreetingSkips = new Set();
 
   function loadDiagLogs() {
     try {
@@ -2353,8 +2377,17 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       ).trim();
     }
     if (role === 'bot') {
-      const charIndex = Number(ctx.characterId);
-      const card = Number.isInteger(charIndex) && ctx.characters?.[charIndex] ? ctx.characters[charIndex] : null;
+      const rawCid = ctx.characterId !== undefined ? ctx.characterId : globalThis.this_chid;
+      const charsList = ctx.characters || globalThis.characters;
+      const charIndex = Number(rawCid);
+      const card = (
+        rawCid !== undefined &&
+        rawCid !== null &&
+        rawCid !== '' &&
+        Number.isInteger(charIndex) &&
+        charIndex >= 0 &&
+        charsList?.[charIndex]
+      ) ? charsList[charIndex] : null;
       return [card?.description, card?.personality].filter(Boolean).join('\\n\\n').trim();
     }
     return '';
@@ -2415,7 +2448,186 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     };
   }
 
-  function syncBotAndPersona(forceOverwriteDesc = false) {
+  function extractAvatarFileFromUrl(url) {
+    const s = String(url || '').trim();
+    if (!s) return '';
+    try {
+      const u = new URL(s, 'http://localhost');
+      const qp = u.searchParams.get('file');
+      if (qp) return qp.trim();
+      const m = u.pathname.match(/\\/User(?:%20|\\s)Avatars\\/(.+)$/i);
+      if (m?.[1]) return decodeURIComponent(m[1]).trim();
+    } catch (_) {
+      const m = s.match(/\\/User(?:%20|\\s)Avatars\\/([^?#]+)/i);
+      if (m?.[1]) return decodeURIComponent(m[1]).trim();
+    }
+    return '';
+  }
+
+  function getAvailablePersonas() {
+    const ctx = getCtx();
+    const list = [];
+    const byKey = new Map();
+
+    const upsert = (entry) => {
+      const rawName = String(entry?.name || '').trim();
+      const avatarFile = String(entry?.avatarFile || '').trim();
+      if (!rawName && !avatarFile) return;
+      const name = rawName || avatarFile.replace(/\\.[^.]+$/, '');
+      const key = avatarFile ? ('file::' + avatarFile.toLowerCase()) : ('user::' + slugKey(name));
+      const normNameKey = 'user::' + slugKey(name);
+
+      // Merge by exact file key OR same normalized persona name
+      let existing = byKey.get(key) || Array.from(byKey.values()).find(it => it.profileKey === normNameKey && (!it.avatarFile || !avatarFile || it.avatarFile === avatarFile));
+      if (!existing) {
+        existing = {
+          key: avatarFile || normNameKey,
+          profileKey: normNameKey,
+          name,
+          avatarFile,
+          avatarUrl: entry.avatarUrl || (avatarFile ? normalizeAvatarSrc(avatarFile) : ''),
+          description: String(entry.description || '').trim(),
+          source: entry.source || 'st',
+        };
+        byKey.set(key, existing);
+        list.push(existing);
+      } else {
+        if (!existing.avatarFile && avatarFile) {
+          existing.avatarFile = avatarFile;
+          existing.key = avatarFile;
+        }
+        if (!existing.avatarUrl && (entry.avatarUrl || avatarFile)) {
+          existing.avatarUrl = entry.avatarUrl || normalizeAvatarSrc(avatarFile);
+        }
+        if (!existing.description && entry.description) {
+          existing.description = String(entry.description).trim();
+        }
+      }
+    };
+
+    // 1. SillyTavern powerUserSettings.personas dictionary
+    const stPersonas = ctx?.powerUserSettings?.personas;
+    const stDescs = ctx?.powerUserSettings?.persona_descriptions || {};
+    if (stPersonas && typeof stPersonas === 'object') {
+      Object.keys(stPersonas).forEach(fileKey => {
+        const displayName = String(stPersonas[fileKey] || '').trim();
+        const descObj = stDescs[fileKey];
+        const desc = typeof descObj === 'string' ? descObj : String(descObj?.description || '').trim();
+        upsert({
+          name: displayName || fileKey.replace(/\\.[^.]+$/, ''),
+          avatarFile: fileKey,
+          avatarUrl: normalizeAvatarSrc(fileKey),
+          description: desc,
+          source: 'st',
+        });
+      });
+    }
+
+    // 2. DOM Persona Management drawer items (fallback / additional)
+    document.querySelectorAll('#user_avatar_block .avatar-container[data-avatar-id], #user_avatar_block .avatar[data-avatar-id]').forEach(el => {
+      const avId = String(el.getAttribute('data-avatar-id') || '').trim();
+      if (!avId) return;
+      const nameEl = el.querySelector('.avatar_name, .ch_name');
+      const imgEl = el.querySelector('img');
+      const name = String(nameEl?.textContent || el.getAttribute('title') || imgEl?.getAttribute('alt') || avId.replace(/\\.[^.]+$/, '')).trim();
+      const src = imgEl?.getAttribute('src') || '';
+      upsert({
+        name,
+        avatarFile: avId,
+        avatarUrl: src && !isBotCharAvatarUrl(src) ? src : normalizeAvatarSrc(avId),
+        description: String(stDescs[avId]?.description || '').trim(),
+        source: 'dom',
+      });
+    });
+
+    // 3. Currently active SillyTavern Persona
+    const activeName = String(ctx?.name1 || globalThis.name1 || '').trim();
+    const activeFile = String(ctx?.powerUserSettings?.persona_selected || ctx?.user_avatar || globalThis.user_avatar || '').trim();
+    const activeUrl = resolvePersonaAvatarUrl(ctx);
+    const activeDesc = String(ctx?.powerUserSettings?.persona_description || document.getElementById('persona_description')?.value || '').trim();
+    if (activeName && (activeName !== 'User' || activeFile || activeDesc || list.length === 0)) {
+      upsert({
+        name: activeName,
+        avatarFile: activeFile || extractAvatarFileFromUrl(activeUrl),
+        avatarUrl: activeUrl,
+        description: activeDesc,
+        source: 'active',
+      });
+    }
+
+    // 4. Saved Opus Pro Persona profiles
+    const profiles = ensureSavedProfilesMap();
+    Object.keys(profiles).forEach(pk => {
+      if (!pk.startsWith('user::')) return;
+      const prof = profiles[pk];
+      if (!prof || isPlaceholderProfileKey(pk, prof)) return;
+      upsert({
+        name: prof.name || pk.replace(/^user::/, ''),
+        avatarFile: extractAvatarFileFromUrl(prof.avatarUrl),
+        avatarUrl: isBotCharAvatarUrl(prof.avatarUrl) ? '' : (prof.avatarUrl || ''),
+        description: prof.sourceDesc || '',
+        source: 'saved',
+      });
+    });
+
+    return list;
+  }
+
+  async function switchActivePersona(targetInput) {
+    const ctx = getCtx();
+    const personas = getAvailablePersonas();
+    let target = null;
+    if (targetInput && typeof targetInput === 'object') {
+      target = personas.find(p =>
+        (targetInput.avatarFile && p.avatarFile === targetInput.avatarFile) ||
+        (targetInput.key && p.key === targetInput.key) ||
+        (targetInput.name && slugKey(p.name) === slugKey(targetInput.name))
+      ) || targetInput;
+    } else {
+      const needle = String(targetInput || '').trim();
+      target = personas.find(p =>
+        p.key === needle ||
+        p.avatarFile === needle ||
+        p.profileKey === needle ||
+        slugKey(p.name) === slugKey(needle)
+      ) || null;
+    }
+    if (!target || !target.name) return { ok: false, reason: 'Persona introuvable' };
+
+    try {
+      if (ctx) {
+        ctx.name1 = target.name;
+        if (ctx.powerUserSettings) {
+          if (target.avatarFile) ctx.powerUserSettings.persona_selected = target.avatarFile;
+          if (target.description !== undefined) ctx.powerUserSettings.persona_description = target.description;
+        }
+        if (target.avatarFile) ctx.user_avatar = target.avatarFile;
+      }
+      if ('name1' in globalThis) globalThis.name1 = target.name;
+      if (target.avatarFile && 'user_avatar' in globalThis) globalThis.user_avatar = target.avatarFile;
+      const descEl = document.getElementById('persona_description');
+      if (descEl && target.description !== undefined) descEl.value = target.description;
+
+      if (target.avatarFile && typeof globalThis.setUserAvatar === 'function') {
+        await globalThis.setUserAvatar(target.avatarFile);
+      } else if (typeof ctx?.executeSlashCommandsWithOptions === 'function') {
+        await ctx.executeSlashCommandsWithOptions('/persona ' + target.name);
+      } else if (target.avatarFile) {
+        const domTile = Array.from(document.querySelectorAll('#user_avatar_block [data-avatar-id]'))
+          .find(el => el.getAttribute('data-avatar-id') === target.avatarFile);
+        domTile?.click?.();
+      }
+    } catch (e) {
+      addDiag('Persona', 'info', 'Basculé localement vers ' + target.name + ' (' + (e?.message || 'ST API indisponible') + ').');
+    }
+
+    syncBotAndPersona(false, target);
+    addDiag('Persona', 'ok', 'Persona actif changé pour : ' + target.name);
+    setStatus('ok', 'Persona actif : ' + target.name);
+    return { ok: true, persona: target };
+  }
+
+  function syncBotAndPersona(forceOverwriteDesc = false, overridePersona = null) {
     const ctx = getCtx();
     if (!ctx) return { changed: false, botName: '', personaName: '' };
 
@@ -2423,14 +2635,19 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     const profiles = ensureSavedProfilesMap();
 
     // Detect active User Persona
-    const personaName = String(ctx.name1 || 'User').trim();
+    const personaName = String(overridePersona?.name || ctx.name1 || 'User').trim();
     const personaDesc = String(
+      (overridePersona && overridePersona.description !== undefined ? overridePersona.description : '') ||
       ctx.powerUserSettings?.persona_description ||
       document.getElementById('persona_description')?.value ||
       ''
     ).trim();
-    const personaAvatarUrl = resolvePersonaAvatarUrl(ctx);
+    const personaAvatarUrl =
+      overridePersona?.avatarUrl ||
+      (overridePersona?.avatarFile ? normalizeAvatarSrc(overridePersona.avatarFile) : '') ||
+      resolvePersonaAvatarUrl(ctx);
     const nextUserKey = 'user::' + slugKey(personaName || 'user');
+    const isRealUserName = Boolean(personaName && (personaName !== 'User' || personaAvatarUrl || personaDesc));
 
     let userChar = state.characters.find(c => c.role === 'user');
     if (!userChar) {
@@ -2440,6 +2657,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         id: 'user-auto',
         role: 'user',
         profileKey: nextUserKey,
+        name: personaName,
         avatarUrl: personaAvatarUrl || savedUser.avatarUrl || '',
         sourceDesc: savedUser.sourceDesc || personaDesc,
       } : {
@@ -2475,8 +2693,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       const oldUserKey = userChar.profileKey || ('user::' + slugKey(userChar.name || 'user'));
       const samePersonaName = userChar.name.toLowerCase().trim() === personaName.toLowerCase().trim();
       const switchedPersona = Boolean(
-        personaName &&
-        personaName !== 'User' &&
+        isRealUserName &&
         ((userChar.profileKey && userChar.profileKey !== nextUserKey) || !samePersonaName)
       );
 
@@ -2529,7 +2746,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         saveProfileSnapshot(nextUserKey, userChar);
         changed = true;
       } else {
-        if (!userChar.profileKey && personaName && personaName !== 'User') {
+        if (!userChar.profileKey && isRealUserName) {
           userChar.profileKey = nextUserKey;
           changed = true;
         }
@@ -2551,16 +2768,27 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       }
     }
 
-    // Detect active Bot Character
+    // Detect active Bot Character (strict check avoids Number('') === 0 bug!)
     const curBotCtx = getCurrentBotContext();
-    const charIndex = Number(ctx.characterId);
-    const card = Number.isInteger(charIndex) && ctx.characters?.[charIndex] ? ctx.characters[charIndex] : null;
-    const botName = String(card?.name || ctx.name2 || '').trim();
-    const botDesc = [card?.description, card?.personality].filter(Boolean).join('\\n\\n').trim();
-    const botAvatarUrl = resolveBotAvatarUrl(ctx, card);
+    const rawCid = ctx.characterId !== undefined ? ctx.characterId : globalThis.this_chid;
+    const charsList = ctx.characters || globalThis.characters;
+    const charIndex = Number(rawCid);
+    const hasValidCid =
+      rawCid !== undefined &&
+      rawCid !== null &&
+      rawCid !== '' &&
+      Number.isInteger(charIndex) &&
+      charIndex >= 0 &&
+      Boolean(charsList?.[charIndex]);
+    const card = hasValidCid ? charsList[charIndex] : null;
+    const botName = curBotCtx.isInChat
+      ? String(card?.name || curBotCtx.botName || ctx.name2 || '').trim()
+      : '';
+    const botDesc = card ? [card?.description, card?.personality].filter(Boolean).join('\\n\\n').trim() : '';
+    const botAvatarUrl = card ? resolveBotAvatarUrl(ctx, card) : '';
 
     if (botName) {
-      const nextBotKey = (curBotCtx.isInChat && curBotCtx.botKey) ? curBotCtx.botKey : ('bot::' + slugKey(botName));
+      const nextBotKey = curBotCtx.botKey || ('bot::' + slugKey(botName));
       const legacyBotKey = 'bot::' + slugKey(botName);
       let botChar = state.characters.find(c => c.role === 'bot');
       if (!botChar) {
@@ -4595,7 +4823,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       '<div class="op4-prompt-block">' +
       '<div class="op4-prompt-head-row">' +
       '<div class="op4-prompt-block-label">Description détectée dans SillyTavern (modifiable)</div>' +
-      (canReloadFromST ? '<button type="button" id="op4_ce_reload_src" class="op4-mini-btn">Recharger ST</button>' : '') +
+      (canReloadFromST ? '<div style="display:flex;gap:6px;"><button type="button" id="op4_ce_reload_src" class="op4-mini-btn">Recharger ST</button><button type="button" id="op4_ce_reset_src" class="op4-mini-btn">Réinitialiser</button></div>' : '') +
       '</div>' +
       '<textarea id="op4_ce_source_desc" class="op4-textarea op4-source-desc" placeholder="Colle ou modifie ici la fiche complète du personnage (rien n’est coupé)…">' + esc(ch.sourceDesc || '') + '</textarea>' +
       '</div>' +
@@ -5266,13 +5494,51 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       setAiStatus('ok', 'Description rechargée depuis SillyTavern (' + fresh.length + ' caractères). Clique sur Enregistrer pour conserver.');
     });
 
+    modal.querySelector('#op4_ce_reset_src')?.addEventListener('click', () => {
+      const ctx = getCtx();
+      const freshDesc = getLiveSillyTavernSourceDesc(ch.role);
+      let liveName = ch.name;
+      if (ch.role === 'user') {
+        liveName = String(ctx?.name1 || ch.name || 'User').trim();
+      } else if (ch.role === 'bot' && ctx) {
+        const rawCid = ctx.characterId !== undefined ? ctx.characterId : globalThis.this_chid;
+        const charsList = ctx.characters || globalThis.characters;
+        const charIndex = Number(rawCid);
+        const card = (rawCid !== undefined && rawCid !== null && rawCid !== '' && Number.isInteger(charIndex) && charIndex >= 0) ? charsList?.[charIndex] : null;
+        liveName = String(card?.name || ctx.name2 || ch.name || 'Bot').trim();
+      }
+      modal.querySelector('#op4_ce_name').value = liveName;
+      modal.querySelector('#op4_ce_aliases').value = liveName;
+      modal.querySelector('#op4_ce_source_desc').value = freshDesc;
+      modal.querySelector('#op4_ce_origin').value = 'oc';
+      modal.querySelector('#op4_ce_series').value = '';
+      modal.querySelector('#op4_ce_canon').value = '';
+      modal.querySelector('#op4_ce_pos').value = extractShortVisualHint(freshDesc);
+      modal.querySelector('#op4_ce_hair').value = '';
+      modal.querySelector('#op4_ce_outfit').value = '';
+      modal.querySelector('#op4_ce_neg').value = '';
+      modal.querySelector('#op4_ce_hcolor').value = '';
+      forms = [];
+      renderForms();
+      setAiStatus('ok', 'Fiche remise à neuf depuis « ' + liveName + ' ». Clique sur Enregistrer pour valider.');
+    });
+
     const analyzeBtn = modal.querySelector('#op4_ce_analyze');
     analyzeBtn?.addEventListener('click', async () => {
       const ctx = getCtx();
       let cardTags = '';
       if (ch.role === 'bot' && ctx) {
-        const charIndex = Number(ctx.characterId);
-        const card = Number.isInteger(charIndex) && ctx.characters?.[charIndex] ? ctx.characters[charIndex] : null;
+        const rawCid = ctx.characterId !== undefined ? ctx.characterId : globalThis.this_chid;
+        const charsList = ctx.characters || globalThis.characters;
+        const charIndex = Number(rawCid);
+        const card = (
+          rawCid !== undefined &&
+          rawCid !== null &&
+          rawCid !== '' &&
+          Number.isInteger(charIndex) &&
+          charIndex >= 0 &&
+          charsList?.[charIndex]
+        ) ? charsList[charIndex] : null;
         const rawTags = card?.tags || card?.data?.tags;
         if (Array.isArray(rawTags)) cardTags = rawTags.join(', ');
       }
@@ -5842,10 +6108,16 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     const elapsedText = busyStartedAt ? ((Date.now() - busyStartedAt) / 1000).toFixed(1) + 's' : '0.0s';
 
     const curBotCtx = getCurrentBotContext();
+    const displayBotChar = curBotCtx.isInChat ? botChar : null;
+    const availablePersonas = getAvailablePersonas();
+    const activePersonaIdx = Math.max(0, availablePersonas.findIndex(p =>
+      (userChar?.profileKey && p.profileKey === userChar.profileKey) ||
+      (userChar?.name && slugKey(p.name) === slugKey(userChar.name))
+    ));
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.8.6 ===',
+        '=== Rapport Opus Pro 4.8.7 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -5857,8 +6129,8 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         'Dans un bot: ' + (curBotCtx.isInChat ? curBotCtx.botName + ' (' + curBotCtx.botKey + ')' : 'Non (accueil / hors bot)'),
         'Chat ID: ' + curChatKey,
         'Décors de ce bot: ' + botSavedBgsCache.length + ' | Sans bot: ' + legacyOrphanBgsCache.length + ' | Total base: ' + totalBgInDbCount,
-        'Persona: ' + (userChar?.name || 'absent') + ' | Versions: ' + (userChar?.forms?.length || 0) + ' | Avatar: ' + (userChar?.avatarUrl || 'MANQUANT'),
-        'Bot: ' + (botChar?.name || 'absent') + ' | Versions: ' + (botChar?.forms?.length || 0) + ' | Avatar: ' + (botChar?.avatarUrl || 'MANQUANT'),
+        'Persona: ' + (userChar?.name || 'absent') + ' (' + availablePersonas.length + ' dispo) | Versions: ' + (userChar?.forms?.length || 0) + ' | Avatar: ' + (userChar?.avatarUrl || 'MANQUANT'),
+        'Bot: ' + (displayBotChar?.name || 'absent') + ' | Versions: ' + (displayBotChar?.forms?.length || 0) + ' | Avatar: ' + (displayBotChar?.avatarUrl || 'MANQUANT'),
         'Persos actifs ici: ' + activeChars.length + ' (profils mémorisés: ' + Object.keys(state.savedProfiles || {}).length + ')',
         'Dernier décor: ' + (lastBgPreview?.name || 'aucun'),
         '',
@@ -5876,7 +6148,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.8.6</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.8.7</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -5943,11 +6215,20 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       (activeTab === 'chars' ? (
         '<div class="op4-section">' +
         '<div class="op4-section-head"><span class="op4-section-title">Personnages</span><button type="button" id="op4_sync_st" class="op4-btn op4-btn-sm op4-btn-quiet">Synchroniser</button></div>' +
-        '<div class="op4-hint">Ouvre une fiche pour adapter son prompt positif, ses vêtements par défaut ou son négatif.</div>' +
-        '<div class="op4-section-label">Mon Persona</div>' +
+        '<div class="op4-hint">Change de Persona directement ici ou touche une fiche pour adapter son apparence, ses versions ou sa tenue.</div>' +
+        '<div class="op4-section-label">Mon Persona' + (availablePersonas.length > 1 ? ' (' + availablePersonas.length + ' disponibles)' : '') + '</div>' +
+        (availablePersonas.length > 0
+          ? '<div class="op4-persona-nav">' +
+            '<button type="button" class="op4-nav-btn" id="op4_persona_prev" title="Persona précédent" ' + (availablePersonas.length <= 1 ? 'disabled' : '') + '>‹</button>' +
+            '<select id="op4_persona_select" class="op4-select op4-persona-select">' +
+            availablePersonas.map((p, idx) => '<option value="' + esc(p.key) + '" ' + (idx === activePersonaIdx ? 'selected' : '') + '>' + esc(p.name) + '</option>').join('') +
+            '</select>' +
+            '<button type="button" class="op4-nav-btn" id="op4_persona_next" title="Persona suivant" ' + (availablePersonas.length <= 1 ? 'disabled' : '') + '>›</button>' +
+            '</div>'
+          : '') +
         '<div class="op4-char-list">' + renderCharCard(userChar) + '</div>' +
         '<div class="op4-section-label">Bot actif</div>' +
-        '<div class="op4-char-list">' + (botChar ? renderCharCard(botChar) : '<div class="op4-hint">Ouvre un chat pour détecter le bot.</div>') + '</div>' +
+        '<div class="op4-char-list">' + (displayBotChar ? renderCharCard(displayBotChar) : '<div class="op4-hint">Ouvre un chat pour détecter le bot.</div>') + '</div>' +
         '<div class="op4-section-label">Autres personnages (' + npcs.length + ')</div>' +
         '<div class="op4-char-list">' + (npcs.length ? npcs.map(renderCharCard).join('') : '<div class="op4-hint">Aucun NPC enregistré pour le moment.</div>') + '</div>' +
         '<button type="button" id="op4_add_npc" class="op4-btn op4-btn-primary op4-btn-full">+ Ajouter un personnage</button>' +
@@ -6170,7 +6451,10 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         uiStatus = null;
         if (activeTab === 'diag') refreshGalleryStats().then(() => renderPanel());
         if (activeTab === 'gallery') galleryGetAllImages().then(() => renderPanel());
-        if (activeTab === 'chars') loadAllCharRefsToCache().then(() => renderPanel());
+        if (activeTab === 'chars') {
+          syncBotAndPersona();
+          loadAllCharRefsToCache().then(() => renderPanel());
+        }
         if (activeTab === 'bg') restoreChatBackground().catch(() => {});
         renderPanel();
       };
@@ -6245,6 +6529,20 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     });
 
     // Persos tab
+    root.querySelector('#op4_persona_prev')?.addEventListener('click', () => {
+      if (availablePersonas.length <= 1) return;
+      const nextIdx = (activePersonaIdx - 1 + availablePersonas.length) % availablePersonas.length;
+      switchActivePersona(availablePersonas[nextIdx]);
+    });
+    root.querySelector('#op4_persona_next')?.addEventListener('click', () => {
+      if (availablePersonas.length <= 1) return;
+      const nextIdx = (activePersonaIdx + 1) % availablePersonas.length;
+      switchActivePersona(availablePersonas[nextIdx]);
+    });
+    root.querySelector('#op4_persona_select')?.addEventListener('change', (ev) => {
+      const val = ev.target.value;
+      if (val) switchActivePersona(val);
+    });
     root.querySelector('#op4_sync_st')?.addEventListener('click', () => {
       const res = syncBotAndPersona(true);
       const u = state.characters.find(c => c.role === 'user');
@@ -6476,10 +6774,12 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         restoreChatBackground().catch(() => {});
         renderPanel();
         setTimeout(() => {
+          if (syncBotAndPersona().changed) renderPanel();
           restoreImagesForVisibleChat().catch(() => {});
           restoreChatBackground().catch(() => {});
         }, 350);
         setTimeout(() => {
+          if (syncBotAndPersona().changed) renderPanel();
           restoreImagesForVisibleChat().catch(() => {});
           restoreChatBackground().catch(() => {});
         }, 1200);
@@ -6489,8 +6789,16 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
     if (ctx.event_types.CHARACTER_SELECTED) {
       ctx.eventSource.on(ctx.event_types.CHARACTER_SELECTED, () => {
-        setTimeout(() => restoreChatBackground().catch(() => {}), 100);
-        setTimeout(() => restoreChatBackground().catch(() => {}), 900);
+        syncBotAndPersona();
+        renderPanel();
+        setTimeout(() => {
+          if (syncBotAndPersona().changed) renderPanel();
+          restoreChatBackground().catch(() => {});
+        }, 150);
+        setTimeout(() => {
+          if (syncBotAndPersona().changed) renderPanel();
+          restoreChatBackground().catch(() => {});
+        }, 700);
       });
     }
 
@@ -6522,6 +6830,19 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
               mesText.appendChild(holder);
               renderInlineImageCardFromRecord(existingSaved, holder);
             }
+          }
+          return;
+        }
+
+        // Skip automatic generation on greeting message (#0 or before user sends their 1st message)
+        const mesIdx = Number(mesId);
+        const chatList = Array.isArray(ctx?.chat) ? ctx.chat : [];
+        const hasUserMessage = chatList.some(m => m && m.is_user && !m.is_system && String(m.mes || '').trim());
+        if (mesIdx === 0 || !hasUserMessage) {
+          const skipKey = getCurrentChatId() + '::' + mesKey;
+          if (!processedGreetingSkips.has(skipKey)) {
+            processedGreetingSkips.add(skipKey);
+            addDiag('Scène', 'info', 'Message de salutation ignoré (en attente de ton 1er message).');
           }
           return;
         }
@@ -6585,10 +6906,12 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   }, 400);
 
   globalThis[MODULE_KEY] = {
-    version: '4.8.6',
+    version: '4.8.7',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
+    getAvailablePersonas,
+    switchActivePersona,
     restoreImagesForVisibleChat,
     restoreChatBackground,
     clearChatBackgroundCss,
@@ -6619,10 +6942,16 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 })();
 `;
 
-  const readmeFr = `# Opus Pro v4.8.6 — Extension SillyTavern
+  const readmeFr = `# Opus Pro v4.8.7 — Extension SillyTavern
 
 Extension autonome en français, conçue spécialement pour téléphone et **NovelAI Opus**.
-Inspirée par **aceeenvw/notsosillynotsoimages** & **0xl0cal/sillyimages** (licence **AGPL-3.0-only**).
+Inspirée par **aceenvw/notsosillynotsoimages** & **0xl0cal/sillyimages** (licence **AGPL-3.0-only**).
+
+## Nouveautés v4.8.7
+
+- **Aucune génération auto sur le message de salutation** : quand tu ouvres un nouveau bot, Opus Pro attend que tu aies envoyé ton 1er message avant de déclencher l’illustration auto, le décor auto ou les tags \`[IMG:GEN]\` (tu peux toujours illustrer manuellement avec le bouton).
+- **Changement direct de Persona dans Persos** : sélectionne ou fais défiler tes Personas (\`‹\` / menu / \`›\`) directement dans l’onglet **Persos** pour mettre à jour SillyTavern et ta fiche **Mon Persona** en 1 geste.
+- **Synchro bot instantanée & bouton Réinitialiser** : corrige la fuite du bot précédent à l’ouverture d’un nouveau bot et ajoute un bouton **Réinitialiser** dans la fiche personnage.
 
 ## Nouveautés v4.8.6
 
