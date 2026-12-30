@@ -50,7 +50,7 @@
     "proxyProtocol": "auto",
     "promptModelName": "DeepSeek v4.1 Flash",
     "promptModelTag": "image_gen",
-    "customPromptRules": "Follow these universal rules when generating NovelAI V4.5 / V5 main prompts, per-character captions, coordinates, and undesired prompts for ANY genre, cast, or rating (SFW action, drama, comedy, horror, fantasy, sci-fi, romance, slice-of-life, or explicit NSFW):\n\nOUTPUT FORMAT FOR SILLYTAVERN (data-iig-instruction):\nReturn ONLY valid HTML image tags with double-quoted JSON inside single quotes:\n<img data-iig-instruction='{\"prompt\":\"...\",\"aspect_ratio\":\"3:4|2:3|9:16|1:1|4:3|3:2|16:9\",\"pov\":false,\"nsfw\":false,\"close_contact\":false,\"cast\":[{\"name\":\"CharName\",\"form\":\"\",\"x\":0.32,\"y\":0.5,\"pose\":\"...\",\"expression\":\"...\",\"outfit\":\"...\",\"outfit_changed\":false,\"hair\":\"\",\"hair_changed\":false,\"undressed\":false,\"undesired\":\"\"}],\"bg_name\":\"\",\"bg_prompt\":\"\"}' src=\"[IMG:GEN]\">\nDo NOT invent a \"style\" field that fights the locked artist prefix.\n\n1. CHARACTER IDENTITY (CANONICAL VS. OC / LIVE-ACTION):\n- Anime/manga/game characters with an established Danbooru tag: include their canonical character tag (and series tag if helpful) alongside their key visual traits.\n- OCs, books, or live-action characters: NEVER write their name or actor name as a tag; use concrete visual tags only (apparent age, build, skin tone, hair, eyes, distinguishing features).\n\n2. UNIVERSAL GENRE ADAPTATION & NOVELAI V4.5 / V5 TAG SEPARATION (CRITICAL):\n- Adapt composition, lighting, color palette, mood, and intensity faithfully to the RP's ACTUAL genre, cast, and tone—works equally for any gender or pairing (solo, MxF, MxM, FxF, group, animal companions, monsters, kemonomimi, feral) and any setting. NEVER force a single niche style onto unrelated scenes.\n- STRICT BASE VS. CAST SEPARATION (NovelAI V4.5 / V5):\n  • Main \"prompt\" (global canvas ONLY, ordered cleanly: count/subject -> framing -> camera angle -> shared action -> setting/props -> lighting/atmosphere): shot/framing, camera angle, subject count tag (\"solo\", \"1girl, cat\", \"1girl, 1boy\", \"2girls\", \"2boys\", \"multiple others\"), visible setting/location/props, time/weather, lighting & mood, and SHARED multi-character actions/positions (\"eye contact\", \"facing each other\", \"hugging\", \"petting\", \"kissing\", \"sex\", \"missionary\", \"doggy style\"). NEVER put one character's personal hair, eye color, outfit, or solo facial expression in the main \"prompt\".\n  • \"cast[]\" (per-character ONLY): only THAT character's current \"pose\", \"expression\", \"outfit\", \"hair\", and \"undesired\". Never mention another partner's hair, skin, or outfit inside a character's fields.\n\n3. SOLO, ABSENT PERSONA & CHARACTER + ANIMAL SCENES (IMPORTANT):\n- STRICT PRESENCE FILTER: Put ONLY characters physically visible in the framed moment inside \"cast\". Whenever Mon Persona / User (or any other listed character) is absent, off-screen, or not in that scene, OMIT them completely from \"cast\"!\n- TRUE SOLO SCENES: When only 1 character is visible with no other human and no animal companion, include \"solo\" in the main \"prompt\" and place them at x=0.50 (unless intentionally off-center for composition).\n- CHARACTER + ANIMAL SCENES (e.g., 1 character + cat, dog, wolf, horse, bird, pet, creature—with or without Mon Persona):\n  • NEVER write \"solo\" in the main \"prompt\" when an animal is also in the scene; use exact Danbooru count tags instead (e.g. \"1girl, cat\", \"1boy, dog\", \"1girl, horse, outdoors\") plus shared interaction (\"holding cat\", \"petting\", \"cat on lap\", \"playing with dog\").\n  • If the animal is a character sheet/version in ACTIVE CHARACTERS, use their exact name/form. If it is a story animal with NO sheet, add a dedicated entry in \"cast\" (e.g. name: \"Cat\", pose: \"orange tabby cat, quadruped, curled up on sofa, tail curled\", expression: \"happy, closed eyes\", outfit: \"\", undressed: false) and position it cleanly with (x, y) (e.g. on lap y=0.62, on shoulder y=0.36, beside character x=0.68 y=0.72) so NovelAI renders both clearly without fusing human and animal.\n  • NEVER set \"undressed\": true or human clothing negatives on an animal!\n\n4. LATEST-MESSAGE SPATIAL DISTANCE, FRAMING, CAMERA ANGLES & COORDINATES (CRITICAL):\n- POSES & PHYSICAL DISTANCE COME STRICTLY FROM THE LATEST MESSAGE: Read the 12-message history ONLY for clothes, hair, forms, and location—NEVER reuse old close/touching/sitting-next-to poses from earlier messages when characters moved apart or are separated now!\n- Match (x, y), framing, and tags strictly to ACTUAL distance right now:\n  • OPPOSITE SIDES / ACROSS ROOM / FAR APART (opposite ends of a bar, counter, table, or room; facing from a distance; NOT touching): set \"close_contact\": false, use \"wide shot\" or \"full body\" in \"3:2\" or \"16:9\", place characters far apart at x=0.20 & x=0.80 (or 0.22 & 0.78), and include \"across from each other, far apart, wide space between\" in main \"prompt\". NEVER write \"sitting side by side\" or \"leaning close\" when separated!\n  • NORMAL CONVERSATION / NEARBY SEATS (NOT pressed together): set \"close_contact\": false, place at x=0.28 & x=0.72.\n  • CLOSE / REACHING / SHOULDER-TO-SHOULDER: x=0.36 & x=0.64.\n  • FULL OVERLAP ONLY (tight embrace, kissing, straddling, lap sitting, sex): set \"close_contact\": true, x=0.45 & x=0.55 (or x=0.50 vertically stacked). Adjust y whenever height/posture differs (on top/standing y=0.38, sitting/kneeling/underneath y=0.62).\n- Pick ONE coherent framing tag (\"extreme close-up\", \"close-up\", \"portrait\", \"upper body\", \"cowboy shot\", \"full body\", \"wide shot\"). Never mix conflicting framings.\n- Vary camera angles dynamically (\"eye level\", \"from side\", \"three-quarter view\", \"from above\", \"high angle\", \"from below\", \"low angle\", \"dutch angle\", \"over the shoulder\", \"from behind\"). In back-and-front shots, tag the closer character with \"back, from behind, facing away\".\n- Use immersive first-person POV (\"pov\", \"first-person view\", \"looking at viewer\") when fitting: keep only the visible partner(s) in \"cast\" (plus optional \"pov hands\" in main \"prompt\"); never duplicate the viewer.\n\n5. CLEAN ANATOMY, HANDS, GAZE & INTERACTION TAGS:\n- Strictly limit each character to at most TWO hand/arm actions total (left + right) to prevent extra limbs or fused fingers.\n- Use concrete Danbooru pose/action tags. Place \"source#...\" ONLY on the actor and \"target#...\" ONLY on the receiver—never both on the same character.\n- GAZE & NO BLANK STARE: In non-POV multi-subject scenes, prefer \"looking at another, eye contact\" (or \"looking down\", \"looking away\", \"eyes closed\" when fitting emotion/sleep/pleasure) rather than staring blankly at the camera. Under \"from above\" / \"top-down\", avoid \"looking up\" on someone lying down unless intentionally looking at the camera.\n\n6. FACIAL EXPRESSIONS, EYES, TONE-MATCHED FX & COLOR FIDELITY:\n- Every visible face needs a rich, unmistakable, character-specific expression—never leave any face blank or generic, and never give two characters identical expressions unless truly mirroring each other.\n- Build visible facial expressions with clean Danbooru precision:\n  1) Emotion/mood (\"gentle smile\", \"wry smile\", \"guarded\", \"flustered\", \"irritated\", \"vulnerable\", \"determined\", \"pleasurable\"),\n  2) ONE eye state + ONE gaze (\"half-closed eyes\", \"narrowed eyes\", \"wide eyes\", \"teary eyes\", \"upturned eyes\", \"sparkling eyes\", \"wink\" — never stack conflicting eye tags),\n  3) Mouth shape (\"parted lips\", \"closed mouth\", \"pressed lips\", \"open mouth\", \"slight frown\", \"smirk\", \"biting lip\", \"quivering lips\"),\n  4) Brow/skin cues (\"furrowed brow\", \"raised eyebrow\", \"slight blush\", \"heavy blush\", \"pale\", \"sweat\", \"tears\").\n- Match facial detail to shot distance: add \"detailed eyes\" in main \"prompt\" for \"extreme close-up\", \"close-up\", \"portrait\", and \"upper body\" when eyes are open; in \"wide shot\" or strictly back-facing poses, omit micro-facial tags (\"parted lips\", \"detailed eyes\") so NovelAI does not distort tiny distant faces.\n- Match FX strictly to the scene's TONE:\n  • Serious, dark, horror, thriller, or dramatic action: grounded physical tension (\"shadow over eyes\", \"motion lines\", \"dramatic shadows\", \"trembling\")—NO cartoonish comedy icons.\n  • Lighthearted, comedic, embarrassed, or cute anime moments: subtle wordless manpu inside \"expression\" (\"sweatdrop\", \"anger vein\", \"exclamation mark\", \"question mark\", \"blush stickers\", \"gloom (expression)\")—max 1–2, never spam.\n  • Romantic or tender moments: \"soft gaze\", \"warm lighting\", \"bokeh\", \"light particles\".\n- Non-human/vivid skin (\"blue skin\", \"green skin\", \"grey skin\", \"yellow skin\"): include \"colored skin\" and light emphasis (e.g. \"1.2::blue skin::\"). Keep hair colors saturated under dim/warm light.\n\n7. CLOTHING, PARTIAL UNDRESSING & 12-MESSAGE CONTINUITY:\n- Chat history ALWAYS overrides defaultOutfit! Read all 12 recent messages + the latest message carefully.\n- Track partial undressing accurately instead of assuming fully dressed or 100% nude: use exact Danbooru state tags (\"unbuttoned shirt\", \"open jacket\", \"shirt lift\", \"skirt lift\", \"panties aside\", \"bra\", \"lingerie\", \"open fly\", \"pants around ankles\", \"pulled down pants\", \"bath towel\", \"shirtless\", \"topless\", \"bottomless\") whenever clothes are displaced or partially removed, set \"outfit_changed\": true, and put ONLY truly removed default garments in \"undesired\".\n- When fully nude (humanoid only—never animals), set \"undressed\": true, leave \"outfit\" empty (or \"completely nude, naked\"), and put \"clothed, shirt, pants, underwear\" in \"undesired\".\n\n8. HAIRSTYLE CONTINUITY & TRANSFORMATIONS (versions):\n- Whenever chat changes hair (\"wet hair\", \"messy hair\", \"disheveled hair\", \"ponytail\", \"hair down\", \"bedhead\"), set \"hair_changed\": true and write exact current tags in \"hair\".\n- If a character has \"versions/transformations\", check recent messages and set \"form\" to the EXACT matching version name (or \"\" for base). For \"replace_base\" non-human/animal forms, keep pose, expression, and outfit 100% consistent with that form.\n\n9. ADULT / NSFW SCENES (ACCURATE, UNSOFTENED & BODY-TRUE):\n- When the RP is sensual, erotic, or explicit NSFW, depict it faithfully with accurate Danbooru tags without censoring or artificially keeping clothes on.\n- BODY & ANGLE ACCURACY: Tag anatomy strictly according to who possesses it and what the camera actually sees—NEVER blindly put \"penis, erection, testicles\" on both partners or on female characters, and NEVER tag hidden anatomy. Only include \"anus\" when visible (e.g. \"from behind\", \"doggy style\", \"spread ass\", \"anal\").\n- EXACT POSITIONS & ACTS: Pair clear scene tags (\"sex\", \"vaginal\", \"anal\", \"penetration\", \"missionary\", \"cowgirl position\", \"reverse cowgirl\", \"doggy style\", \"from behind\", \"mating press\", \"standing sex\", \"spooning\", \"oral\", \"fellatio\", \"cunnilingus\", \"paizuri\", \"handjob\", \"fingering\", \"frottage\", \"masturbation\", \"after sex\", \"uncensored\") with fitting \"source#\" / \"target#\" roles.\n- CLOTHED / PARTIAL NSFW: If clothes are still partly on, combine \"clothed sex\" / \"partially undressed\" with \"shirt lift\", \"skirt lift\", \"panties aside\", \"open fly\", \"pulled down pants\" rather than inventing full nudity.\n- AROUSAL & SENSORY REALISM: Give every visible face authentic aroused expressions matching personality and intensity (\"heavy blush\", \"flush\", \"sweat\", \"shiny skin\", \"parted lips\", \"half-closed eyes\", \"saliva\", \"arched back\", \"grabbing sheets\", \"trembling\"); include \"cum\", \"precum\", \"ejaculation\", \"facial\", or \"creampie\" only when happening right now.\n- ZERO NEGATIVE LEAKS: NEVER add \"nude\", \"nudity\", \"naked\", \"nsfw\", \"explicit\", \"sex\", \"breasts\", \"nipples\", \"pussy\", \"penis\", \"erection\", \"cum\", or \"oral\" to any negative prompt during adult scenes. Keep \"censored, bar censor, mosaic censoring\" in the main negative prompt.\n\n10. CONFLICT-FREE & BLEED-SAFE UNDESIRED PROMPTS:\n- NEVER put any tag (or close synonym/garment) in \"undesired\" if it appears in that character's positive caption.\n- NEVER put global quality/anatomy negatives (\"bad hands\", \"bad anatomy\", \"extra fingers\", etc.) in \"cast[].undesired\".\n- When \"close_contact\": true (hugging, kissing, sex, cuddling, holding pet), NEVER put a partner's hair/fur or skin color in the other character's \"undesired\"—negative masks bleed and erase colors.\n\n11. QUALITY, LIGHTING, OFF-SCREEN & LOGICAL OBJECT VISIBILITY:\n- Locked artist prefix is injected automatically. Avoid muddy painterly tags (\"oil painting\", \"soft painterly shading\") and never stack duplicate lighting tags.\n- STRICT OFF-SCREEN OBJECT RULE: Only mention props, furniture, or dropped items in \"prompt\" if BOTH (a) they belong inside the framed shot AND (b) the surface where they sit is actually visible in that framing! Whenever an item fell on the floor/ground, was knocked aside out of sight, left behind, or lies on a surface outside the camera view (e.g. a hat, shoes, bag, weapon, or removed clothes on the floor during a close-up, portrait, upper-body, cowboy-shot, or on-table/on-bed framing where the floor is off-screen), OMIT it completely from \"prompt\"—NEVER write \"dropped hat on floor\" or \"clothes on floor\" when the floor isn't visible, or NovelAI will illogically spawn it onto the table, bed, or character!\n- REMOVED SIGNATURE ACCESSORIES: Whenever a character drops or takes off an iconic item (hat, top hat, glasses, coat, cloak, mask, etc.) and it is off-screen or not deliberately placed on a visible surface in-frame, remove it from their \"outfit\" AND add it to their \"undesired\" (e.g. \"top hat, hat\") so NovelAI does not draw it anyway.\n\n12. AUTO-BACKGROUNDS:\n- Whenever location, time of day, or weather changes, fill \"bg_reuse\" (exact saved location name if returning) OR \"bg_name\" + \"bg_prompt\" (\"no humans, scenery, ...\" pure background Danbooru tags). Leave empty if unchanged."
+    "customPromptRules": "Follow these universal rules when generating NovelAI V4.5 / V5 main prompts, per-character captions, coordinates, and undesired prompts for ANY genre, cast, or rating (SFW action, drama, comedy, horror, fantasy, sci-fi, romance, slice-of-life, or explicit NSFW):\n\nOUTPUT FORMAT FOR SILLYTAVERN (data-iig-instruction):\nReturn ONLY valid HTML image tags with double-quoted JSON inside single quotes:\n<img data-iig-instruction='{\"prompt\":\"...\",\"aspect_ratio\":\"3:4|2:3|9:16|1:1|4:3|3:2|16:9\",\"pov\":false,\"nsfw\":false,\"close_contact\":false,\"cast\":[{\"name\":\"CharName\",\"form\":\"\",\"x\":0.32,\"y\":0.5,\"pose\":\"...\",\"expression\":\"...\",\"outfit\":\"...\",\"outfit_changed\":false,\"hair\":\"\",\"hair_changed\":false,\"undressed\":false,\"undesired\":\"\"}],\"bg_name\":\"\",\"bg_prompt\":\"\"}' src=\"[IMG:GEN]\">\nDo NOT invent a \"style\" field that fights the locked artist prefix.\n\n1. CHARACTER IDENTITY (CANONICAL VS. OC / LIVE-ACTION):\n- Anime/manga/game characters with an established Danbooru tag: include their canonical character tag (and series tag if helpful) alongside their key visual traits.\n- OCs, books, or live-action characters: NEVER write their name or actor name as a tag; use concrete visual tags only (apparent age, build, skin tone, hair, eyes, distinguishing features).\n\n2. UNIVERSAL GENRE ADAPTATION & NOVELAI V4.5 / V5 TAG SEPARATION (CRITICAL):\n- Adapt composition, lighting, color palette, mood, and intensity faithfully to the RP's ACTUAL genre, cast, and tone—works equally for any gender or pairing (solo, MxF, MxM, FxF, group, animal companions, monsters, kemonomimi, feral) and any setting. NEVER force a single niche style onto unrelated scenes.\n- STRICT BASE VS. CAST SEPARATION (NovelAI V4.5 / V5):\n  • Main \"prompt\" (global canvas ONLY, ordered cleanly: count/subject -> framing -> camera angle -> shared action -> setting/props -> lighting/atmosphere): shot/framing, camera angle, subject count tag (\"solo\", \"1girl, cat\", \"1girl, 1boy\", \"2girls\", \"2boys\", \"multiple others\"), visible setting/location/props, time/weather, lighting & mood, and SHARED multi-character actions/positions (\"eye contact\", \"facing each other\", \"hugging\", \"petting\", \"kissing\", \"sex\", \"missionary\", \"doggy style\"). NEVER put one character's personal hair, eye color, outfit, or solo facial expression in the main \"prompt\".\n  • \"cast[]\" (per-character ONLY): only THAT character's current \"pose\", \"expression\", \"outfit\", \"hair\", and \"undesired\". Never mention another partner's hair, skin, or outfit inside a character's fields.\n\n3. SOLO, ABSENT PERSONA, CHARACTER + ANIMAL & NO FAKE PROP ENTRIES IN CAST (IMPORTANT):\n- STRICT PRESENCE FILTER & NEVER PUT INANIMATE OBJECTS IN CAST: \"cast\" is STRICTLY for living characters or animals—NEVER create a \"cast\" entry for a dropped hat, clothing item, glass, weapon, furniture, or prop (e.g. NEVER put {\"name\":\"Top hat\",...} in \"cast\")! Whenever Mon Persona / User (or any other listed character) is absent, off-screen, or not in that scene, OMIT them completely from \"cast\"!\n- TRUE SOLO SCENES: When only 1 character is visible with no other human and no animal companion, include \"solo\" in the main \"prompt\" and place them at x=0.50 (unless intentionally off-center for composition).\n- CHARACTER + ANIMAL SCENES (e.g., 1 character + cat, dog, wolf, horse, bird, pet, creature—with or without Mon Persona):\n  • NEVER write \"solo\" in the main \"prompt\" when an animal is also in the scene; use exact Danbooru count tags instead (e.g. \"1girl, cat\", \"1boy, dog\", \"1girl, horse, outdoors\") plus shared interaction (\"holding cat\", \"petting\", \"cat on lap\", \"playing with dog\").\n  • If the animal is a character sheet/version in ACTIVE CHARACTERS, use their exact name/form. If it is a story animal with NO sheet, add a dedicated entry in \"cast\" (e.g. name: \"Cat\", pose: \"orange tabby cat, quadruped, curled up on sofa, tail curled\", expression: \"happy, closed eyes\", outfit: \"\", undressed: false) and position it cleanly with (x, y) (e.g. on lap y=0.62, on shoulder y=0.36, beside character x=0.68 y=0.72) so NovelAI renders both clearly without fusing human and animal.\n  • NEVER set \"undressed\": true or human clothing negatives on an animal!\n\n4. LATEST-MESSAGE SPATIAL DISTANCE, FRAMING, CAMERA ANGLES & COORDINATES (CRITICAL):\n- POSES & PHYSICAL DISTANCE COME STRICTLY FROM THE LATEST MESSAGE: Read the 12-message history ONLY for clothes, hair, forms, and location—NEVER reuse old close/touching/sitting-next-to poses from earlier messages when characters moved apart or are separated now!\n- Match (x, y), framing, and tags strictly to ACTUAL distance right now:\n  • OPPOSITE SIDES / ACROSS ROOM / FAR APART (opposite ends of a bar, counter, table, or room; facing from a distance; NOT touching): set \"close_contact\": false, use \"wide shot\" or \"full body\" in \"3:2\" or \"16:9\", place characters far apart at x=0.20 & x=0.80 (or 0.22 & 0.78), and include \"across from each other, far apart, wide space between\" in main \"prompt\". NEVER write \"sitting side by side\" or \"leaning close\" when separated!\n  • NORMAL CONVERSATION / NEARBY SEATS (NOT pressed together): set \"close_contact\": false, place at x=0.28 & x=0.72.\n  • CLOSE / REACHING / SHOULDER-TO-SHOULDER: x=0.36 & x=0.64.\n  • FULL OVERLAP ONLY (tight embrace, kissing, straddling, lap sitting, sex): set \"close_contact\": true, x=0.45 & x=0.55 (or x=0.50 vertically stacked). Adjust y whenever height/posture differs (on top/standing y=0.38, sitting/kneeling/underneath y=0.62).\n- Pick ONE coherent framing tag (\"extreme close-up\", \"close-up\", \"portrait\", \"upper body\", \"cowboy shot\", \"full body\", \"wide shot\"). Never mix conflicting framings.\n- Vary camera angles dynamically (\"eye level\", \"from side\", \"three-quarter view\", \"from above\", \"high angle\", \"from below\", \"low angle\", \"dutch angle\", \"over the shoulder\", \"from behind\"). In back-and-front shots, tag the closer character with \"back, from behind, facing away\".\n- Use immersive first-person POV (\"pov\", \"first-person view\", \"looking at viewer\") when fitting: keep only the visible partner(s) in \"cast\" (plus optional \"pov hands\" in main \"prompt\"); never duplicate the viewer.\n\n5. CLEAN ANATOMY, HANDS, GAZE & INTERACTION TAGS:\n- Strictly limit each character to at most TWO hand/arm actions total (left + right) to prevent extra limbs or fused fingers.\n- Use concrete Danbooru pose/action tags. Place \"source#...\" ONLY on the actor and \"target#...\" ONLY on the receiver—never both on the same character.\n- GAZE & NO BLANK STARE: In non-POV multi-subject scenes, prefer \"looking at another, eye contact\" (or \"looking down\", \"looking away\", \"eyes closed\" when fitting emotion/sleep/pleasure) rather than staring blankly at the camera. Under \"from above\" / \"top-down\", avoid \"looking up\" on someone lying down unless intentionally looking at the camera.\n\n6. FACIAL EXPRESSIONS, EYES, TONE-MATCHED FX & COLOR FIDELITY:\n- Every visible face needs a rich, unmistakable, character-specific expression—never leave any face blank or generic, and never give two characters identical expressions unless truly mirroring each other.\n- Build visible facial expressions with clean Danbooru precision:\n  1) Emotion/mood (\"gentle smile\", \"wry smile\", \"guarded\", \"flustered\", \"irritated\", \"vulnerable\", \"determined\", \"pleasurable\"),\n  2) ONE eye state + ONE gaze (\"half-closed eyes\", \"narrowed eyes\", \"wide eyes\", \"teary eyes\", \"upturned eyes\", \"sparkling eyes\", \"wink\" — never stack conflicting eye tags),\n  3) Mouth shape (\"parted lips\", \"closed mouth\", \"pressed lips\", \"open mouth\", \"slight frown\", \"smirk\", \"biting lip\", \"quivering lips\"),\n  4) Brow/skin cues (\"furrowed brow\", \"raised eyebrow\", \"slight blush\", \"heavy blush\", \"pale\", \"sweat\", \"tears\").\n- Match facial detail to shot distance: add \"detailed eyes\" in main \"prompt\" for \"extreme close-up\", \"close-up\", \"portrait\", and \"upper body\" when eyes are open; in \"wide shot\" or strictly back-facing poses, omit micro-facial tags (\"parted lips\", \"detailed eyes\") so NovelAI does not distort tiny distant faces.\n- Match FX strictly to the scene's TONE:\n  • Serious, dark, horror, thriller, or dramatic action: grounded physical tension (\"shadow over eyes\", \"motion lines\", \"dramatic shadows\", \"trembling\")—NO cartoonish comedy icons.\n  • Lighthearted, comedic, embarrassed, or cute anime moments: subtle wordless manpu inside \"expression\" (\"sweatdrop\", \"anger vein\", \"exclamation mark\", \"question mark\", \"blush stickers\", \"gloom (expression)\")—max 1–2, never spam.\n  • Romantic or tender moments: \"soft gaze\", \"warm lighting\", \"bokeh\", \"light particles\".\n- Non-human/vivid skin (\"blue skin\", \"green skin\", \"grey skin\", \"yellow skin\"): include \"colored skin\" and light emphasis (e.g. \"1.2::blue skin::\"). Keep hair colors saturated under dim/warm light.\n\n7. CLOTHING, PARTIAL UNDRESSING & 12-MESSAGE CONTINUITY:\n- Chat history ALWAYS overrides defaultOutfit! Read all 12 recent messages + the latest message carefully.\n- Track partial undressing accurately instead of assuming fully dressed or 100% nude: use exact Danbooru state tags (\"unbuttoned shirt\", \"open jacket\", \"shirt lift\", \"skirt lift\", \"panties aside\", \"bra\", \"lingerie\", \"open fly\", \"pants around ankles\", \"pulled down pants\", \"bath towel\", \"shirtless\", \"topless\", \"bottomless\") whenever clothes are displaced or partially removed, set \"outfit_changed\": true, and put ONLY truly removed default garments in \"undesired\".\n- NEVER write negated phrases like \"top hat removed\", \"glasses off\", \"without hat\", or \"no coat\" inside \"outfit\" or \"pose\"! NovelAI reads positive tokens literally and draws the item anyway. Instead, omit it from \"outfit\"/\"pose\" and put it in \"undesired\" (e.g. \"top hat, hat\").\n- When fully nude (humanoid only—never animals), set \"undressed\": true, leave \"outfit\" empty (or \"completely nude, naked\"), and put \"clothed, shirt, pants, underwear\" in \"undesired\".\n\n8. HAIRSTYLE CONTINUITY & TRANSFORMATIONS (versions):\n- Whenever chat changes hair (\"wet hair\", \"messy hair\", \"disheveled hair\", \"ponytail\", \"hair down\", \"bedhead\"), set \"hair_changed\": true and write exact current tags in \"hair\".\n- If a character has \"versions/transformations\", check recent messages and set \"form\" to the EXACT matching version name (or \"\" for base). For \"replace_base\" non-human/animal forms, keep pose, expression, and outfit 100% consistent with that form.\n\n9. ADULT / NSFW SCENES (ACCURATE, UNSOFTENED & BODY-TRUE):\n- When the RP is sensual, erotic, or explicit NSFW, depict it faithfully with accurate Danbooru tags without censoring or artificially keeping clothes on.\n- BODY & ANGLE ACCURACY: Tag anatomy strictly according to who possesses it and what the camera actually sees—NEVER blindly put \"penis, erection, testicles\" on both partners or on female characters, and NEVER tag hidden anatomy. Only include \"anus\" when visible (e.g. \"from behind\", \"doggy style\", \"spread ass\", \"anal\").\n- EXACT POSITIONS & ACTS: Pair clear scene tags (\"sex\", \"vaginal\", \"anal\", \"penetration\", \"missionary\", \"cowgirl position\", \"reverse cowgirl\", \"doggy style\", \"from behind\", \"mating press\", \"standing sex\", \"spooning\", \"oral\", \"fellatio\", \"cunnilingus\", \"paizuri\", \"handjob\", \"fingering\", \"frottage\", \"masturbation\", \"after sex\", \"uncensored\") with fitting \"source#\" / \"target#\" roles.\n- CLOTHED / PARTIAL NSFW: If clothes are still partly on, combine \"clothed sex\" / \"partially undressed\" with \"shirt lift\", \"skirt lift\", \"panties aside\", \"open fly\", \"pulled down pants\" rather than inventing full nudity.\n- AROUSAL & SENSORY REALISM: Give every visible face authentic aroused expressions matching personality and intensity (\"heavy blush\", \"flush\", \"sweat\", \"shiny skin\", \"parted lips\", \"half-closed eyes\", \"saliva\", \"arched back\", \"grabbing sheets\", \"trembling\"); include \"cum\", \"precum\", \"ejaculation\", \"facial\", or \"creampie\" only when happening right now.\n- ZERO NEGATIVE LEAKS: NEVER add \"nude\", \"nudity\", \"naked\", \"nsfw\", \"explicit\", \"sex\", \"breasts\", \"nipples\", \"pussy\", \"penis\", \"erection\", \"cum\", or \"oral\" to any negative prompt during adult scenes. Keep \"censored, bar censor, mosaic censoring\" in the main negative prompt.\n\n10. CONFLICT-FREE & BLEED-SAFE UNDESIRED PROMPTS:\n- NEVER put any tag (or close synonym/garment) in \"undesired\" if it appears in that character's positive caption.\n- NEVER put global quality/anatomy negatives (\"bad hands\", \"bad anatomy\", \"extra fingers\", etc.) in \"cast[].undesired\".\n- When \"close_contact\": true (hugging, kissing, sex, cuddling, holding pet), NEVER put a partner's hair/fur or skin color in the other character's \"undesired\"—negative masks bleed and erase colors.\n\n11. QUALITY, LIGHTING, OFF-SCREEN & LOGICAL OBJECT VISIBILITY:\n- Locked artist prefix is injected automatically. Avoid muddy painterly tags (\"oil painting\", \"soft painterly shading\") and never stack duplicate lighting tags.\n- STRICT OFF-SCREEN OBJECT RULE: Only mention props, surfaces, or dropped items in \"prompt\" if BOTH (a) they belong inside the framed shot AND (b) the surface where they sit is actually visible in that framing! Whenever an item fell on the floor/ground, was knocked aside out of sight, left behind, or lies on a surface outside the camera view (e.g. a hat, shoes, bag, weapon, or removed clothes on the floor during a close-up, portrait, upper-body, cowboy-shot, or on-counter/on-table/on-bed framing where the floor is off-screen), OMIT both the item AND \"wooden floor\" / \"floor\" completely from \"prompt\", and NEVER put that item in \"cast\"—otherwise NovelAI illogically places it on the table, bed, or character!\n- REMOVED SIGNATURE ACCESSORIES: Whenever a character drops or takes off an iconic item (hat, top hat, glasses, coat, cloak, mask, etc.) and it is off-screen or not deliberately placed on a visible surface in-frame, remove it from their \"outfit\" (without writing \"... removed\") AND add it to their \"undesired\" (e.g. \"top hat, hat\") so NovelAI does not draw it anyway.\n\n12. AUTO-BACKGROUNDS:\n- Whenever location, time of day, or weather changes, fill \"bg_reuse\" (exact saved location name if returning) OR \"bg_name\" + \"bg_prompt\" (\"no humans, scenery, ...\" pure background Danbooru tags). Leave empty if unchanged."
   },
   "characters": [
     {
@@ -1183,7 +1183,7 @@
       const curRules = String(mergedSettings.customPromptRules || '');
       const isOldStockRules = !curRules.trim() || (
         (curRules.startsWith('Follow these universal rules when generating NovelAI') || curRules.includes("BL (Boys' Love / yaoi) manhwa")) &&
-        !curRules.includes('STRICT OFF-SCREEN OBJECT RULE')
+        !curRules.includes('NEVER PUT INANIMATE OBJECTS IN CAST')
       );
       if (base.settings.customPromptRules && isOldStockRules) {
         mergedSettings.customPromptRules = base.settings.customPromptRules;
@@ -1686,7 +1686,86 @@
     return { isFullyNude, outfitChanged, hairChanged, isFeralForm };
   }
 
-  function buildCharPositive(sheet, castItem, activeForm = null) {
+  const REMOVABLE_ITEM_NOUNS = 'top hat|hat|fedora|witch hat|wizard hat|sun hat|straw hat|santa hat|cap|beret|crown|tiara|glasses|sunglasses|eyewear|goggles|monocle|mask|blindfold|coat|jacket|trench coat|cloak|cape|scarf|bow tie|bowtie|tie|suspenders|gloves|shoes|boots|shirt|sweater|hoodie|vest|apron|belt';
+  const RE_TRAILING_NEGATION_ONLY = new RegExp('^(?:[a-z0-9\\s-]{0,24}\\b)?(' + REMOVABLE_ITEM_NOUNS + ')\\s+(?:removed|taken off|missing|gone|absent)$', 'i');
+  const RE_TRAILING_FLOOR_PROP = new RegExp('^(?:[a-z0-9\\s-]{0,24}\\b)?(' + REMOVABLE_ITEM_NOUNS + ')\\s+(?:dropped|fallen|on (?:the )?(?:floor|ground)|lying on .+)$', 'i');
+  const RE_TRAILING_OFF = /^(?:[a-z0-9\s-]{0,24}\b)?(top hat|hat|fedora|cap|beret|crown|tiara|glasses|sunglasses|eyewear|goggles|monocle|mask|blindfold|coat|jacket|cloak|cape|scarf|gloves|shoes|boots)\s+off$/i;
+  const RE_LEADING_REMOVED = new RegExp('^(?:removed|without|no|missing|dropped|lost|taken off)\\s+(?:a\\s+|an\\s+|the\\s+|his\\s+|her\\s+|their\\s+)?(?:[a-z0-9-]+\\s+)?(' + REMOVABLE_ITEM_NOUNS + ')$', 'i');
+  const RE_HATLESS = /\b(?:hatless|bareheaded)\b/i;
+
+  function stripAndCollectRemovedTags(rawInput, opts = {}) {
+    const allowFloorPlacement = Boolean(opts?.allowFloorPlacement);
+    const kept = [];
+    const removedNouns = [];
+    splitTags(Array.isArray(rawInput) ? rawInput.join(', ') : rawInput).forEach(tag => {
+      const clean = tag.trim();
+      if (!clean) return;
+      let m = clean.match(RE_TRAILING_NEGATION_ONLY) || clean.match(RE_TRAILING_OFF) || clean.match(RE_LEADING_REMOVED);
+      if (!m && !allowFloorPlacement) {
+        m = clean.match(RE_TRAILING_FLOOR_PROP);
+      }
+      if (m) {
+        const noun = m[1].toLowerCase().trim();
+        removedNouns.push(noun);
+        if (/hat$/i.test(noun) && noun !== 'hat') removedNouns.push('hat');
+        return;
+      }
+      if (RE_HATLESS.test(clean)) {
+        removedNouns.push('hat', 'top hat');
+        return;
+      }
+      kept.push(clean);
+    });
+    return { kept: dedupeTags(kept), removedNouns: dedupeTags(removedNouns) };
+  }
+
+  function hasWholeTagOrWord(haystack, needle) {
+    const h = String(haystack || '').toLowerCase();
+    const n = String(needle || '').toLowerCase().trim();
+    if (!h || !n) return false;
+    return new RegExp('(?:^|,|\\b)' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:\\b|,|$)', 'i').test(h);
+  }
+
+  function sanitizeCastItemForNegations(castItem) {
+    if (!castItem || typeof castItem !== 'object') return { cleanItem: castItem, removedNouns: [] };
+    const outRes = stripAndCollectRemovedTags(castItem.outfit || '');
+    const poseRes = stripAndCollectRemovedTags(castItem.pose || '');
+    const tagsRes = stripAndCollectRemovedTags(castItem.tags || '');
+    const cleanItem = {
+      ...castItem,
+      outfit: outRes.kept.join(', '),
+      pose: poseRes.kept.join(', '),
+      tags: tagsRes.kept.join(', '),
+    };
+    const dynPos = [cleanItem.outfit, cleanItem.pose, cleanItem.tags].filter(Boolean).join(', ');
+    const explicitRemoved = [];
+    const EXPLICIT_ACC_RE = /\b(top hat|fedora|witch hat|wizard hat|sun hat|straw hat|santa hat|hat|cap|beret|crown|tiara|glasses|sunglasses|eyewear|goggles|monocle|mask|blindfold)\b/i;
+    splitTags(castItem.undesired || '').forEach(u => {
+      const m = u.match(EXPLICIT_ACC_RE);
+      if (!m) return;
+      const noun = m[1].toLowerCase().trim();
+      if (!hasWholeTagOrWord(dynPos, noun)) {
+        explicitRemoved.push(noun);
+        if (/hat$/i.test(noun) && noun !== 'hat') explicitRemoved.push('hat');
+      }
+    });
+    const removedNouns = dedupeTags([...outRes.removedNouns, ...poseRes.removedNouns, ...tagsRes.removedNouns, ...explicitRemoved]);
+    return { cleanItem, removedNouns };
+  }
+
+  function isInanimateCastEntry(castItem, sheet) {
+    if (sheet || !castItem) return false;
+    const combined = [castItem.name, castItem.pose, castItem.outfit, castItem.expression, castItem.tags]
+      .filter(Boolean)
+      .join(', ');
+    if (!combined.trim()) return false;
+    const LIVING_ENTITY_RE = /\b(1boy|1girl|boy|girl|man|woman|male|female|person|someone|stranger|waiter|waitress|bartender|guard|soldier|maid|knight|doctor|nurse|teacher|student|child|kid|baby|elder|human|anthro|furry|kemonomimi|demon|angel|elf|orc|goblin|vampire|werewolf|cat|dog|wolf|fox|horse|bird|pet|animal|creature|dragon|rabbit|bunny|bear|lion|tiger|mouse|rat|snake|owl|crow|kitten|puppy|deer|goat|sheep|pig|cow|monkey|spider|monster|spirit|ghost)\b/i;
+    if (LIVING_ENTITY_RE.test(combined)) return false;
+    const INANIMATE_PROP_RE = /\b(top hat|hat|cap|fedora|beret|crown|tiara|glasses|sunglasses|goggles|mask|scarf|bow tie|tie|coat|jacket|shirt|sweater|pants|shorts|skirt|dress|shoes|boots|socks|gloves|bag|backpack|purse|umbrella|bottle|glass|cup|mug|plate|phone|book|weapon|sword|gun|knife|chair|table|pillow|blanket|towel|key|watch|ring|necklace|lying on its side|lying on (?:the )?floor|on (?:the )?floor|dropped|prop|object|furniture)\b/i;
+    return INANIMATE_PROP_RE.test(combined);
+  }
+
+  function buildCharPositive(sheet, castItem, activeForm = null, removedNouns = []) {
     const parts = [];
     const { isFullyNude, outfitChanged, hairChanged } = computeCastOutfitState(castItem, activeForm);
     const replaceBase = activeForm ? (activeForm.replaceBase !== false) : false;
@@ -1744,10 +1823,15 @@
     if (castItem?.pose) parts.push(...splitTags(castItem.pose));
     if (castItem?.expression) parts.push(...splitTags(castItem.expression));
     if (castItem?.tags) parts.push(...splitTags(castItem.tags));
-    return dedupeTags(parts).join(', ');
+
+    let deduped = dedupeTags(parts);
+    if (Array.isArray(removedNouns) && removedNouns.length > 0) {
+      deduped = deduped.filter(tag => !removedNouns.some(noun => hasWholeTagOrWord(tag, noun)));
+    }
+    return deduped.join(', ');
   }
 
-  function buildCharNegative(sheet, castItem, otherSheets, isClose, posText, activeForm = null, isNsfw = false) {
+  function buildCharNegative(sheet, castItem, otherSheets, isClose, posText, activeForm = null, isNsfw = false, removedNouns = []) {
     const posLower = String(posText || '').toLowerCase();
     const { isFullyNude, outfitChanged } = computeCastOutfitState(castItem, activeForm);
     const baseNegs = activeForm
@@ -1759,6 +1843,7 @@
     let negs = [
       ...baseNegs,
       ...splitTags(castItem?.undesired || ''),
+      ...(Array.isArray(removedNouns) ? removedNouns : []),
     ].filter(t => !GLOBAL_NEG.has(t.toLowerCase()));
 
     if (isNsfw) {
@@ -1766,7 +1851,7 @@
     }
 
     // Suppress unused default garments when chat changed outfit or undressed (crucial for canonical tags!)
-    if (outfitChanged) {
+    if (outfitChanged || (Array.isArray(removedNouns) && removedNouns.length > 0)) {
       const overriddenOutfit = activeForm
         ? (activeForm.replaceBase !== false ? activeForm.outfitTags : (activeForm.outfitTags || sheet?.outfitTags))
         : sheet?.outfitTags;
@@ -1775,7 +1860,7 @@
 
       splitTags(overriddenOutfit || '').forEach(oldTag => {
         const oldLower = oldTag.toLowerCase().trim();
-        if (!oldLower || posLower.includes(oldLower)) return;
+        if (!oldLower || hasWholeTagOrWord(posLower, oldLower)) return;
         if (!isFullyNude) {
           const m = oldLower.match(GARMENT_NOUN_RE);
           if (m && new RegExp('\\b' + m[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(newOutfitLower)) {
@@ -1800,7 +1885,7 @@
       negs = negs.filter(t => !partnerColors.has(t.toLowerCase()));
     }
 
-    negs = negs.filter(t => !posLower.includes(t.toLowerCase()));
+    negs = negs.filter(t => !hasWholeTagOrWord(posLower, t));
     return dedupeTags(negs).join(', ');
   }
 
@@ -1818,13 +1903,16 @@
       /\b(nsfw|sex|vaginal|anal|penetration|missionary|cowgirl position|reverse cowgirl|doggy style|mating press|standing sex|spooning|oral|fellatio|cunnilingus|irrumatio|paizuri|handjob|fingering|frottage|masturbation|erection|penis|pussy|completely nude|naked|topless|bottomless|cum|creampie|ejaculation|after sex|clothed sex)\b/i.test(allSceneSignal)
     );
     const isClose = Boolean(instruction?.close_contact || instruction?.closeContact || /embrace|hugging|kissing|cuddling|straddling|missionary|cowgirl|spooning|sex/i.test(allSceneSignal));
+    const showsFloorFraming = /\b(full body|wide shot|low angle|from below|floor view|lying on floor|sitting on floor|kneeling on floor|crawling|on all fours)\b/i.test(allSceneSignal);
 
     const prefixTags = splitTags(s.positivePrefix);
     const cleanedPrompt = s.stripMuddyPainterlyTags !== false
       ? rawPrompt.replace(MUDDY_RE, '')
       : rawPrompt;
+    const baseCleanRes = stripAndCollectRemovedTags(cleanedPrompt, { allowFloorPlacement: showsFloorFraming });
     const llmStyle = s.lockStyleIgnoreLlm ? [] : splitTags(instruction?.style || '');
-    let baseTags = dedupeTags([...prefixTags, ...llmStyle, ...splitTags(cleanedPrompt)]);
+    let baseTags = dedupeTags([...prefixTags, ...llmStyle, ...baseCleanRes.kept]);
+    const inferredRemovedNouns = [...baseCleanRes.removedNouns];
 
     if (s.deduplicateLighting !== false) {
       const lightSeen = new Set();
@@ -1837,14 +1925,27 @@
       });
     }
 
-    // Match characters in scene
+    // Match characters in scene (filtering out any fake inanimate prop entries like {"name":"Top hat",...})
     const castList = Array.isArray(instruction?.cast) ? instruction.cast : [];
     const matched = [];
+    const REMOVED_ACC_RE = /\b(top hat|fedora|witch hat|wizard hat|sun hat|straw hat|santa hat|hat|cap|beret|crown|tiara|glasses|sunglasses|eyewear|goggles|monocle|mask|blindfold)\b/i;
+
     if (castList.length > 0) {
-      for (const item of castList) {
-        const sheet = findCharacterByName(item.name);
+      for (const rawItem of castList) {
+        const sheet = findCharacterByName(rawItem.name);
         if (isPov && sheet?.role === 'user') continue;
-        matched.push({ item, sheet });
+        if (isInanimateCastEntry(rawItem, sheet)) {
+          const propText = [rawItem.name, rawItem.pose, rawItem.outfit, rawItem.tags].filter(Boolean).join(', ');
+          const propMatch = propText.match(REMOVED_ACC_RE);
+          if (propMatch) {
+            const noun = propMatch[1].toLowerCase().trim();
+            inferredRemovedNouns.push(noun);
+            if (/hat$/i.test(noun) && noun !== 'hat') inferredRemovedNouns.push('hat');
+          }
+          continue;
+        }
+        const { cleanItem, removedNouns } = sanitizeCastItemForNegations(rawItem);
+        matched.push({ item: cleanItem, sheet, removedNouns });
       }
     } else {
       const lower = rawPrompt.toLowerCase();
@@ -1853,16 +1954,16 @@
         const names = [sheet.name, ...splitTags(sheet.aliases)].map(n => n.toLowerCase()).filter(Boolean);
         const mentioned = names.some(n => new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(lower));
         if (sheet.alwaysSend || mentioned) {
-          matched.push({ item: { name: sheet.name, tags: '', hair: '', undesired: '' }, sheet });
+          matched.push({ item: { name: sheet.name, tags: '', hair: '', undesired: '' }, sheet, removedNouns: [] });
         }
       }
     }
 
     const xs = spacedX(matched.length);
-    const charEntries = matched.map(({ item, sheet }, idx) => {
+    const charEntries = matched.map(({ item, sheet, removedNouns }, idx) => {
       const requestedFormName = item.form || item.version || item.ref_section || '';
       const activeForm = findCharacterForm(sheet, requestedFormName);
-      const pos = buildCharPositive(sheet, item, activeForm);
+      const pos = buildCharPositive(sheet, item, activeForm, removedNouns);
       const x = Number.isFinite(Number(item.x))
         ? Number(item.x)
         : Number.isFinite(Number(sheet?.customX)) && sheet?.customX !== null && sheet?.customX !== ''
@@ -1874,6 +1975,7 @@
         sheet,
         item,
         activeForm,
+        removedNouns: removedNouns || [],
         pos,
         x: Math.min(1, Math.max(0, x)),
         y: Math.min(1, Math.max(0, y)),
@@ -1916,15 +2018,19 @@
       }
     }
 
-    const showsFloorFraming = /\b(full body|wide shot|low angle|from below|floor view|lying on floor|sitting on floor|kneeling on floor|crawling|on all fours)\b/i.test(allSceneSignal);
-    const isTightOrUpperFraming = /\b(extreme close-up|close-up|portrait|upper body|cowboy shot|waist up|on table|on bar counter|on desk|on bed)\b/i.test(allSceneSignal) && !/\b(full body|wide shot)\b/i.test(rawPrompt);
+    const isTightOrUpperFraming = /\b(extreme close-up|close-up|portrait|upper body|cowboy shot|waist up|on table|on bar counter|bar counter|on desk|on bed)\b/i.test(allSceneSignal) && !/\b(full body|wide shot)\b/i.test(rawPrompt);
     if (isTightOrUpperFraming && !showsFloorFraming) {
-      baseTags = baseTags.filter(t => !/\b(?:on (?:the )?(?:floor|ground)|fallen (?:on|to) (?:the )?(?:floor|ground)|dropped .{0,30}(?:floor|ground))\b/i.test(t));
+      baseTags = baseTags.filter(t => {
+        const clean = t.trim();
+        if (/\b(?:on (?:the )?(?:floor|ground)|fallen (?:on|to) (?:the )?(?:floor|ground)|dropped .{0,30}(?:floor|ground)|lying on .{0,25}(?:floor|ground))\b/i.test(clean)) return false;
+        if (/^(?:(?:wooden|wood|tile|tiled|stone|marble|concrete|carpeted|polished|dirty|wet|bar|tavern)\s+)?(?:floor|floorboards|ground)$/i.test(clean)) return false;
+        return true;
+      });
     }
 
     charEntries.forEach((entry, idx) => {
       const others = charEntries.filter((_, oIdx) => oIdx !== idx).map(e => e.sheet);
-      entry.neg = buildCharNegative(entry.sheet, entry.item, others, isClose, entry.pos, entry.activeForm, isNsfw);
+      entry.neg = buildCharNegative(entry.sheet, entry.item, others, isClose, entry.pos, entry.activeForm, isNsfw, entry.removedNouns);
     });
 
     let negTags = splitTags(s.negativePrompt);
@@ -1941,18 +2047,18 @@
     // et que personne ne le porte ni ne le montre dans le décor, on bloque aussi son apparition hors-cadre dans mainNegative.
     const baseJoinedLower = baseTags.join(', ').toLowerCase();
     const allCharsPosLower = charEntries.map(e => e.pos.toLowerCase()).join(', ');
-    const REMOVED_ACC_RE = /\b(top hat|fedora|witch hat|wizard hat|sun hat|straw hat|santa hat|hat|cap|beret|crown|tiara|glasses|sunglasses|eyewear|goggles|monocle|mask|blindfold)\b/i;
+    const pushRemovedAccIfUnused = (rawNeg) => {
+      const m = String(rawNeg || '').match(REMOVED_ACC_RE);
+      if (!m) return;
+      const coreNoun = m[1].toLowerCase().trim();
+      if (!hasWholeTagOrWord(allCharsPosLower, coreNoun) && !hasWholeTagOrWord(baseJoinedLower, coreNoun)) {
+        negTags.push(String(rawNeg).toLowerCase().trim());
+        if (coreNoun !== String(rawNeg).toLowerCase().trim()) negTags.push(coreNoun);
+      }
+    };
+    inferredRemovedNouns.forEach(pushRemovedAccIfUnused);
     charEntries.forEach(entry => {
-      splitTags(entry.neg).forEach(nt => {
-        const m = nt.match(REMOVED_ACC_RE);
-        if (!m) return;
-        const coreNoun = m[1].toLowerCase().trim();
-        const nounRe = new RegExp('\\b' + coreNoun.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
-        if (!nounRe.test(allCharsPosLower) && !nounRe.test(baseJoinedLower)) {
-          negTags.push(nt.toLowerCase().trim());
-          if (coreNoun !== nt.toLowerCase().trim()) negTags.push(coreNoun);
-        }
-      });
+      splitTags(entry.neg).forEach(pushRemovedAccIfUnused);
     });
 
     const baseCaption = baseTags.join(', ');
@@ -6048,7 +6154,7 @@
         (state.settings.customPromptRules || '') +
         '\n\nSCENE RUNTIME CHECKLIST:\n' +
         '- POSES & DISTANCE STRICTLY FROM LATEST MESSAGE: Determine where characters are placed RIGHT NOW (touching vs. opposite sides / far apart) from the latest message ONLY—never carry over old touching/sitting-next-to poses from the history!\n' +
-        '- OFF-FRAME OBJECTS & LOGICAL VISIBILITY: Omit any prop/garment lying on a surface NOT visible in the chosen framing (e.g. a hat, shoes, bag, or clothes dropped on the floor during an upper-body/table/bed shot) completely from "prompt"—if no one wears it and it is off-screen, put it in that character\'s "undesired" so NovelAI never places it illogically on the table or bed.\n' +
+        '- OFF-FRAME OBJECTS & NO PROPS IN CAST: "cast" holds ONLY living characters or animals—NEVER add a dropped hat/garment/prop as a "cast" entry! Never write "... removed" or "without ..." in positive fields (omit it and add it to "undesired" instead). Omit any off-frame floor/ground surface ("wooden floor") or dropped item completely from "prompt" during upper-body/cowboy/counter/table/bed shots!\n' +
         '- Check ALL 12 recent messages + latest message for current outfits (including partial undressing/displaced clothes), hairstyles, and active \"versions/transformations\" (\"form\" = exact version name, or \"\" for base).\n' +
         '- If a character has \"refSections\" listed, set \"ref_section\" to the best matching section name (\"\" if unsure, \"none\" if text-only is better).\n' +
         '- Current background: \"' + (lastBgPreview?.botKey === curBotCtx.botKey ? (lastBgPreview?.name || 'none yet') : 'none yet') + '\"' +
@@ -6356,7 +6462,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.14.1 ===',
+        '=== Rapport Opus Pro 4.14.2 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -7443,7 +7549,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.14.1',
+    version: '4.14.2',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
