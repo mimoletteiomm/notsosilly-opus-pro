@@ -1242,7 +1242,7 @@
       const samePersonaName = userChar.name.toLowerCase().trim() === personaName.toLowerCase().trim();
       const switchedPersona = Boolean(
         personaName &&
-        personaName !== 'User' &&
+        (personaName !== 'User' || listPersonas().some(p => p.name === personaName)) &&
         ((userChar.profileKey && userChar.profileKey !== nextUserKey) || !samePersonaName)
       );
 
@@ -1308,7 +1308,7 @@
         }
         if (personaDesc && (forceOverwriteDesc || (!userChar.sourceDesc && !userChar.userEditedSourceDesc))) {
           userChar.sourceDesc = personaDesc;
-          if (forceOverwriteDesc || !userChar.appearanceTags) {
+          if (!userChar.appearanceTags || (forceOverwriteDesc && !userChar.userEdited)) {
             userChar.appearanceTags = extractShortVisualHint(personaDesc);
           }
           changed = true;
@@ -1440,7 +1440,7 @@
           }
           if (botDesc && (forceOverwriteDesc || (!botChar.sourceDesc && !botChar.userEditedSourceDesc))) {
             botChar.sourceDesc = botDesc;
-            if (forceOverwriteDesc || !botChar.appearanceTags) {
+            if (!botChar.appearanceTags || (forceOverwriteDesc && !botChar.userEdited)) {
               botChar.appearanceTags = extractShortVisualHint(botDesc);
             }
             changed = true;
@@ -4619,7 +4619,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.11.0 ===',
+        '=== Rapport Opus Pro 4.11.1 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -4653,7 +4653,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.11.0</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.11.1</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -5549,7 +5549,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.11.0',
+    version: '4.11.1',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
