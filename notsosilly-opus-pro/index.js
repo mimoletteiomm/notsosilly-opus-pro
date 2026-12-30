@@ -4600,7 +4600,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.9.0 ===',
+        '=== Rapport Opus Pro 4.9.1 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -4631,7 +4631,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.9.0</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.9.1</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -5367,7 +5367,16 @@
       addDiag('Téléphone', 'info', 'Proxy non utilisé : ' + (e?.message || e));
     }
 
-    const built = buildNovelPayload(parsed);
+    // Le téléphone choisit lui-même s'il envoie les images de référence.
+    // Les prompts d'apparence des fiches sont utilisés dans les deux cas.
+    const previousMode = state.settings.referenceMode;
+    state.settings.referenceMode = info.useRefs ? 'multi_precise' : 'tags_only';
+    let built;
+    try {
+      built = buildNovelPayload(parsed);
+    } finally {
+      state.settings.referenceMode = previousMode;
+    }
     const dataUrl = await enqueueNovelTask(() => sendNovelAIRequest(built.request, built.preciseChars, built.v5));
     savePromptRecord(built.meta.id, built.meta);
     await galleryAddImage(info.chatId || getCurrentChatId(), 'phone_' + Date.now(), dataUrl, built.meta);
@@ -5382,7 +5391,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.9.0',
+    version: '4.9.1',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
