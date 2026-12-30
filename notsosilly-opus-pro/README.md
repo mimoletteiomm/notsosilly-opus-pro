@@ -1,7 +1,13 @@
-# Opus Pro v4.8.4 — Extension SillyTavern
+# Opus Pro v4.8.5 — Extension SillyTavern
 
 Extension autonome en français, conçue spécialement pour téléphone et **NovelAI Opus**.
 Inspirée par **aceeenvw/notsosillynotsoimages** & **0xl0cal/sillyimages** (licence **AGPL-3.0-only**).
+
+## Nouveautés v4.8.5
+
+- **Priorité CSS `!important` & récupération des anciens décors** :
+  - Force l’affichage sur `#bg1` et `#bg_custom` avec priorité `!important` pour qu’aucun thème SillyTavern ne masque le décor actif.
+  - Permet de récupérer en 1 clic les **Anciens décors sans bot** dans l’onglet **Décor** et détaille l’état du décor dans l’onglet **Journal**.
 
 ## Nouveautés v4.8.4
 

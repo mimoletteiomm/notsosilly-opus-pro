@@ -33,11 +33,11 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       css: 'style.css',
       author: 'mimoletteiomm (refonte inspirée de aceenvw & 0xl0cal)',
       license: 'AGPL-3.0-only',
-      version: '4.8.4',
+      version: '4.8.5',
       homePage: 'https://github.com/mimoletteiomm/notsosilly-opus-pro',
       auto_update: false,
       description:
-        'Extension SillyTavern en français pour NovelAI Opus : restauration automatique des décors (y compris anciens décors migrés par bot), protection contre l’écrasement par SillyTavern, isolation stricte par bot et réutilisation 0 Anlas par lieu.',
+        'Extension SillyTavern en français pour NovelAI Opus : affichage prioritaire (!important) sur #bg1/#bg_custom, récupération des anciens décors sans bot, isolation stricte par bot et diagnostic détaillé.',
     },
     null,
     2
@@ -1422,6 +1422,9 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   let busyTimerHandle = null;
   let lastBgPreview = null; // { id, botKey, name, dataUrl, prompt, summary, meta }
   let botSavedBgsCache = []; // saved backgrounds belonging strictly to current botKey
+  let legacyOrphanBgsCache = []; // pre-4.8.3 untagged/global backgrounds available to claim
+  let totalBgInDbCount = 0;
+  let lastBgRestoreDiagSig = '';
   let isApplyingBgCss = false;
   let bgDomObserver = null;
   let promptHistory = loadPromptMap();
@@ -2951,6 +2954,26 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   // -------------------------------------------------------------------------
   // 3. BACKGROUND ISOLÉ PAR BOT (UNIQUE AU BOT + RÉUTILISATION PAR LIEU)
   // -------------------------------------------------------------------------
+  function setImportantStyle(el, prop, val) {
+    if (!el?.style) return;
+    if (typeof el.style.setProperty === 'function') {
+      el.style.setProperty(prop, val, 'important');
+    } else {
+      const camel = prop.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+      el.style[camel] = val;
+    }
+  }
+
+  function clearImportantStyle(el, prop) {
+    if (!el?.style) return;
+    if (typeof el.style.removeProperty === 'function') {
+      el.style.removeProperty(prop);
+    } else {
+      const camel = prop.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+      el.style[camel] = '';
+    }
+  }
+
   function installBgDomGuard() {
     if (bgDomObserver || typeof MutationObserver !== 'function') return;
     const bg1 = document.getElementById('bg1');
@@ -2980,11 +3003,12 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       const applyToEl = (el) => {
         if (!el) return;
         el.dataset.op4BgApplied = '1';
-        el.style.backgroundImage = 'url("' + dataUrl + '")';
-        el.style.backgroundSize = 'cover';
-        el.style.backgroundPosition = 'center';
-        el.style.backgroundRepeat = 'no-repeat';
-        el.style.opacity = '1';
+        setImportantStyle(el, 'background-image', 'url("' + dataUrl + '")');
+        setImportantStyle(el, 'background-size', 'cover');
+        setImportantStyle(el, 'background-position', 'center');
+        setImportantStyle(el, 'background-repeat', 'no-repeat');
+        setImportantStyle(el, 'opacity', '1');
+        setImportantStyle(el, 'display', 'block');
       };
       applyToEl(document.getElementById('bg1'));
       applyToEl(document.getElementById('bg_custom'));
@@ -2999,11 +3023,12 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     try {
       const clearEl = (el) => {
         if (!el || el.dataset?.op4BgApplied !== '1') return;
-        el.style.backgroundImage = '';
-        el.style.backgroundSize = '';
-        el.style.backgroundPosition = '';
-        el.style.backgroundRepeat = '';
-        el.style.opacity = '';
+        clearImportantStyle(el, 'background-image');
+        clearImportantStyle(el, 'background-size');
+        clearImportantStyle(el, 'background-position');
+        clearImportantStyle(el, 'background-repeat');
+        clearImportantStyle(el, 'opacity');
+        clearImportantStyle(el, 'display');
         delete el.dataset.op4BgApplied;
       };
       clearEl(document.getElementById('bg1'));
@@ -3013,17 +3038,21 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     }
   }
 
-  function saveChatBgPointer(chatKey, botKey, meta) {
-    if (!chatKey || chatKey === 'global' || !botKey || !meta?.id) return;
+  function saveChatBgPointer(chatKey, botKey, meta, cleared = false) {
+    if (!chatKey || chatKey === 'global' || !botKey) return;
     try {
       const raw = JSON.parse(localStorage.getItem(BG_CACHE_KEY) || '{}') || {};
       const chats = raw.chats && typeof raw.chats === 'object' ? { ...raw.chats } : {};
-      chats[chatKey] = {
-        id: meta.id,
-        botKey,
-        name: meta.name || 'Décor',
-        locationKey: meta.locationKey || slugKey(meta.name || ''),
-      };
+      if (cleared) {
+        chats[chatKey] = { id: '', botKey, cleared: true };
+      } else if (meta?.id) {
+        chats[chatKey] = {
+          id: meta.id,
+          botKey,
+          name: meta.name || 'Décor',
+          locationKey: meta.locationKey || slugKey(meta.name || ''),
+        };
+      }
       localStorage.setItem(BG_CACHE_KEY, JSON.stringify({ chats }));
     } catch (_) {}
   }
@@ -3042,10 +3071,27 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     } catch (_) {}
   }
 
+  async function galleryGetAllRawRecords() {
+    const db = await openGalleryDB();
+    if (!db) return [];
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(GALLERY_STORE, 'readonly');
+        const req = tx.objectStore(GALLERY_STORE).getAll();
+        req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+        req.onerror = () => resolve([]);
+      } catch (_) {
+        resolve([]);
+      }
+    });
+  }
+
   async function getBotSavedBackgrounds(botKey, adoptCtx = null) {
     if (!botKey) return [];
-    const rows = await galleryGetAllForChat(BG_CHAT_ID);
+    const rows = await galleryGetAllRawRecords();
     const out = [];
+    const orphans = [];
+    let allBgCount = 0;
     const activeChatKey = adoptCtx?.chatKey || getCurrentChatId();
     const botCtx = adoptCtx?.botCtx || getCurrentBotContext();
     const botSlug = slugKey(botCtx?.botName || '');
@@ -3057,6 +3103,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         if (!item?.dataUrl) return;
         const m = item.meta || {};
         if (m.kind !== 'background') return;
+        allBgCount++;
 
         // Auto-adopt legacy pre-v4.8.3 backgrounds belonging to this exact chat or bot!
         if (!m.botKey && botCtx?.isInChat && botCtx.botKey === botKey) {
@@ -3074,8 +3121,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
           }
         }
 
-        if (m.botKey !== botKey) return;
-        out.push({
+        const entry = {
           key: rec.key,
           chatId: rec.chatId,
           mesId: rec.mesId,
@@ -3084,14 +3130,49 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
           meta: m,
           createdAt: m.dateLabel || item.createdAt || m.createdAt || '',
           timestamp: extractTimestampFromMeta(m, item.createdAt),
-        });
+        };
+
+        if (m.botKey === botKey) {
+          out.push(entry);
+        } else if (!m.botKey) {
+          orphans.push(entry);
+        }
       });
       if (recMutated) {
         await galleryPutRecord(rec).catch(() => {});
       }
     }
     out.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+    orphans.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+    legacyOrphanBgsCache = orphans;
+    totalBgInDbCount = allBgCount;
     return out;
+  }
+
+  async function assignOrphanBgToCurrentBot(item) {
+    const botCtx = getCurrentBotContext();
+    const chatKey = getCurrentChatId();
+    if (!botCtx.isInChat || !botCtx.botKey || !item) return false;
+    const rec = await galleryGetRecord(item.chatId, item.mesId);
+    if (rec && Array.isArray(rec.items)) {
+      rec.items.forEach(it => {
+        if ((it.id || it.meta?.id) === item.itemId || rec.items.length === 1) {
+          it.meta = {
+            ...(it.meta || {}),
+            botKey: botCtx.botKey,
+            botName: botCtx.botName,
+            chatKey,
+          };
+          if (!it.meta.cleanPrompt && it.meta.mainPrompt) it.meta.cleanPrompt = it.meta.mainPrompt;
+          item.meta = it.meta;
+        }
+      });
+      await galleryPutRecord(rec).catch(() => {});
+    }
+    await applySavedBackgroundItem(item);
+    botSavedBgsCache = await getBotSavedBackgrounds(botCtx.botKey, { botCtx, chatKey });
+    renderPanel();
+    return true;
   }
 
   const BG_MATCH_STOP = new Set([
@@ -3385,6 +3466,12 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     return { changed: true, reused: false, name: name || 'Décor', generated };
   }
 
+  function diagBgOnce(sig, level, msg) {
+    if (lastBgRestoreDiagSig === sig) return;
+    lastBgRestoreDiagSig = sig;
+    addDiag('Décor', level, msg);
+  }
+
   async function restoreChatBackground() {
     try {
       const botCtx = getCurrentBotContext();
@@ -3396,6 +3483,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         lastAnalyzedBgKey = '';
         botSavedBgsCache = [];
         clearChatBackgroundCss();
+        diagBgOnce('outside:' + chatKey, 'info', 'Hors bot — fond nettoyé.');
         if (activeTab === 'bg') renderPanel();
         return false;
       }
@@ -3404,21 +3492,43 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       botSavedBgsCache = botBgs;
 
       let ptrId = '';
+      let ptrCleared = false;
       try {
         const raw = JSON.parse(localStorage.getItem(BG_CACHE_KEY) || '{}') || {};
-        const ptr = raw.chats?.[chatKey] || (raw[chatKey]?.id ? raw[chatKey] : null);
-        if (ptr && ptr.id && (!ptr.botKey || ptr.botKey === botCtx.botKey)) {
+        const ptr = raw.chats?.[chatKey] ||
+          (raw[chatKey]?.id ? raw[chatKey] : null) ||
+          (botCtx.rawCharIdx && raw[botCtx.rawCharIdx]?.id ? raw[botCtx.rawCharIdx] : null);
+        if (ptr?.cleared && (!ptr.botKey || ptr.botKey === botCtx.botKey)) {
+          ptrCleared = true;
+        } else if (ptr && ptr.id && (!ptr.botKey || ptr.botKey === botCtx.botKey)) {
           ptrId = ptr.id;
         }
       } catch (_) {}
 
+      if (ptrCleared) {
+        lastBgPreview = null;
+        lastAnalyzedBgKey = '';
+        clearChatBackgroundCss();
+        diagBgOnce('cleared:' + botCtx.botKey + ':' + chatKey, 'info', 'Décor retiré manuellement pour ce chat.');
+        if (activeTab === 'bg') renderPanel();
+        return false;
+      }
+
       if (ptrId) {
         const directRec = await galleryGetRecord(BG_CHAT_ID, ptrId);
-        const directItem = Array.isArray(directRec?.items) ? directRec.items[directRec.items.length - 1] : null;
+        let directItem = Array.isArray(directRec?.items) ? directRec.items[directRec.items.length - 1] : null;
+        let matchedRec = directRec;
+        if (!directItem?.dataUrl) {
+          const found = botBgs.find(b => b.itemId === ptrId) || legacyOrphanBgsCache.find(b => b.itemId === ptrId);
+          if (found) {
+            matchedRec = await galleryGetRecord(found.chatId || BG_CHAT_ID, found.mesId);
+            directItem = Array.isArray(matchedRec?.items) ? matchedRec.items.find(it => (it.id || it.meta?.id) === ptrId) || matchedRec.items[matchedRec.items.length - 1] : { id: found.itemId, dataUrl: found.dataUrl, meta: found.meta };
+          }
+        }
         if (directItem?.dataUrl && (!directItem.meta?.botKey || directItem.meta?.botKey === botCtx.botKey)) {
           if (!directItem.meta?.botKey) {
             directItem.meta = { ...(directItem.meta || {}), botKey: botCtx.botKey, botName: botCtx.botName, chatKey };
-            await galleryPutRecord(directRec).catch(() => {});
+            if (matchedRec) await galleryPutRecord(matchedRec).catch(() => {});
             saveChatBgPointer(chatKey, botCtx.botKey, directItem.meta);
           }
           lastBgPreview = {
@@ -3432,18 +3542,19 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
           };
           applyChatBackgroundCss(directItem.dataUrl);
           if (lastBgPreview.name) lastAnalyzedBgKey = String(lastBgPreview.name).toLowerCase().trim();
+          diagBgOnce('ok:' + botCtx.botKey + ':' + chatKey + ':' + ptrId, 'ok', 'Décor restauré (' + botCtx.botName + ') : ' + lastBgPreview.name);
           if (activeTab === 'bg') renderPanel();
           return true;
         }
       }
 
-      // Match backgrounds belonging to THIS exact bot & chat (or legacy rawCharIdx)
+      // 1. Match background belonging to THIS exact bot & chat
       let chosen = botBgs.find(it =>
         it.meta?.botKey === botCtx.botKey &&
-        (it.meta?.chatKey === chatKey || (botCtx.rawCharIdx && it.meta?.chatKey === botCtx.rawCharIdx))
+        it.meta?.chatKey === chatKey
       ) || null;
 
-      // If this is another/new chat of THIS same bot with messages, auto-match saved location (0 Anlas)
+      // 2. If this is another/new chat of THIS same bot with messages, auto-match saved location (0 Anlas)
       if (!chosen && botBgs.length > 0) {
         const ctx = getCtx();
         const chatMsgs = Array.isArray(ctx?.chat) ? ctx.chat.filter(m => !m.is_system && m.mes) : [];
@@ -3451,6 +3562,14 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
           const recentText = chatMsgs.slice(-12).map(m => String(m.mes || '').replace(/<img[^>]*>/gi, '')).join(' ');
           chosen = findMatchingBotBackground(botBgs, '', recentText);
         }
+      }
+
+      // 3. Fallback to legacy rawCharIdx-tagged background of THIS same bot if still unmatched
+      if (!chosen && botCtx.rawCharIdx) {
+        chosen = botBgs.find(it =>
+          it.meta?.botKey === botCtx.botKey &&
+          it.meta?.chatKey === botCtx.rawCharIdx
+        ) || null;
       }
 
       if (chosen?.dataUrl) {
@@ -3466,6 +3585,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         };
         applyChatBackgroundCss(chosen.dataUrl);
         if (lastBgPreview.name) lastAnalyzedBgKey = String(lastBgPreview.name).toLowerCase().trim();
+        diagBgOnce('ok:' + botCtx.botKey + ':' + chatKey + ':' + chosen.itemId, 'ok', 'Décor restauré (' + botCtx.botName + ') : ' + lastBgPreview.name);
         if (activeTab === 'bg') renderPanel();
         return true;
       }
@@ -3474,8 +3594,11 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       lastBgPreview = null;
       lastAnalyzedBgKey = '';
       clearChatBackgroundCss();
+      diagBgOnce('none:' + botCtx.botKey + ':' + chatKey + ':' + botBgs.length + ':' + legacyOrphanBgsCache.length, 'info', 'Aucun décor lié à ' + botCtx.botName + ' (bot=' + botBgs.length + ', sansBot=' + legacyOrphanBgsCache.length + ', totalBase=' + totalBgInDbCount + ').');
       if (activeTab === 'bg') renderPanel();
-    } catch (_) {}
+    } catch (e) {
+      addDiag('Décor', 'err', 'Erreur restauration décor : ' + (e?.message || e));
+    }
     return false;
   }
 
@@ -5520,9 +5643,10 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     const elapsedText = busyStartedAt ? ((Date.now() - busyStartedAt) / 1000).toFixed(1) + 's' : '0.0s';
 
     const curBotCtx = getCurrentBotContext();
+    const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.8.4 ===',
+        '=== Rapport Opus Pro 4.8.5 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -5532,7 +5656,8 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         'Auto-illustration: ' + (state.autoIllustrate ? 'Oui' : 'Non'),
         'Auto-décor: ' + (s.autoBackgroundEnabled ? 'Oui' : 'Non'),
         'Dans un bot: ' + (curBotCtx.isInChat ? curBotCtx.botName + ' (' + curBotCtx.botKey + ')' : 'Non (accueil / hors bot)'),
-        'Décors de ce bot: ' + botSavedBgsCache.length,
+        'Chat ID: ' + curChatKey,
+        'Décors de ce bot: ' + botSavedBgsCache.length + ' | Sans bot: ' + legacyOrphanBgsCache.length + ' | Total base: ' + totalBgInDbCount,
         'Persona: ' + (userChar?.name || 'absent') + ' | Versions: ' + (userChar?.forms?.length || 0) + ' | Avatar: ' + (userChar?.avatarUrl || 'MANQUANT'),
         'Bot: ' + (botChar?.name || 'absent') + ' | Versions: ' + (botChar?.forms?.length || 0) + ' | Avatar: ' + (botChar?.avatarUrl || 'MANQUANT'),
         'Persos enregistrés: ' + state.characters.length,
@@ -5552,7 +5677,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.8.4</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + state.characters.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.8.5</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + state.characters.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -5677,6 +5802,19 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
                 }).join('') + '</div>'
               : '<div class="op4-hint">Aucun décor généré pour ce bot pour le moment.</div>') +
             '</div>' +
+            (legacyOrphanBgsCache.length
+              ? '<div class="op4-section">' +
+                '<div class="op4-section-title">Anciens décors sans bot (' + legacyOrphanBgsCache.length + ')</div>' +
+                '<div class="op4-hint">Créés avant la mise à jour par bot. Touche un décor pour l’associer uniquement à <b>' + esc(curBotCtx.botName) + '</b> et l’appliquer :</div>' +
+                '<div class="op4-char-list">' + legacyOrphanBgsCache.map((orp, oIdx) =>
+                  '<div class="op4-bg-row">' +
+                  '<button type="button" class="op4-bg-row-main" data-claim-orphan-bg="' + oIdx + '">' +
+                  '<img src="' + esc(orp.dataUrl) + '" class="op4-bg-mini" alt="" />' +
+                  '<div class="op4-char-meta"><div class="op4-char-name">' + esc(orp.meta?.name || 'Ancien décor') + '</div><div class="op4-char-desc">Associer à ' + esc(curBotCtx.botName) + '</div></div>' +
+                  '</button>' +
+                  '</div>'
+                ).join('') + '</div></div>'
+              : '') +
             '<div class="op4-section">' +
             '<div class="op4-section-title">Idées rapides (nouveau décor)</div>' +
             '<div class="op4-char-list">' +
@@ -5990,11 +6128,21 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
       if (lastBgPreview?.dataUrl && lastBgPreview?.meta) openLightbox(lastBgPreview.dataUrl, lastBgPreview.meta);
     });
     root.querySelector('#op4_bg_clear_chat')?.addEventListener('click', () => {
-      clearChatBgPointer(getCurrentChatId());
+      const bCtx = getCurrentBotContext();
+      saveChatBgPointer(getCurrentChatId(), bCtx.botKey, null, true);
       clearChatBackgroundCss();
       lastBgPreview = null;
       lastAnalyzedBgKey = '';
       setStatus('info', 'Décor retiré de ce chat (conservé dans les décors de ce bot).');
+    });
+    root.querySelectorAll('[data-claim-orphan-bg]').forEach(btn => {
+      btn.onclick = async () => {
+        const idx = Number(btn.getAttribute('data-claim-orphan-bg'));
+        const item = legacyOrphanBgsCache[idx];
+        if (!item) return;
+        await assignOrphanBgToCurrentBot(item);
+        setStatus('ok', 'Ancien décor associé à ce bot et appliqué !');
+      };
     });
     root.querySelectorAll('[data-reuse-bot-bg]').forEach(btn => {
       btn.onclick = async () => {
@@ -6031,7 +6179,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
         const idx = Number(btn.getAttribute('data-del-bot-bg'));
         const item = botSavedBgsCache[idx];
         if (!item) return;
-        await galleryDeleteByItem(BG_CHAT_ID, item.mesId, item.itemId);
+        await galleryDeleteByItem(item.chatId || BG_CHAT_ID, item.mesId, item.itemId);
         setStatus('info', 'Décor « ' + (item.meta?.name || 'Décor') + ' » supprimé.');
       };
     });
@@ -6238,7 +6386,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
   }, 400);
 
   globalThis[MODULE_KEY] = {
-    version: '4.8.4',
+    version: '4.8.5',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
@@ -6246,6 +6394,7 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
     restoreChatBackground,
     clearChatBackgroundCss,
     getBotSavedBackgrounds,
+    assignOrphanBgToCurrentBot,
     findMatchingBotBackground,
     applySavedBackgroundItem,
     applyOrGenerateBotBackground,
@@ -6271,10 +6420,16 @@ export function buildV4ExtensionFiles(config: StudioConfig): {
 })();
 `;
 
-  const readmeFr = `# Opus Pro v4.8.4 — Extension SillyTavern
+  const readmeFr = `# Opus Pro v4.8.5 — Extension SillyTavern
 
 Extension autonome en français, conçue spécialement pour téléphone et **NovelAI Opus**.
 Inspirée par **aceeenvw/notsosillynotsoimages** & **0xl0cal/sillyimages** (licence **AGPL-3.0-only**).
+
+## Nouveautés v4.8.5
+
+- **Priorité CSS \`!important\` & récupération des anciens décors** :
+  - Force l’affichage sur \`#bg1\` et \`#bg_custom\` avec priorité \`!important\` pour qu’aucun thème SillyTavern ne masque le décor actif.
+  - Permet de récupérer en 1 clic les **Anciens décors sans bot** dans l’onglet **Décor** et détaille l’état du décor dans l’onglet **Journal**.
 
 ## Nouveautés v4.8.4
 
