@@ -2663,7 +2663,7 @@
           body: JSON.stringify({
             model,
             messages,
-            max_tokens: isTest ? 20 : 1800,
+            max_tokens: isTest ? 20 : 8000,
             temperature: isTest ? 0 : 0.7,
           }),
         });
@@ -2675,7 +2675,7 @@
         }
         const data = await res.json();
         const text = data?.choices?.[0]?.message?.content ?? data?.choices?.[0]?.text ?? '';
-        return { text: String(text || ''), protocol: 'OpenAI-compatible', endpoint: target };
+        return { text: String(text || ''), finish: data?.choices?.[0]?.finish_reason || '', protocol: 'OpenAI-compatible', endpoint: target };
       }
       throw lastErr || new Error('Aucune route OpenAI valide trouvée.');
     };
@@ -2700,7 +2700,7 @@
       }
       const data = await res.json();
       const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
-      return { text, protocol: 'Gemini', endpoint: target };
+      return { text, finish: data?.candidates?.[0]?.finishReason || '', protocol: 'Gemini', endpoint: target };
     };
 
     if (proto === 'openai') return tryOpenAI();
@@ -4377,6 +4377,18 @@
     return parts.join('\n\n');
   }
 
+  // Accepte le JSON entouré de texte, de balises ``` ou d’un bloc de réflexion <think>.
+  function parseSceneJson(text) {
+    const clean = String(text || '').replace(/<think>[\s\S]*?<\/think>/gi, '');
+    const match = clean.match(/\{[\s\S]*\}/);
+    if (!match) return null;
+    try {
+      return JSON.parse(match[0].replace(/,\s*([}\]])/g, '$1'));
+    } catch (_) {
+      return null;
+    }
+  }
+
   async function illustrateTextMessage(messageText, messageEl, mesKey) {
     if (mesKey && inFlightMesIds.has(mesKey)) {
       addDiag('Scène', 'info', 'Doublon évité sur le message #' + mesKey + '.');
@@ -4450,6 +4462,7 @@
         '- If a character has "refSections" listed, choose the best section name for "ref_section" (or "" if unsure / "none" if text-only is better).\n' +
         '- Check if the location, time of day, or weather changed vs. current background ("' + (lastBgPreview?.botKey === curBotCtx.botKey ? (lastBgPreview?.name || 'none yet') : 'none yet') + '")' +
         (savedLocNames ? ' — SAVED LOCATIONS FOR THIS BOT: [' + savedLocNames + '] (if returning to one of them with same time/weather, put its exact name in "bg_reuse"; otherwise fill "bg_name" and "bg_prompt")' : '; if changed, fill "bg_name" and "bg_prompt"') + '.\n' +
+        '\nAGE RULE (overrides everything above): if the scene is sexual or suggestive and any character involved is under 18, canonically or in the story, or looks childlike, return only {"blocked_minor":true}.\n' +
         '\nACTIVE CHARACTERS:\n' + roster + fanficRules +
         '\n\nReturn ONLY one valid JSON object (no markdown fences):\n' +
         '{"prompt":"framing, camera angle, setting, lighting, weather, manhwa BL atmosphere & shared FX","aspect_ratio":"2:3","pov":false,"nsfw":false,"close_contact":false,"cast":[{"name":"ExactName","form":"","x":0.32,"y":0.5,"pose":"exact pose, hand/arm actions, gaze","expression":"exact expression + manpu symbols (anger vein, sweatdrop, blush, trembling...)","outfit":"exact current outfit worn right now","outfit_changed":true,"hair":"","hair_changed":false,"undressed":false,"ref_section":"","undesired":"character-specific negatives (removed old clothes if changed)"}],"bg_reuse":"","bg_name":"","bg_prompt":""}';
@@ -4461,12 +4474,19 @@
       ]);
       addDiag('Proxy', 'ok', 'Scène analysée via ' + llmRes.protocol + '.');
 
-      const match = llmRes.text.match(/\{[\s\S]*\}/);
-      if (!match) {
-        addDiag('Proxy', 'err', 'Le proxy n’a pas retourné de JSON valide.');
-        throw new Error('Le proxy n’a pas retourné de JSON valide.');
+      const parsed = parseSceneJson(llmRes.text);
+      if (!parsed) {
+        const why = /length|max_tokens/i.test(llmRes.finish) ? 'réponse coupée (limite de tokens)'
+          : !llmRes.text.trim() ? 'réponse vide' : 'réponse sans JSON complet';
+        addDiag('Proxy', 'err', why + ' [fin: ' + (llmRes.finish || '?') + ', ' + llmRes.text.length + ' car.] ' + llmRes.text.trim().slice(0, 250));
+        throw new Error('Le proxy n’a pas retourné de JSON valide : ' + why + '.');
       }
-      const parsed = JSON.parse(match[0]);
+      if (parsed.blocked_minor) {
+        loader.stop();
+        loader.el.remove();
+        addDiag('Scène', 'info', 'Aucune image : scène sexuelle impliquant un personnage mineur.');
+        return { bgHandled: true };
+      }
 
       if (fanfic) addFanficSheets(parsed.new_characters);
       loader.setPhase('Génération NovelAI…', 'Envoi de la composition et des fiches personnages');
@@ -4688,7 +4708,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.12.0 ===',
+        '=== Rapport Opus Pro 4.12.1 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -4722,7 +4742,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.12.0</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.12.1</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -5669,7 +5689,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.12.0',
+    version: '4.12.1',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
