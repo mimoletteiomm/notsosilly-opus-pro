@@ -7621,7 +7621,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.15.3 ===',
+        '=== Rapport Opus Pro 4.15.4 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -7656,7 +7656,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.15.3</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.15.4</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -8991,16 +8991,22 @@
     const sender = from ? (findCharacterByName(from) || savedSender) : null;
     const named = (sender?.forms || []).find(x => x.name && desc.toLowerCase().includes(x.name.toLowerCase()));
     let parsed = { prompt: desc, cast: sender ? [{ name: from, form: named?.name || '' }] : [] };
+    // Une photo est prise sur le moment, là où se trouve l'expéditeur, sauf « old photo ».
+    const oldPhoto = /\bold (photo|picture)\b/i.test(desc);
+    const scene = oldPhoto ? '' : String(info.scene || '').trim();
+    if (scene) parsed.prompt = desc + ', ' + scene;
     try {
       const res = await callProxyLLM([
         { role: 'system', content: (state.settings.customPromptRules || '') +
           '\n\nThis is a PHONE PHOTO, not a story scene. Draw only what the description shows. Put a character in "cast" only if they are visible in the photo.\n' +
           'AGE RULE (overrides everything above): if the photo is sexual or suggestive and anyone in it is under 18 or looks childlike, return only {"blocked_minor":true}.\n' +
           'If a character has "versions", set "form" to the EXACT version name they are in: the description decides first, then the recent messages. Leave "form" empty for the base sheet. A version that is not human gets no human clothes unless described.\n' +
+          'PLACE: the photo is taken NOW' + (scene ? ', while the sender is: ' + scene : '') + '. "prompt" must show that place (classroom, bedroom, street...), never another place from older messages. Only an explicit "old photo" may show somewhere else.\n' +
+          'CLOTHES: the sender is normally dressed for that place, shirt down. Body details hidden under clothes (piercings, tattoos, etc.) stay hidden. Never lift or remove clothing unless the photo description explicitly asks.\n' +
           buildAspectRatioPromptInstruction(state.settings.defaultRatio) +
           '\nACTIVE CHARACTERS:\n' + roster +
           '\n\nReturn ONLY one valid JSON object: {"prompt":"framing, setting, lighting","aspect_ratio":"' + (state.settings.defaultRatio && state.settings.defaultRatio !== 'auto' && NOVEL_SIZES[state.settings.defaultRatio] ? state.settings.defaultRatio : '3:4|2:3|9:16|1:1|4:3|3:2|16:9') + '","pov":false,"nsfw":false,"cast":[{"name":"ExactName","form":"","pose":"","expression":"","outfit":"","x":0.5,"y":0.5}]}' },
-        { role: 'user', content: (recent ? 'Recent messages:\n' + recent + '\n\n' : '') + (from ? 'Sent by: ' + from + '\n' : '') + 'Photo: ' + desc },
+        { role: 'user', content: (recent ? 'Recent messages:\n' + recent + '\n\n' : '') + (from ? 'Sent by: ' + from + '\n' : '') + (target.text ? 'Caption: ' + String(target.text).slice(0, 200) + '\n' : '') + 'Photo: ' + desc },
       ]);
       const match = res.text.match(/\{[\s\S]*\}/);
       if (match) parsed = JSON.parse(match[0]);
@@ -9024,6 +9030,16 @@
     }
     const ownCharacters = state.characters;
     state.characters = [...borrowed, ...ownCharacters.filter(c => !borrowed.some(b => String(b.name).toLowerCase() === String(c.name).toLowerCase()))];
+    // Habillé : les détails cachés par les vêtements ne sont pas envoyés, sinon l'IA soulève l'habit pour les montrer.
+    const asked = [desc, ...(parsed.cast || []).flatMap(c => [c.outfit, c.pose, c.tags])].join(' ');
+    if (!/shirtless|topless|nude|naked|bare chest|shirt (lift|pulled|raised|open|off|up)|lifted shirt|open shirt|undress|swimsuit|swimming/i.test(asked)) {
+      const covered = tags => String(tags || '').split(',').filter(t => !/nipple|areola|navel piercing|pubic|genital|penis|testic|pussy|vagina|anus/i.test(t)).join(',');
+      state.characters = state.characters.map(c => ({ ...c, appearanceTags: covered(c.appearanceTags), outfitTags: covered(c.outfitTags),
+        forms: (Array.isArray(c.forms) ? c.forms : []).map(x => ({ ...x, positiveTags: covered(x.positiveTags), outfitTags: covered(x.outfitTags) })) }));
+      parsed.prompt = covered(parsed.prompt);
+      parsed.nsfw = false;
+      parsed.cast = (parsed.cast || []).map(c => ({ ...c, tags: covered(c.tags), undesired: [c.undesired, 'shirt lift, clothes lift, exposed chest, nipples'].filter(Boolean).join(', ') }));
+    }
     let built;
     try {
       built = buildNovelPayload(parsed);
@@ -9046,7 +9062,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.15.3',
+    version: '4.15.4',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
