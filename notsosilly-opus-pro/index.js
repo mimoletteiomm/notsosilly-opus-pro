@@ -5356,7 +5356,7 @@
       })
       .join('\n');
     // Les derniers messages de la discussion indiquent sous quelle forme est chacun en ce moment.
-    const recent = (getCtx()?.chat || []).slice(-12).map(m => m.name + ': ' + String(m.mes || '').slice(0, 600)).join('\n');
+    const recent = info.chatId === 'stp-free' ? '' : (getCtx()?.chat || []).slice(-12).map(m => m.name + ': ' + String(m.mes || '').slice(0, 600)).join('\n');
 
     // Sans proxy (ou s'il répond mal), la description sert directement de prompt.
     // Sans proxy, une version est choisie si son nom est écrit dans la description.
