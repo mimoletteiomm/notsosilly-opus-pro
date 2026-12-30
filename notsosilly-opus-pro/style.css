@@ -1517,3 +1517,118 @@
   min-height: 41px;
   font-size: 18px;
 }
+
+/* Éditeur du prompt système du modèle & historique des versions */
+.op4-rules-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.op4-badge-ref.is-edited {
+  background: rgba(207, 125, 97, 0.2);
+  border-color: rgba(207, 125, 97, 0.55);
+  color: #f3cbbd;
+}
+
+.op4-rules-preview {
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 1px solid #3a332d;
+  background: #141210;
+  color: #c8beb4;
+  font-size: 11px;
+  line-height: 1.45;
+  max-height: 82px;
+  overflow: hidden;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.op4-rules-sheet {
+  max-width: 680px;
+  width: min(96vw, 680px);
+}
+
+.op4-rules-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.op4-rules-count {
+  font-size: 11px;
+  color: #9e9389;
+  font-variant-numeric: tabular-nums;
+}
+
+.op4-rules-editor {
+  min-height: 42vh;
+  max-height: 55vh;
+  font-size: 12px;
+  line-height: 1.48;
+  resize: vertical;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.op4-rules-feedback {
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  border: 1px solid #3a332d;
+  background: #1c1815;
+  color: #e6dbd0;
+}
+
+.op4-rules-feedback.ok {
+  border-color: rgba(111, 189, 134, 0.45);
+  background: rgba(111, 189, 134, 0.12);
+  color: #b7ecc6;
+}
+
+.op4-rules-feedback.err {
+  border-color: rgba(217, 102, 102, 0.5);
+  background: rgba(217, 102, 102, 0.12);
+  color: #f4b6b6;
+}
+
+.op4-rules-history {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.op4-rules-hist-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 9px;
+  border-radius: 9px;
+  border: 1px solid #352e29;
+  background: #161311;
+}
+
+.op4-rules-hist-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.op4-rules-hist-date {
+  font-size: 11px;
+  font-weight: 600;
+  color: #e3d6ca;
+}
+
+.op4-rules-hist-prev {
+  font-size: 10.5px;
+  color: #9c9186;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+

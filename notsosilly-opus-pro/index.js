@@ -1296,6 +1296,10 @@
         backgroundStyleSuffix: s.backgroundStyleSuffix || 'no humans, scenery, detailed background',
         backgroundNegativeExtra: s.backgroundNegativeExtra || '1girl, 1boy, people, character, silhouette, crowd, text, watermark',
         customPromptRules: s.customPromptRules || '',
+        customPromptRulesUserEdited: false,
+        previousPromptRules: '',
+        previousPromptRulesAt: '',
+        promptRulesHistory: [],
       },
       characters: structuredClone(DEFAULT_SEED.characters || []),
       backgrounds: structuredClone(DEFAULT_SEED.backgrounds || []),
@@ -1311,6 +1315,9 @@
       const parsed = JSON.parse(raw);
       const savedSettings = parsed.settings || {};
       const mergedSettings = { ...base.settings, ...savedSettings };
+      if (!Array.isArray(mergedSettings.promptRulesHistory)) {
+        mergedSettings.promptRulesHistory = [];
+      }
       if (!savedSettings.ratioAutoMigrated) {
         if (!savedSettings.defaultRatio || savedSettings.defaultRatio === '2:3') {
           mergedSettings.defaultRatio = 'auto';
@@ -1318,11 +1325,17 @@
         mergedSettings.ratioAutoMigrated = true;
       }
       const curRules = String(mergedSettings.customPromptRules || '');
-      const isOldStockRules = !curRules.trim() || (
-        (curRules.startsWith('Follow these universal rules when generating NovelAI') || curRules.includes("BL (Boys' Love / yaoi) manhwa")) &&
-        !curRules.includes('NEVER PUT INANIMATE OBJECTS IN CAST')
+      const isOldStockRules = !savedSettings.customPromptRulesUserEdited && (
+        !curRules.trim() || (
+          (curRules.startsWith('Follow these universal rules when generating NovelAI') || curRules.includes("BL (Boys' Love / yaoi) manhwa")) &&
+          !curRules.includes('NEVER PUT INANIMATE OBJECTS IN CAST')
+        )
       );
       if (base.settings.customPromptRules && isOldStockRules) {
+        if (curRules.trim() && curRules !== base.settings.customPromptRules) {
+          mergedSettings.previousPromptRules = curRules;
+          mergedSettings.previousPromptRulesAt = formatFrDateTime(Date.now());
+        }
         mergedSettings.customPromptRules = base.settings.customPromptRules;
       }
       return {
@@ -6611,7 +6624,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.14.3 ===',
+        '=== Rapport Opus Pro 4.14.4 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -6858,6 +6871,18 @@
         '<label class="op4-field"><span>Clé API</span><input id="op4_proxy_key" type="password" class="op4-input op4-mono" placeholder="sk-..." value="' + esc(state.proxyKey) + '" /></label>' +
         '<label class="op4-field"><span>Modèle</span><input id="op4_proxy_model" class="op4-input op4-mono" placeholder="deepseek-chat / deepseek-v4.1-flash" value="' + esc(state.proxyModel) + '" /></label>' +
         '<button type="button" id="op4_test_proxy" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Enregistrer & tester</button>' +
+        '</div>' +
+        '<div class="op4-section">' +
+        '<div class="op4-rules-head">' +
+        '<div class="op4-section-title" style="margin:0;">Prompt du modèle (instructions)</div>' +
+        '<span class="op4-badge-ref ' + (isCustomPromptRulesModified() ? 'is-edited' : '') + '">' + (isCustomPromptRulesModified() ? 'Modifié' : 'Par défaut') + '</span>' +
+        '</div>' +
+        '<div class="op4-hint">Ce texte guide le modèle pour rédiger les prompts NovelAI (cadrage, expressions, tenues, objets hors champ, SFW/NSFW). Tu peux le lire, le modifier et revenir à une ancienne version à tout moment.</div>' +
+        '<div class="op4-rules-preview op4-mono">' + esc(String(s.customPromptRules || '').slice(0, 260)) + (String(s.customPromptRules || '').length > 260 ? '…' : '') + '</div>' +
+        '<div class="op4-grid2">' +
+        '<button type="button" id="op4_edit_rules" class="op4-btn op4-btn-primary">Voir / modifier le prompt</button>' +
+        '<button type="button" id="op4_revert_rules" class="op4-btn" ' + (!s.previousPromptRules ? 'disabled' : '') + '>↩ Ancienne version</button>' +
+        '</div>' +
         '</div>'
       ) : '') +
 
@@ -7275,6 +7300,294 @@
         renderPanel();
       }
     });
+
+    root.querySelector('#op4_edit_rules')?.addEventListener('click', () => {
+      openPromptRulesEditor();
+    });
+
+    root.querySelector('#op4_revert_rules')?.addEventListener('click', () => {
+      const res = revertPromptRulesToPrevious();
+      if (res.ok) {
+        addDiag('Proxy', 'info', 'Ancienne version du prompt modèle restaurée.');
+        setStatus('ok', 'Ancienne version du prompt restaurée !');
+      } else {
+        setStatus('info', res.reason || 'Aucune ancienne version disponible.');
+      }
+      renderPanel();
+    });
+  }
+
+  function isCustomPromptRulesModified() {
+    const cur = String(state.settings.customPromptRules || '').trim();
+    const def = String(DEFAULT_SEED.settings.customPromptRules || '').trim();
+    return Boolean(cur && cur !== def);
+  }
+
+  function pushPromptRulesHistorySnapshot(text) {
+    const clean = String(text || '').trim();
+    if (!clean) return;
+    const prevList = Array.isArray(state.settings.promptRulesHistory) ? state.settings.promptRulesHistory : [];
+    const deduped = prevList.filter(item => item && String(item.text || '').trim() !== clean);
+    const entry = {
+      id: 'pr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      savedAt: formatFrDateTime(Date.now()),
+      text: clean,
+    };
+    state.settings.promptRulesHistory = [entry, ...deduped].slice(0, 10);
+  }
+
+  function saveCustomPromptRules(nextText) {
+    const clean = String(nextText || '').trim();
+    if (!clean) return { ok: false, reason: 'Le prompt ne peut pas être vide.' };
+    const current = String(state.settings.customPromptRules || '').trim();
+    if (clean === current) return { ok: true, changed: false };
+    if (current) {
+      state.settings.previousPromptRules = current;
+      state.settings.previousPromptRulesAt = formatFrDateTime(Date.now());
+      pushPromptRulesHistorySnapshot(current);
+    }
+    state.settings.customPromptRules = clean;
+    state.settings.customPromptRulesUserEdited = clean !== String(DEFAULT_SEED.settings.customPromptRules || '').trim();
+    saveState();
+    return { ok: true, changed: true };
+  }
+
+  function revertPromptRulesToPrevious() {
+    const prev = String(state.settings.previousPromptRules || '').trim();
+    if (!prev) return { ok: false, reason: 'Aucune ancienne version disponible.' };
+    const current = String(state.settings.customPromptRules || '').trim();
+    if (current && current !== prev) {
+      pushPromptRulesHistorySnapshot(current);
+    }
+    state.settings.previousPromptRules = current;
+    state.settings.previousPromptRulesAt = formatFrDateTime(Date.now());
+    state.settings.customPromptRules = prev;
+    state.settings.customPromptRulesUserEdited = prev !== String(DEFAULT_SEED.settings.customPromptRules || '').trim();
+    saveState();
+    return { ok: true };
+  }
+
+  function restorePromptRulesFromHistory(historyId) {
+    const list = Array.isArray(state.settings.promptRulesHistory) ? state.settings.promptRulesHistory : [];
+    const found = list.find(item => item && item.id === historyId);
+    if (!found || !String(found.text || '').trim()) return { ok: false, reason: 'Version introuvable.' };
+    return saveCustomPromptRules(found.text);
+  }
+
+  function resetPromptRulesToDefault() {
+    const def = String(DEFAULT_SEED.settings.customPromptRules || '').trim();
+    if (!def) return { ok: false, reason: 'Version par défaut introuvable.' };
+    const current = String(state.settings.customPromptRules || '').trim();
+    if (current && current !== def) {
+      state.settings.previousPromptRules = current;
+      state.settings.previousPromptRulesAt = formatFrDateTime(Date.now());
+      pushPromptRulesHistorySnapshot(current);
+    }
+    state.settings.customPromptRules = def;
+    state.settings.customPromptRulesUserEdited = false;
+    saveState();
+    return { ok: true, changed: current !== def };
+  }
+
+  function openPromptRulesEditor() {
+    document.querySelectorAll('.op4-modal').forEach(m => m.remove());
+    const modal = document.createElement('div');
+    modal.className = 'op4-modal';
+
+    const sheet = document.createElement('div');
+    sheet.className = 'op4-modal-sheet op4-rules-sheet';
+
+    const head = document.createElement('div');
+    head.className = 'op4-modal-head';
+    head.innerHTML = '<h3>Prompt du modèle</h3>';
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'op4-close';
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', () => modal.remove());
+    head.appendChild(closeBtn);
+
+    const body = document.createElement('div');
+    body.className = 'op4-modal-body';
+
+    const hint = document.createElement('div');
+    hint.className = 'op4-hint';
+    hint.textContent = 'Instructions envoyées au modèle de prompt (en anglais de préférence pour NovelAI). Chaque sauvegarde garde automatiquement l’ancienne version.';
+
+    const metaRow = document.createElement('div');
+    metaRow.className = 'op4-rules-meta';
+    const badgeEl = document.createElement('span');
+    badgeEl.className = 'op4-badge-ref';
+    const countEl = document.createElement('span');
+    countEl.className = 'op4-rules-count';
+    metaRow.appendChild(badgeEl);
+    metaRow.appendChild(countEl);
+
+    const ta = document.createElement('textarea');
+    ta.className = 'op4-textarea op4-mono op4-rules-editor';
+    ta.value = String(state.settings.customPromptRules || '');
+
+    const feedback = document.createElement('div');
+    feedback.className = 'op4-rules-feedback';
+    feedback.style.display = 'none';
+
+    const showFeedback = (kind, msg) => {
+      feedback.className = 'op4-rules-feedback ' + (kind || 'info');
+      feedback.textContent = msg;
+      feedback.style.display = '';
+    };
+
+    const btnRow = document.createElement('div');
+    btnRow.className = 'op4-grid2';
+    const revertBtn = document.createElement('button');
+    revertBtn.type = 'button';
+    revertBtn.className = 'op4-btn';
+    revertBtn.textContent = '↩ Ancienne version';
+    const defaultBtn = document.createElement('button');
+    defaultBtn.type = 'button';
+    defaultBtn.className = 'op4-btn op4-btn-quiet';
+    defaultBtn.textContent = '↺ Par défaut';
+    btnRow.appendChild(revertBtn);
+    btnRow.appendChild(defaultBtn);
+
+    const histWrap = document.createElement('div');
+    histWrap.className = 'op4-rules-history';
+
+    const syncMeta = () => {
+      const txt = ta.value.trim();
+      const def = String(DEFAULT_SEED.settings.customPromptRules || '').trim();
+      const modified = Boolean(txt && txt !== def);
+      badgeEl.textContent = modified ? 'Modifié' : 'Par défaut';
+      badgeEl.classList.toggle('is-edited', modified);
+      countEl.textContent = txt.length + ' car.';
+      revertBtn.disabled = !String(state.settings.previousPromptRules || '').trim();
+      defaultBtn.disabled = txt === def;
+    };
+
+    const renderHistory = () => {
+      const list = Array.isArray(state.settings.promptRulesHistory) ? state.settings.promptRulesHistory : [];
+      histWrap.innerHTML = '';
+      if (!list.length) return;
+      const title = document.createElement('div');
+      title.className = 'op4-section-title';
+      title.style.marginTop = '8px';
+      title.textContent = 'Historique des versions (' + list.length + ')';
+      histWrap.appendChild(title);
+
+      list.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'op4-rules-hist-row';
+        const info = document.createElement('div');
+        info.className = 'op4-rules-hist-info';
+        const dt = document.createElement('div');
+        dt.className = 'op4-rules-hist-date';
+        dt.textContent = (item.savedAt || 'Version précédente') + ' · ' + String(item.text || '').length + ' car.';
+        const prevLine = document.createElement('div');
+        prevLine.className = 'op4-rules-hist-prev op4-mono';
+        prevLine.textContent = String(item.text || '').replace(/\s+/g, ' ').slice(0, 90) + '…';
+        info.appendChild(dt);
+        info.appendChild(prevLine);
+
+        const restoreBtn = document.createElement('button');
+        restoreBtn.type = 'button';
+        restoreBtn.className = 'op4-btn op4-btn-sm';
+        restoreBtn.textContent = 'Restaurer';
+        restoreBtn.addEventListener('click', () => {
+          const res = restorePromptRulesFromHistory(item.id);
+          if (res.ok) {
+            ta.value = String(state.settings.customPromptRules || '');
+            addDiag('Proxy', 'info', 'Version archivée du prompt modèle restaurée.');
+            showFeedback('ok', 'Version restaurée !');
+            syncMeta();
+            renderHistory();
+            renderPanel();
+          } else {
+            showFeedback('err', res.reason || 'Impossible de restaurer.');
+          }
+        });
+
+        row.appendChild(info);
+        row.appendChild(restoreBtn);
+        histWrap.appendChild(row);
+      });
+    };
+
+    ta.addEventListener('input', syncMeta);
+
+    revertBtn.addEventListener('click', () => {
+      const res = revertPromptRulesToPrevious();
+      if (res.ok) {
+        ta.value = String(state.settings.customPromptRules || '');
+        addDiag('Proxy', 'info', 'Ancienne version du prompt modèle restaurée.');
+        showFeedback('ok', 'Ancienne version restaurée (la version remplacée reste dans l’historique).');
+        syncMeta();
+        renderHistory();
+        renderPanel();
+      } else {
+        showFeedback('info', res.reason || 'Aucune ancienne version disponible.');
+      }
+    });
+
+    defaultBtn.addEventListener('click', () => {
+      const res = resetPromptRulesToDefault();
+      if (res.ok) {
+        ta.value = String(state.settings.customPromptRules || '');
+        addDiag('Proxy', 'info', 'Prompt modèle réinitialisé à la version par défaut.');
+        showFeedback('ok', 'Version par défaut restaurée (ton ancienne version est sauvegardée).');
+        syncMeta();
+        renderHistory();
+        renderPanel();
+      }
+    });
+
+    body.appendChild(hint);
+    body.appendChild(metaRow);
+    body.appendChild(ta);
+    body.appendChild(feedback);
+    body.appendChild(btnRow);
+    body.appendChild(histWrap);
+
+    const foot = document.createElement('div');
+    foot.className = 'op4-modal-foot';
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'op4-btn op4-btn-quiet';
+    cancelBtn.textContent = 'Fermer';
+    cancelBtn.addEventListener('click', () => modal.remove());
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'op4-btn op4-btn-primary';
+    saveBtn.textContent = 'Enregistrer';
+    saveBtn.addEventListener('click', () => {
+      const res = saveCustomPromptRules(ta.value);
+      if (!res.ok) {
+        showFeedback('err', res.reason || 'Erreur de sauvegarde.');
+        return;
+      }
+      if (res.changed) {
+        addDiag('Proxy', 'ok', 'Prompt modèle modifié et sauvegardé.');
+        showFeedback('ok', 'Prompt enregistré ! L’ancienne version est sauvegardée.');
+      } else {
+        showFeedback('info', 'Aucune modification détectée.');
+      }
+      syncMeta();
+      renderHistory();
+      renderPanel();
+    });
+    foot.appendChild(cancelBtn);
+    foot.appendChild(saveBtn);
+
+    sheet.appendChild(head);
+    sheet.appendChild(body);
+    sheet.appendChild(foot);
+    modal.appendChild(sheet);
+    modal.addEventListener('click', (ev) => {
+      if (ev.target === modal) modal.remove();
+    });
+
+    syncMeta();
+    renderHistory();
+    document.body.appendChild(modal);
   }
 
   // -------------------------------------------------------------------------
@@ -7730,7 +8043,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.14.3',
+    version: '4.14.4',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
@@ -7762,6 +8075,12 @@
     clonePromptSnapshot,
     getOriginalPromptSnapshot,
     isPromptModifiedFromOriginal,
+    saveCustomPromptRules,
+    revertPromptRulesToPrevious,
+    restorePromptRulesFromHistory,
+    resetPromptRulesToDefault,
+    isCustomPromptRulesModified,
+    openPromptRulesEditor,
     generateBackground,
     analyzeAndMaybeUpdateBackground,
     analyzeCharacterSheetDeep,
