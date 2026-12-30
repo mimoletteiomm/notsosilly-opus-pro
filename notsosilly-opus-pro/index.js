@@ -902,6 +902,7 @@
   }
 
   function resolvePersonaAvatarUrl(ctx) {
+    if (stPersonas?.user_avatar) return '/thumbnail?type=persona&file=' + encodeURIComponent(stPersonas.user_avatar);
     // 1. SillyTavern explicit persona avatar filename (most reliable — never points to a bot!)
     const candidates = [
       ctx?.powerUserSettings?.persona_selected,
@@ -1119,7 +1120,7 @@
     const curBot = getCurrentBotContext();
     return state.characters.filter(c => {
       if (c.role !== 'npc') return true;
-      if (!c.botKey || !curBot.isInChat) return true;
+      if (!curBot.isInChat) return true;
       return c.botKey === curBot.botKey;
     });
   }
@@ -1185,7 +1186,7 @@
       ''
     ).trim();
     const personaAvatarUrl = resolvePersonaAvatarUrl(ctx);
-    const nextUserKey = 'user::' + slugKey(personaName || 'user');
+    const nextUserKey = personaProfileKey(personaName);
 
     let userChar = state.characters.find(c => c.role === 'user');
     if (!userChar) {
@@ -1314,9 +1315,14 @@
     const botDesc = [card?.description, card?.personality].filter(Boolean).join('\n\n').trim();
     const botAvatarUrl = resolveBotAvatarUrl(ctx, card);
 
-    if (botName) {
+    if (botName && curBotCtx.isInChat) {
       const nextBotKey = (curBotCtx.isInChat && curBotCtx.botKey) ? curBotCtx.botKey : ('bot::' + slugKey(botName));
-      const legacyBotKey = 'bot::' + slugKey(botName);
+      // Ancienne clé par nom : seulement si aucune fiche liée à une carte ne porte déjà ce nom,
+      // sinon un nouveau bot homonyme héritait de la fiche d'un autre.
+      const nameKey = 'bot::' + slugKey(botName);
+      const nameTaken = Object.entries(profiles).some(([k, p]) =>
+        p?.role === 'bot' && k !== nameKey && k !== nextBotKey && slugKey(p.name) === slugKey(botName));
+      const legacyBotKey = nameTaken ? nextBotKey : nameKey;
       let botChar = state.characters.find(c => c.role === 'bot');
       if (!botChar) {
         const savedBot = profiles[nextBotKey] || profiles[legacyBotKey];
@@ -4557,7 +4563,10 @@
     const s = state.settings;
     const activeChars = getActiveCharactersForCurrentBot();
     const userChar = activeChars.find(c => c.role === 'user');
-    const botChar = activeChars.find(c => c.role === 'bot');
+    const botChar = getCurrentBotContext().isInChat ? activeChars.find(c => c.role === 'bot') : null;
+    const orphanNpcs = getCurrentBotContext().isInChat ? state.characters.filter(c => c.role === 'npc' && !c.botKey) : [];
+    const personas = listPersonas();
+    const personaId = getCurrentPersonaId();
     const npcs = activeChars.filter(c => c.role === 'npc');
     const refLabel = s.referenceMode === 'multi_precise' ? 'Réf. images' : '0 Anlas';
     const errCount = diagLogs.filter(l => l.level === 'err').length;
@@ -4700,12 +4709,27 @@
         '<div class="op4-section-head"><span class="op4-section-title">Personnages</span><button type="button" id="op4_sync_st" class="op4-btn op4-btn-sm op4-btn-quiet">Synchroniser</button></div>' +
         '<div class="op4-hint">Ouvre une fiche pour adapter son prompt positif, ses vêtements par défaut ou son négatif.</div>' +
         '<div class="op4-section-label">Mon Persona</div>' +
+        (personas.length > 1
+          ? '<div class="op4-persona-nav">' +
+            '<button type="button" class="op4-mini-btn" data-persona-step="-1" title="Persona précédente">‹</button>' +
+            '<select id="op4_persona_select" class="op4-select">' +
+            personas.map(p => '<option value="' + esc(p.id) + '" ' + (p.id === personaId ? 'selected' : '') + '>' + esc(p.name) + '</option>').join('') +
+            '</select>' +
+            '<button type="button" class="op4-mini-btn" data-persona-step="1" title="Persona suivante">›</button>' +
+            '</div>'
+          : '') +
         '<div class="op4-char-list">' + renderCharCard(userChar) + '</div>' +
         '<div class="op4-section-label">Bot actif</div>' +
         '<div class="op4-char-list">' + (botChar ? renderCharCard(botChar) : '<div class="op4-hint">Ouvre un chat pour détecter le bot.</div>') + '</div>' +
         '<div class="op4-section-label">Autres personnages (' + npcs.length + ')</div>' +
         '<div class="op4-char-list">' + (npcs.length ? npcs.map(renderCharCard).join('') : '<div class="op4-hint">Aucun NPC enregistré pour le moment.</div>') + '</div>' +
         '<button type="button" id="op4_add_npc" class="op4-btn op4-btn-primary op4-btn-full">+ Ajouter un personnage</button>' +
+        (orphanNpcs.length
+          ? '<div class="op4-section-label">Fiches sans bot (' + orphanNpcs.length + ')</div>' +
+            '<div class="op4-hint">Elles ne sont plus utilisées automatiquement. Rattache celles qui appartiennent à ce bot.</div>' +
+            '<div class="op4-char-list">' + orphanNpcs.map(c => renderCharCard(c) +
+              '<button type="button" class="op4-mini-btn" data-attach-npc="' + esc(c.id) + '">Ajouter à ce bot</button>').join('') + '</div>'
+          : '') +
         '</div>'
       ) : '') +
 
@@ -4923,6 +4947,7 @@
       btn.onclick = () => {
         activeTab = btn.getAttribute('data-tab');
         uiStatus = null;
+        if (activeTab === 'chars') syncBotAndPersona();
         if (activeTab === 'diag') refreshGalleryStats().then(() => renderPanel());
         if (activeTab === 'gallery') galleryGetAllImages().then(() => renderPanel());
         if (activeTab === 'chars') loadAllCharRefsToCache().then(() => renderPanel());
@@ -5007,6 +5032,25 @@
       addDiag('Avatar', u?.avatarUrl ? 'ok' : 'info', 'Persona ' + (u?.name || '?') + ' — avatar: ' + (u?.avatarUrl || 'non trouvé'));
       addDiag('Avatar', b?.avatarUrl ? 'ok' : 'info', 'Bot ' + (b?.name || '?') + ' — avatar: ' + (b?.avatarUrl || 'non trouvé'));
       setStatus('ok', 'Synchronisé : ' + (res.personaName || 'Persona') + ' & ' + (res.botName || 'aucun bot actif') + '.');
+    });
+    root.querySelector('#op4_persona_select')?.addEventListener('change', (ev) => switchPersona(ev.target.value));
+    root.querySelectorAll('[data-persona-step]').forEach(btn => {
+      btn.onclick = () => {
+        const all = listPersonas();
+        const at = all.findIndex(p => p.id === getCurrentPersonaId());
+        const next = all[(at + Number(btn.getAttribute('data-persona-step')) + all.length) % all.length];
+        if (next) switchPersona(next.id);
+      };
+    });
+    root.querySelectorAll('[data-attach-npc]').forEach(btn => {
+      btn.onclick = () => {
+        const npc = state.characters.find(c => c.id === btn.getAttribute('data-attach-npc'));
+        const bot = getCurrentBotContext();
+        if (!npc || !bot.isInChat) return;
+        npc.botKey = bot.botKey;
+        saveState();
+        renderPanel();
+      };
     });
     root.querySelector('#op4_add_npc')?.addEventListener('click', () => openCharacterEditor(null));
     root.querySelectorAll('[data-open-char]').forEach(btn => {
@@ -5197,6 +5241,60 @@
   // -------------------------------------------------------------------------
   // 9. BOOTSTRAP & ÉVÉNEMENTS SILLYTAVERN
   // -------------------------------------------------------------------------
+  function hasUserSpokenBefore(chat, mesId) {
+    return Array.isArray(chat) && chat.slice(0, Number(mesId) + 1).some(m => m?.is_user);
+  }
+
+  // Module personas de SillyTavern (liste, persona active, changement de persona)
+  let stPersonas = null;
+  async function loadPersonasModule() {
+    try {
+      stPersonas = await import('/scripts/personas.js');
+    } catch (e) {
+      addDiag('Persona', 'info', 'Module personas indisponible : ' + (e?.message || e));
+    }
+  }
+
+  function listPersonas() {
+    const map = getCtx()?.powerUserSettings?.personas || {};
+    return Object.entries(map)
+      .map(([id, name]) => ({ id, name: String(name || id) }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  }
+
+  function getCurrentPersonaId() {
+    if (stPersonas?.user_avatar) return stPersonas.user_avatar;
+    const name = String(getCtx()?.name1 || '');
+    return listPersonas().find(p => p.name === name)?.id || '';
+  }
+
+  // Deux personas portant le même nom gardent chacune leur fiche.
+  function personaProfileKey(name) {
+    const base = 'user::' + slugKey(name || 'user');
+    const id = getCurrentPersonaId();
+    const twins = listPersonas().filter(p => slugKey(p.name) === slugKey(name)).length;
+    return twins > 1 && id ? base + '__' + slugKey(id) : base;
+  }
+
+  async function switchPersona(id) {
+    if (!id || id === getCurrentPersonaId()) return;
+    if (!stPersonas?.setUserAvatar) await loadPersonasModule();
+    if (!stPersonas?.setUserAvatar) {
+      setStatus('err', 'Impossible de changer de persona avec cette version de SillyTavern.');
+      return;
+    }
+    try {
+      await stPersonas.setUserAvatar(id, { toastPersonaNameChange: false });
+      syncBotAndPersona();
+      uiStatus = null;
+      await loadAllCharRefsToCache();
+      renderPanel();
+    } catch (e) {
+      addDiag('Persona', 'err', e?.message || String(e));
+      setStatus('err', 'Changement de persona impossible : ' + (e?.message || e));
+    }
+  }
+
   function hookSillyTavern() {
     syncBotAndPersona();
     restoreChatBackground().catch(() => {});
@@ -5242,6 +5340,14 @@
       });
     }
 
+    loadPersonasModule().then(() => { syncBotAndPersona(); renderPanel(); });
+    if (ctx.event_types.PERSONA_CHANGED) {
+      ctx.eventSource.on(ctx.event_types.PERSONA_CHANGED, () => {
+        syncBotAndPersona();
+        renderPanel();
+      });
+    }
+
     if (ctx.event_types.CHARACTER_SELECTED) {
       ctx.eventSource.on(ctx.event_types.CHARACTER_SELECTED, () => {
         setTimeout(() => restoreChatBackground().catch(() => {}), 100);
@@ -5278,6 +5384,12 @@
               renderInlineImageCardFromRecord(existingSaved, holder);
             }
           }
+          return;
+        }
+
+        // Salutation : rien n'est généré tant que je n'ai pas envoyé mon premier message.
+        if (!hasUserSpokenBefore(ctx.chat, mesId)) {
+          msgEl?.querySelectorAll('img[data-iig-instruction], img[src="[IMG:GEN]"]').forEach(im => im.remove());
           return;
         }
 
@@ -5401,7 +5513,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.9.2',
+    version: '4.10.0',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,

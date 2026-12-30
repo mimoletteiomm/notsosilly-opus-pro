@@ -1319,3 +1319,21 @@
   padding: 0 7px;
   text-align: center;
 }
+
+.op4-persona-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.op4-persona-nav .op4-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.op4-persona-nav .op4-mini-btn {
+  min-width: 40px;
+  min-height: 41px;
+  font-size: 18px;
+}
