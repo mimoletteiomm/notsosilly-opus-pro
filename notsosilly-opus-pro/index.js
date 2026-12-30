@@ -1127,9 +1127,62 @@
     return '';
   }
 
+  // Le mode fanfiction se règle bot par bot.
+  function isFanficMode() {
+    const bot = getCurrentBotContext();
+    return Boolean(bot.isInChat && state.fanficBots?.[bot.botKey]);
+  }
+
+  // En fanfiction, les personnages de l'histoire obtiennent une fiche propre à ce bot.
+  function addFanficSheets(list) {
+    const bot = getCurrentBotContext();
+    if (!isFanficMode() || !Array.isArray(list)) return 0;
+    let added = 0;
+    const text = v => String(v || '').trim();
+    for (const item of list.slice(0, 6)) {
+      const name = text(item?.name);
+      if (!name || findCharacterByName(name)) continue;
+      const origin = ['known_anime_game', 'live_action'].includes(item.origin) ? item.origin : 'oc';
+      state.characters.push({
+        id: 'npc-' + Date.now() + '-' + added,
+        role: 'npc',
+        botKey: bot.botKey,
+        name,
+        aliases: text(item.aliases) || name,
+        origin,
+        series: text(item.series),
+        canonicalTag: origin === 'known_anime_game' ? text(item.canonicalTag) : '',
+        genderTag: text(item.genderTag) || '1boy',
+        appearanceTags: text(item.appearanceTags),
+        defaultHairstyle: text(item.hairstyle),
+        outfitTags: text(item.outfitTags),
+        extraNegatives: '',
+        hairColorGroup: '',
+        skinColorTag: '',
+        customX: null,
+        preciseRefEnabled: false,
+        preciseRefStrength: 0.85,
+        preciseRefFidelity: 0.85,
+        preciseRefDataUrl: '',
+        alwaysSend: false,
+        sourceDesc: '',
+        forms: [],
+      });
+      added++;
+    }
+    if (added) {
+      saveState();
+      renderPanel();
+      addDiag('Fanfiction', 'ok', added + ' fiche(s) de personnage créée(s).');
+    }
+    return added;
+  }
+
   function getActiveCharactersForCurrentBot() {
     const curBot = getCurrentBotContext();
+    const fanfic = isFanficMode();
     return state.characters.filter(c => {
+      if (fanfic && c.role !== 'npc') return false;
       if (c.role !== 'npc') return true;
       if (!curBot.isInChat) return true;
       return c.botKey === curBot.botKey;
@@ -1658,7 +1711,7 @@
       }
     } else {
       const lower = rawPrompt.toLowerCase();
-      for (const sheet of state.characters) {
+      for (const sheet of (isFanficMode() ? getActiveCharactersForCurrentBot() : state.characters)) {
         if (isPov && sheet.role === 'user') continue;
         const names = [sheet.name, ...splitTags(sheet.aliases)].map(n => n.toLowerCase()).filter(Boolean);
         const mentioned = names.some(n => new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(lower));
@@ -4317,7 +4370,7 @@
       const limit = i >= recent.length - 4 ? 750 : 380;
       return (m.is_user ? 'User' : (m.name || 'Bot')) + ': ' + String(m.mes || '').replace(/<img[^>]*>/gi, '').slice(0, limit);
     }).join('\n---\n');
-    const cleanLatest = String(latestText || '').replace(/<img[^>]*>/gi, '').slice(0, 3500);
+    const cleanLatest = String(latestText || '').replace(/<img[^>]*>/gi, '').slice(0, isFanficMode() ? 12000 : 3500);
     const parts = [];
     if (history) parts.push('[HISTORIQUE DU RP (12 DERNIERS MESSAGES) — SUIS LES VÊTEMENTS, DÉSHABILLAGES, COIFFURES ET LIEUX]\n' + history);
     parts.push('[DERNIER MESSAGE À ILLUSTRER]\n' + cleanLatest);
@@ -4374,6 +4427,16 @@
       botSavedBgsCache = curBotBgs;
       const savedLocNames = curBotBgs.slice(0, 15).map(b => '"' + String(b.meta?.name || 'Décor') + '"').join(', ');
 
+      const fanfic = isFanficMode();
+      const fanficRules = fanfic
+        ? '\n\nFANFICTION MODE:\n' +
+          '- The chat is a story written by a narrator bot. The user messages are writing requests, and the user and the bot are NOT characters: never put them in "cast".\n' +
+          '- Illustrate the single most striking visual moment of the latest message. "cast" holds only the characters visible in that moment (4 at most), main or secondary.\n' +
+          '- Use the EXACT name from ACTIVE CHARACTERS when a character already has a sheet.\n' +
+          '- For every character in "cast" who has no sheet yet, add an entry to "new_characters". Base it on the story, and for characters from a known work on their canonical design and Danbooru tag. appearanceTags describes the body only (hair, eyes, skin, build, apparent age): no clothes, no expression.\n' +
+          '- Add to the JSON object: "new_characters":[{"name":"","origin":"known_anime_game|live_action|oc","series":"","canonicalTag":"","genderTag":"1boy","appearanceTags":"","hairstyle":"","outfitTags":""}]'
+        : '';
+
       const systemPrompt =
         (state.settings.customPromptRules || '') +
         '\n\nCRITICAL CONTINUITY & VERSION/TRANSFORMATION CHECK (READ ALL 12 RECENT MESSAGES CAREFULLY):\n' +
@@ -4387,7 +4450,7 @@
         '- If a character has "refSections" listed, choose the best section name for "ref_section" (or "" if unsure / "none" if text-only is better).\n' +
         '- Check if the location, time of day, or weather changed vs. current background ("' + (lastBgPreview?.botKey === curBotCtx.botKey ? (lastBgPreview?.name || 'none yet') : 'none yet') + '")' +
         (savedLocNames ? ' — SAVED LOCATIONS FOR THIS BOT: [' + savedLocNames + '] (if returning to one of them with same time/weather, put its exact name in "bg_reuse"; otherwise fill "bg_name" and "bg_prompt")' : '; if changed, fill "bg_name" and "bg_prompt"') + '.\n' +
-        '\nACTIVE CHARACTERS:\n' + roster +
+        '\nACTIVE CHARACTERS:\n' + roster + fanficRules +
         '\n\nReturn ONLY one valid JSON object (no markdown fences):\n' +
         '{"prompt":"framing, camera angle, setting, lighting, weather, manhwa BL atmosphere & shared FX","aspect_ratio":"2:3","pov":false,"nsfw":false,"close_contact":false,"cast":[{"name":"ExactName","form":"","x":0.32,"y":0.5,"pose":"exact pose, hand/arm actions, gaze","expression":"exact expression + manpu symbols (anger vein, sweatdrop, blush, trembling...)","outfit":"exact current outfit worn right now","outfit_changed":true,"hair":"","hair_changed":false,"undressed":false,"ref_section":"","undesired":"character-specific negatives (removed old clothes if changed)"}],"bg_reuse":"","bg_name":"","bg_prompt":""}';
 
@@ -4405,6 +4468,7 @@
       }
       const parsed = JSON.parse(match[0]);
 
+      if (fanfic) addFanficSheets(parsed.new_characters);
       loader.setPhase('Génération NovelAI…', 'Envoi de la composition et des fiches personnages');
       setPanelBusyPhase('Génération NovelAI…');
       const built = buildNovelPayload(parsed);
@@ -4624,7 +4688,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.11.2 ===',
+        '=== Rapport Opus Pro 4.12.0 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -4658,7 +4722,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.11.2</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.12.0</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -4695,6 +4759,8 @@
         '<option value="multi_precise" ' + (s.referenceMode === 'multi_precise' ? 'selected' : '') + '>Images de référence (+5 Anlas / réf.)</option>' +
         '</select></label>' +
         '<label class="op4-check"><input type="checkbox" id="op4_auto_illus" ' + (state.autoIllustrate ? 'checked' : '') + ' /><span>Illustrer chaque nouvelle réponse</span></label>' +
+        '<label class="op4-check"><input type="checkbox" id="op4_fanfic" ' + (isFanficMode() ? 'checked' : '') + (getCurrentBotContext().isInChat ? '' : ' disabled') + ' /><span>Mode fanfiction (pour ce bot)</span></label>' +
+        '<div class="op4-hint">Ignore ta persona et le bot narrateur, et crée tout seul les fiches des personnages de l’histoire. Nécessite le Proxy.</div>' +
         '<label class="op4-check"><input type="checkbox" id="op4_auto_npc" ' + (s.autoDetectNpc ? 'checked' : '') + ' /><span>Proposer de créer les nouveaux NPC</span></label>' +
         '<button type="button" id="op4_save_gen" class="op4-btn op4-btn-full">Enregistrer</button>' +
         '</div>'
@@ -4741,7 +4807,7 @@
           : '') +
         '<div class="op4-char-list">' + renderCharCard(userChar) + '</div>' +
         '<div class="op4-section-label">Bot actif</div>' +
-        '<div class="op4-char-list">' + (botChar ? renderCharCard(botChar) : '<div class="op4-hint">Ouvre un chat pour détecter le bot.</div>') + '</div>' +
+        '<div class="op4-char-list">' + (botChar ? renderCharCard(botChar) : '<div class="op4-hint">' + (isFanficMode() ? 'Mode fanfiction : le bot narrateur et ta persona ne sont pas dessinés.' : 'Ouvre un chat pour détecter le bot.') + '</div>') + '</div>' +
         '<div class="op4-section-label">Autres personnages (' + npcs.length + ')</div>' +
         '<div class="op4-char-list">' + (npcs.length ? npcs.map(renderCharCard).join('') : '<div class="op4-hint">Aucun NPC enregistré pour le moment.</div>') + '</div>' +
         '<button type="button" id="op4_add_npc" class="op4-btn op4-btn-primary op4-btn-full">+ Ajouter un personnage</button>' +
@@ -5057,6 +5123,15 @@
       addDiag('Avatar', u?.avatarUrl ? 'ok' : 'info', 'Persona ' + (u?.name || '?') + ' — avatar: ' + (u?.avatarUrl || 'non trouvé'));
       addDiag('Avatar', b?.avatarUrl ? 'ok' : 'info', 'Bot ' + (b?.name || '?') + ' — avatar: ' + (b?.avatarUrl || 'non trouvé'));
       setStatus('ok', 'Synchronisé : ' + (res.personaName || 'Persona') + ' & ' + (res.botName || 'aucun bot actif') + '.');
+    });
+    root.querySelector('#op4_fanfic')?.addEventListener('change', (ev) => {
+      const bot = getCurrentBotContext();
+      if (!bot.isInChat) return;
+      state.fanficBots = state.fanficBots || {};
+      if (ev.target.checked) state.fanficBots[bot.botKey] = true;
+      else delete state.fanficBots[bot.botKey];
+      saveState();
+      renderPanel();
     });
     root.querySelector('#op4_persona_select')?.addEventListener('change', (ev) => switchPersona(ev.target.value));
     root.querySelectorAll('[data-persona-step]').forEach(btn => {
@@ -5460,7 +5535,7 @@
           return;
         }
 
-        if (state.settings.autoDetectNpc) {
+        if (state.settings.autoDetectNpc && !isFanficMode()) {
           const unknowns = detectUnknownNpcs(msg);
           if (unknowns.length > 0 && !document.querySelector('.op4-modal')) {
             openCharacterEditor(null, unknowns[0]);
@@ -5594,7 +5669,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.11.2',
+    version: '4.12.0',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
