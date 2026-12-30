@@ -1373,6 +1373,8 @@
         avatarArtistPrefix: s.avatarArtistPrefix || s.positivePrefix || '0.85::artist:angrymiloras::, very aesthetic, masterpiece, no text',
         avatarProfilePrefix: s.avatarProfilePrefix || 'solo, upper body, waist up, portrait, centered, looking at viewer, detailed face, detailed eyes',
         avatarProfileNegative: s.avatarProfileNegative || 'full body, lower body, legs, feet, shoes, wide shot, distant view, multiple people, 2boys, 2girls, cropped head, out of frame head, text, watermark',
+        fanficBgMode: 'last',
+        fanficAutoCreateSheets: true,
         customPromptRules: s.customPromptRules || '',
         customPromptRulesUserEdited: false,
         previousPromptRules: '',
@@ -1488,7 +1490,7 @@
   // En fanfiction, les personnages de l'histoire obtiennent une fiche propre à ce bot.
   function addFanficSheets(list) {
     const bot = getCurrentBotContext();
-    if (!isFanficMode() || !Array.isArray(list)) return 0;
+    if (!isFanficMode() || state.settings.fanficAutoCreateSheets === false || !Array.isArray(list)) return 0;
     let added = 0;
     const text = v => String(v || '').trim();
     for (const item of list.slice(0, 6)) {
@@ -3386,7 +3388,7 @@
 
     const nowTs = Date.now();
     const targetName = String(opts.targetName || '').trim() || 'Profil';
-    const targetType = opts.targetType === 'bot' ? 'bot' : 'persona';
+    const targetType = opts.targetType === 'bot' ? 'bot' : opts.targetType === 'npc' ? 'npc' : 'persona';
     const meta = {
       id: 'av_' + nowTs + '_' + Math.random().toString(36).slice(2, 6),
       kind: 'avatar',
@@ -3601,8 +3603,123 @@
     return createdAvatar;
   }
 
+  async function makeCompactAvatarThumbDataUrl(dataUrl, maxSize = 256, quality = 0.84) {
+    const src = String(dataUrl || '');
+    if (!src.startsWith('data:image/')) return src;
+    try {
+      if (typeof Image !== 'function' || typeof document?.createElement !== 'function') return src;
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Image load failed'));
+        el.src = src;
+      });
+      const w = img.naturalWidth || img.width || maxSize;
+      const h = img.naturalHeight || img.height || maxSize;
+      if (!w || !h) return src;
+      const scale = Math.min(1, maxSize / Math.max(w, h));
+      const tw = Math.max(1, Math.round(w * scale));
+      const th = Math.max(1, Math.round(h * scale));
+      const canvas = document.createElement('canvas');
+      if (!canvas || typeof canvas.getContext !== 'function') return src;
+      canvas.width = tw;
+      canvas.height = th;
+      const ctx2d = canvas.getContext('2d');
+      if (!ctx2d) return src;
+      ctx2d.drawImage(img, 0, 0, tw, th);
+      const compact = canvas.toDataURL('image/jpeg', quality);
+      return (compact && compact.length < src.length) ? compact : src;
+    } catch (_) {
+      return src;
+    }
+  }
+
+  function listFanficChars() {
+    const curBot = getCurrentBotContext();
+    return (Array.isArray(state.characters) ? state.characters : [])
+      .filter(c => c && c.role === 'npc' && (!curBot.isInChat || c.botKey === curBot.botKey))
+      .map(c => ({
+        id: c.id,
+        name: c.name || 'Personnage',
+        avatarUrl: c.avatarUrl || '',
+        origin: c.origin || 'oc',
+        botKey: c.botKey || '',
+      }));
+  }
+
+  async function applyAvatarToExistingNpc(npcId, dataUrl) {
+    if (!npcId) throw new Error('Choisis un personnage de l’histoire.');
+    const ch = state.characters.find(c => c && c.role === 'npc' && c.id === npcId);
+    if (!ch) throw new Error('Fiche du personnage introuvable.');
+    const compact = await makeCompactAvatarThumbDataUrl(dataUrl, 256, 0.84);
+    ch.avatarUrl = compact;
+    saveState();
+    renderPanel();
+    addDiag('Profil', 'ok', 'Photo de profil mise à jour pour : ' + (ch.name || npcId));
+    return ch.id;
+  }
+
+  async function createNewNpcWithAvatar({ name, description = '', dataUrl }) {
+    const cleanName = String(name || '').trim();
+    if (!cleanName) throw new Error('Indique un nom pour le nouveau personnage.');
+    const bot = getCurrentBotContext();
+    const compact = await makeCompactAvatarThumbDataUrl(dataUrl, 256, 0.84);
+    const id = 'npc-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5);
+    state.characters.push({
+      id,
+      role: 'npc',
+      botKey: bot.isInChat ? bot.botKey : '',
+      name: cleanName,
+      aliases: cleanName,
+      origin: 'oc',
+      series: '',
+      canonicalTag: '',
+      genderTag: '1boy',
+      appearanceTags: '',
+      defaultHairstyle: '',
+      outfitTags: '',
+      extraNegatives: '',
+      hairColorGroup: '',
+      skinColorTag: '',
+      customX: null,
+      preciseRefEnabled: false,
+      preciseRefStrength: 0.85,
+      preciseRefFidelity: 0.85,
+      preciseRefDataUrl: '',
+      alwaysSend: false,
+      sourceDesc: String(description || '').trim(),
+      avatarUrl: compact,
+      forms: [],
+    });
+    saveState();
+    renderPanel();
+    addDiag('Profil', 'ok', 'Nouveau personnage d’histoire créé avec photo : ' + cleanName);
+    return id;
+  }
+
+  function pickLastSceneBackground(parsed) {
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (Array.isArray(parsed.scenes) && parsed.scenes.length) {
+      for (let i = parsed.scenes.length - 1; i >= 0; i--) {
+        const sc = parsed.scenes[i];
+        if (sc && (String(sc.bg_prompt || '').trim() || String(sc.bg_reuse || '').trim())) {
+          return sc;
+        }
+      }
+    }
+    if (String(parsed.bg_prompt || '').trim() || String(parsed.bg_reuse || '').trim()) {
+      return parsed;
+    }
+    return null;
+  }
+
   function findOpusSheetForTarget(targetType, targetIdOrFile, targetName) {
     const normName = String(targetName || '').trim().toLowerCase();
+    if (targetType === 'npc') {
+      return state.characters.find(c => c.role === 'npc' && targetIdOrFile && c.id === targetIdOrFile) ||
+        (normName ? state.characters.find(c => c.role === 'npc' && String(c.name || '').toLowerCase() === normName) : null) ||
+        null;
+    }
     if (targetType === 'persona') {
       const key = targetIdOrFile ? 'user::av_' + slugKey(targetIdOrFile) : '';
       return state.characters.find(c => c.role === 'user' && key && c.profileKey === key) ||
@@ -3635,14 +3752,17 @@
     const s = state.settings;
     const personas = listPersonas();
     const bots = listBots();
+    let fanficChars = listFanficChars();
 
-    let targetType = opts.targetType === 'bot' ? 'bot' : 'persona';
+    let targetType = opts.targetType === 'bot' ? 'bot' : opts.targetType === 'npc' ? 'npc' : 'persona';
     let mode = opts.mode === 'new' ? 'new' : 'existing';
     if (mode === 'existing' && targetType === 'persona' && !personas.length) mode = 'new';
     if (mode === 'existing' && targetType === 'bot' && !bots.length) mode = 'new';
+    if (mode === 'existing' && targetType === 'npc' && !fanficChars.length) mode = 'new';
 
     let selectedPersonaId = opts.personaId || getCurrentPersonaId() || personas[0]?.id || '';
     let selectedBotAvatar = opts.botAvatar || getActiveBotAvatarFile() || bots[0]?.avatar || '';
+    let selectedNpcId = opts.npcId || fanficChars[0]?.id || '';
     let newName = String(opts.newName || '');
     let newDesc = String(opts.newDescription || '');
     let switchPersonaNow = true;
@@ -3659,6 +3779,8 @@
     if (!positiveVal && mode === 'existing') {
       const sheet = targetType === 'persona'
         ? findOpusSheetForTarget('persona', selectedPersonaId, personas.find(p => p.id === selectedPersonaId)?.name)
+        : targetType === 'npc'
+        ? findOpusSheetForTarget('npc', selectedNpcId, fanficChars.find(c => c.id === selectedNpcId)?.name)
         : findOpusSheetForTarget('bot', selectedBotAvatar, bots.find(b => b.avatar === selectedBotAvatar)?.name);
       const fromSheet = buildPromptFromSheet(sheet);
       positiveVal = fromSheet.positive;
@@ -3679,7 +3801,7 @@
       if (mode === 'new') {
         return {
           id: '',
-          name: newName.trim() || (targetType === 'persona' ? 'Nouveau persona' : 'Nouveau bot'),
+          name: newName.trim() || (targetType === 'persona' ? 'Nouveau persona' : targetType === 'npc' ? 'Nouveau perso' : 'Nouveau bot'),
           thumb: '',
         };
       }
@@ -3689,6 +3811,14 @@
           id: p?.id || '',
           name: p?.name || 'Persona',
           thumb: p?.id ? appendAvatarCacheBust('/thumbnail?type=persona&file=' + encodeURIComponent(p.id), 'persona', p.id) : '',
+        };
+      }
+      if (targetType === 'npc') {
+        const n = fanficChars.find(x => x.id === selectedNpcId);
+        return {
+          id: n?.id || '',
+          name: n?.name || 'Perso d’histoire',
+          thumb: n?.avatarUrl || '',
         };
       }
       const b = bots.find(x => x.avatar === selectedBotAvatar);
@@ -3725,7 +3855,7 @@
       });
 
       const applyLabel = mode === 'new'
-        ? (targetType === 'persona' ? 'Créer ce persona avec cette photo' : 'Créer ce bot avec cette photo')
+        ? (targetType === 'persona' ? 'Créer ce persona avec cette photo' : targetType === 'npc' ? 'Créer ce perso d’histoire avec cette photo' : 'Créer ce bot avec cette photo')
         : ('Appliquer comme photo de ' + esc(targetInfo.name));
 
       const targetListHtml = mode === 'existing'
@@ -3737,6 +3867,14 @@
                   personas.map(p => '<option value="' + esc(p.id) + '" ' + (p.id === selectedPersonaId ? 'selected' : '') + '>' + esc(personaLabel(p)) + '</option>').join('') +
                   '</select></div>'
                 : '<div class="op4-hint">Aucun persona existant — passe sur « Nouveau » pour en créer un.</div>')
+            : targetType === 'npc'
+            ? (fanficChars.length
+                ? '<div class="op4-av-target-row">' +
+                  (targetInfo.thumb ? '<img src="' + esc(targetInfo.thumb) + '" class="op4-av-cur-thumb" alt="" />' : '<div class="op4-av-cur-thumb op4-av-cur-empty">' + esc((targetInfo.name || '?').slice(0, 2).toUpperCase()) + '</div>') +
+                  '<select id="op4_av_select" class="op4-select">' +
+                  fanficChars.map(c => '<option value="' + esc(c.id) + '" ' + (c.id === selectedNpcId ? 'selected' : '') + '>' + esc(c.name) + '</option>').join('') +
+                  '</select></div>'
+                : '<div class="op4-hint">Aucun personnage d’histoire pour ce bot — passe sur « Nouveau » pour en créer un.</div>')
             : (bots.length
                 ? '<div class="op4-av-target-row">' +
                   (targetInfo.thumb ? '<img src="' + esc(targetInfo.thumb) + '" class="op4-av-cur-thumb" alt="" />' : '<div class="op4-av-cur-thumb op4-av-cur-empty">?</div>') +
@@ -3745,8 +3883,8 @@
                   '</select></div>'
                 : '<div class="op4-hint">Aucun bot existant — passe sur « Nouveau » pour en créer un.</div>'))
         : '<div class="op4-grid2">' +
-          '<label class="op4-field" style="grid-column:span 2;"><span>Nom du nouveau ' + (targetType === 'persona' ? 'persona' : 'bot') + '</span><input id="op4_av_new_name" class="op4-input" placeholder="' + (targetType === 'persona' ? 'ex: Yun (hiver)' : 'ex: Husk') + '" value="' + esc(newName) + '" /></label>' +
-          '<label class="op4-field" style="grid-column:span 2;"><span>Description courte (optionnel)</span><textarea id="op4_av_new_desc" class="op4-textarea" rows="2" placeholder="Sera enregistrée dans SillyTavern lors de la création…">' + esc(newDesc) + '</textarea></label>' +
+          '<label class="op4-field" style="grid-column:span 2;"><span>Nom du nouveau ' + (targetType === 'persona' ? 'persona' : targetType === 'npc' ? 'personnage d’histoire' : 'bot') + '</span><input id="op4_av_new_name" class="op4-input" placeholder="' + (targetType === 'persona' ? 'ex: Yun (hiver)' : targetType === 'npc' ? 'ex: Charlie' : 'ex: Husk') + '" value="' + esc(newName) + '" /></label>' +
+          '<label class="op4-field" style="grid-column:span 2;"><span>Description courte (optionnel)</span><textarea id="op4_av_new_desc" class="op4-textarea" rows="2" placeholder="' + (targetType === 'npc' ? 'Notes de fiche enregistrées dans Opus Pro…' : 'Sera enregistrée dans SillyTavern lors de la création…') + '">' + esc(newDesc) + '</textarea></label>' +
           '</div>' +
           (targetType === 'persona'
             ? '<label class="op4-check"><input type="checkbox" id="op4_av_switch_now" ' + (switchPersonaNow ? 'checked' : '') + ' /><span>Activer ce nouveau persona immédiatement</span></label>'
@@ -3754,14 +3892,15 @@
 
       modal.innerHTML =
         '<div class="op4-modal-sheet op4-av-sheet">' +
-        '<div class="op4-modal-head"><div><h3>Studio photo de profil</h3><div class="op4-sub">Cadrage auto jusqu’à la taille · 0 Anlas (Opus)</div></div><button type="button" class="op4-close-btn" data-close>×</button></div>' +
+        '<div class="op4-modal-head"><div><h3>Studio photo de profil</h3><div class="op4-sub">Persona, bot ou perso d’histoire · 0 Anlas (Opus)</div></div><button type="button" class="op4-close-btn" data-close>×</button></div>' +
         '<div class="op4-modal-body">' +
         (statusObj ? '<div class="op4-status ' + esc(statusObj.kind) + '">' + esc(statusObj.text) + '</div>' : '') +
 
         '<div class="op4-av-seg-grid">' +
-        '<div class="op4-av-seg">' +
+        '<div class="op4-av-seg op4-av-seg-3">' +
         '<button type="button" class="' + (targetType === 'persona' ? 'active' : '') + '" data-av-type="persona">Persona</button>' +
         '<button type="button" class="' + (targetType === 'bot' ? 'active' : '') + '" data-av-type="bot">Bot</button>' +
+        '<button type="button" class="' + (targetType === 'npc' ? 'active' : '') + '" data-av-type="npc">Histoire</button>' +
         '</div>' +
         '<div class="op4-av-seg">' +
         '<button type="button" class="' + (mode === 'existing' ? 'active' : '') + '" data-av-mode="existing">Changer existant</button>' +
@@ -3891,6 +4030,7 @@
       modal.querySelector('#op4_av_select')?.addEventListener('change', (ev) => {
         syncInputsToVars();
         if (targetType === 'persona') selectedPersonaId = ev.target.value;
+        else if (targetType === 'npc') selectedNpcId = ev.target.value;
         else selectedBotAvatar = ev.target.value;
         statusObj = null;
         renderAvatarModal();
@@ -4011,6 +4151,20 @@
             personas.length = 0;
             personas.push(...listPersonas());
             statusObj = { kind: 'ok', text: 'Nouveau persona « ' + newName.trim() + ' » créé avec cette photo !' };
+          } else if (targetType === 'npc' && mode === 'existing') {
+            await applyAvatarToExistingNpc(selectedNpcId, generated.dataUrl);
+            fanficChars = listFanficChars();
+            statusObj = { kind: 'ok', text: 'Photo du personnage d’histoire enregistrée dans Opus Pro !' };
+          } else if (targetType === 'npc' && mode === 'new') {
+            const createdNpcId = await createNewNpcWithAvatar({
+              name: newName,
+              description: newDesc,
+              dataUrl: generated.dataUrl,
+            });
+            selectedNpcId = createdNpcId;
+            fanficChars = listFanficChars();
+            mode = 'existing';
+            statusObj = { kind: 'ok', text: 'Nouveau personnage « ' + newName.trim() + ' » ajouté à l’histoire avec sa photo !' };
           } else if (targetType === 'bot' && mode === 'existing') {
             await applyAvatarToExistingBot(selectedBotAvatar, generated.dataUrl);
             statusObj = { kind: 'ok', text: 'Photo du bot mise à jour dans SillyTavern !' };
@@ -5690,7 +5844,7 @@
       });
       modal.querySelector('#op4_gd_use_avatar')?.addEventListener('click', () => {
         openAvatarCreator({
-          targetType: meta.targetType === 'bot' ? 'bot' : 'persona',
+          targetType: meta.targetType === 'bot' ? 'bot' : meta.targetType === 'npc' ? 'npc' : 'persona',
           mode: 'existing',
           positive: meta.cleanPositive || meta.mainPrompt || '',
           negative: meta.cleanNegative || '',
@@ -5938,7 +6092,7 @@
       '<textarea id="op4_ce_source_desc" class="op4-textarea op4-source-desc" placeholder="Colle ou modifie ici la fiche complète du personnage (rien n’est coupé)…">' + esc(ch.sourceDesc || '') + '</textarea>' +
       '</div>' +
       '<button type="button" id="op4_ce_analyze" class="op4-btn op4-btn-analyze op4-btn-full">Analyser la fiche en profondeur (série / film / jeu)</button>' +
-      (canReloadFromST ? '<button type="button" id="op4_ce_avatar_studio" class="op4-btn op4-btn-soft op4-btn-full">Créer / changer la photo de profil</button>' : '') +
+      (!isNew ? '<button type="button" id="op4_ce_avatar_studio" class="op4-btn op4-btn-soft op4-btn-full">Créer / changer la photo de profil</button>' : '') +
       '<div class="op4-hint" style="margin-top:-4px;">Appuie seulement si ce perso vient d’une série, un film, un anime ou un jeu. Ignore ce bouton pour un OC original.</div>' +
       '<div id="op4_ce_ai_status" class="op4-ce-status" style="display:none;"></div>' +
       '<div class="op4-grid2">' +
@@ -6614,10 +6768,11 @@
       ]).join(', ');
       const negVal = dedupeTags(splitTags(modal.querySelector('#op4_ce_neg')?.value || '')).join(', ');
       openAvatarCreator({
-        targetType: ch.role === 'bot' ? 'bot' : 'persona',
+        targetType: ch.role === 'bot' ? 'bot' : ch.role === 'npc' ? 'npc' : 'persona',
         mode: 'existing',
         personaId: ch.role === 'user' ? getCurrentPersonaId() : undefined,
         botAvatar: ch.role === 'bot' ? getActiveBotAvatarFile() : undefined,
+        npcId: ch.role === 'npc' ? ch.id : undefined,
         positive: posVal,
         negative: negVal,
       });
@@ -7317,8 +7472,9 @@
       const imageCount = fanfic ? (Number(state.settings.fanficImageCount) || 1) : 1;
       const sceneRules = fanfic
         ? '\n\nSCENES (this replaces the single-object format above): return {"scenes":[...],"new_characters":[...]} with exactly ' + imageCount + ' scene(s), in the order of the story, ' +
-          'each showing a DIFFERENT key moment spread across the latest message (fewer only if it is too short). Each scene has all the fields above (prompt, aspect_ratio, pov, nsfw, close_contact, cast) plus "anchor": ' +
-          'one sentence or part of a sentence (6 to 20 words) copied EXACTLY, character for character, from the latest message, at the point where that moment happens. The age rule applies to each scene separately.'
+          'each showing a DIFFERENT key moment spread across the latest message (fewer only if it is too short). Each scene has all the fields above (prompt, aspect_ratio, pov, nsfw, close_contact, cast, bg_reuse, bg_name, bg_prompt) plus "anchor": ' +
+          'one sentence or part of a sentence (6 to 20 words) copied EXACTLY, character for character, from the latest message, at the point where that moment happens. ' +
+          'CRITICAL BACKGROUND RULE FOR MULTI-SCENE FANFICTION: The SillyTavern background MUST match the FINAL scene (where the message ENDS, e.g. scenes[last])—NOT an opening flashback or earlier room! ALWAYS fill "bg_reuse" or "bg_name" + "bg_prompt" on the LAST scene to match the ending location/time/weather (e.g. living room if they end in a living room, even if scene 1 started in a hospital room). The age rule applies to each scene separately.'
         : '';
 
       setPanelBusyPhase('Analyse de la scène…');
@@ -7349,10 +7505,25 @@
         loader.el.remove();
         clearMessageInlineErrors(messageEl || targetHost);
         await illustrateScenes(parsed, mesKey || String(messageEl?.getAttribute('mesid') || Date.now()), targetHost);
-        const bg = (Array.isArray(parsed.scenes) ? parsed.scenes : [parsed]).find(sc => sc?.bg_prompt || sc?.bg_reuse) || parsed;
-        if (state.settings.autoBackgroundEnabled && (bg.bg_prompt || bg.bg_reuse) && getCurrentBotContext().isInChat) {
-          await applyOrGenerateBotBackground({ name: bg.bg_name || bg.bg_reuse || 'Décor', prompt: bg.bg_prompt || '', reuseName: bg.bg_reuse || '', forceNew: false })
-            .catch(e => addDiag('Décor', 'err', e?.message || String(e)));
+        const bg = pickLastSceneBackground(parsed);
+        if (state.settings.autoBackgroundEnabled && state.settings.fanficBgMode !== 'manual' && bg && getCurrentBotContext().isInChat) {
+          if (mesKey) processedBgMesIds.add(mesKey);
+          try {
+            const bgRes = await applyOrGenerateBotBackground({
+              name: bg.bg_name || bg.bg_reuse || 'Décor',
+              prompt: bg.bg_prompt || '',
+              reuseName: bg.bg_reuse || '',
+              forceNew: false,
+            });
+            if (bgRes?.changed && globalThis.toastr) {
+              globalThis.toastr.info(
+                (bgRes.reused ? 'Décor réutilisé (fin du chapitre) : ' : 'Décor mis à jour (dernière scène) : ') + (bgRes.name || 'Nouveau lieu'),
+                'Opus Pro'
+              );
+            }
+          } catch (e) {
+            addDiag('Décor', 'err', e?.message || String(e));
+          }
         }
         return { bgHandled: true };
       }
@@ -7621,7 +7792,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.15.4 ===',
+        '=== Rapport Opus Pro 4.16.0 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -7656,12 +7827,13 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.15.4</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.16.0</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
       '<div class="op4-tabs">' +
       '<button type="button" class="op4-tab ' + (activeTab === 'gen' ? 'active' : '') + '" data-tab="gen">Scène</button>' +
+      '<button type="button" class="op4-tab ' + (activeTab === 'fanfic' ? 'active' : '') + '" data-tab="fanfic">Fanfic' + (isFanficMode() ? '<span class="op4-tab-dot-ok"></span>' : '') + '</button>' +
       '<button type="button" class="op4-tab ' + (activeTab === 'gallery' ? 'active' : '') + '" data-tab="gallery">Images</button>' +
       '<button type="button" class="op4-tab ' + (activeTab === 'chars' ? 'active' : '') + '" data-tab="chars">Persos</button>' +
       '<button type="button" class="op4-tab ' + (activeTab === 'bg' ? 'active' : '') + '" data-tab="bg">Décor</button>' +
@@ -7703,6 +7875,70 @@
         '<label class="op4-check"><input type="checkbox" id="op4_auto_npc" ' + (s.autoDetectNpc ? 'checked' : '') + ' /><span>Proposer de créer les nouveaux NPC</span></label>' +
         '<button type="button" id="op4_save_gen" class="op4-btn op4-btn-full">Enregistrer</button>' +
         '</div>'
+      ) : '') +
+
+      (activeTab === 'fanfic' ? (
+        '<div class="op4-section">' +
+        '<div class="op4-section-head"><span class="op4-section-title">Studio Fanfiction</span>' + (curBotCtx.isInChat ? '<span class="op4-sub">' + esc(curBotCtx.botName) + '</span>' : '') + '</div>' +
+        (!curBotCtx.isInChat
+          ? '<div class="op4-status info">Ouvre d’abord le chat de ton bot narrateur pour activer le mode fanfiction et gérer le casting de cette histoire.</div>'
+          : (
+            '<div class="op4-ff-stats">' +
+            '<div class="op4-ff-stat"><div class="op4-ff-stat-v">' + npcs.length + '</div><div class="op4-ff-stat-k">Persos</div></div>' +
+            '<div class="op4-ff-stat"><div class="op4-ff-stat-v">' + npcs.filter(c => Boolean(c.avatarUrl)).length + '</div><div class="op4-ff-stat-k">Portraits</div></div>' +
+            '<div class="op4-ff-stat"><div class="op4-ff-stat-v">' + botSavedBgsCache.length + '</div><div class="op4-ff-stat-k">Décors</div></div>' +
+            '</div>' +
+            '<label class="op4-check"><input type="checkbox" id="op4_ff_toggle" ' + (isFanficMode() ? 'checked' : '') + ' /><span>Activer le mode fanfiction pour ce bot</span></label>' +
+            '<div class="op4-grid2">' +
+            '<label class="op4-field"><span>Images / chapitre</span><select id="op4_ff_count" class="op4-select">' +
+            [1, 2, 3, 4, 5, 6].map(n => '<option value="' + n + '" ' + ((Number(s.fanficImageCount) || 1) === n ? 'selected' : '') + '>' + n + ' image' + (n > 1 ? 's' : '') + '</option>').join('') +
+            '</select></label>' +
+            '<label class="op4-field"><span>Décor auto</span><select id="op4_ff_bg_mode" class="op4-select">' +
+            '<option value="last" ' + (s.fanficBgMode !== 'manual' ? 'selected' : '') + '>Dernière scène</option>' +
+            '<option value="manual" ' + (s.fanficBgMode === 'manual' ? 'selected' : '') + '>Manuel</option>' +
+            '</select></label>' +
+            '</div>' +
+            '<label class="op4-check"><input type="checkbox" id="op4_ff_auto_sheets" ' + (s.fanficAutoCreateSheets !== false ? 'checked' : '') + ' /><span>Créer auto les fiches des nouveaux persos</span></label>' +
+            '<div class="op4-hint">Avec « Dernière scène », le fond affiché dans SillyTavern suit toujours le lieu de fin du message (plus jamais coincé sur une scène du début).</div>' +
+            '<button type="button" id="op4_ff_illustrate" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>' + (isBusy ? 'Création en cours…' : 'Illustrer le dernier chapitre') + '</button>'
+          )) +
+        '</div>' +
+        (curBotCtx.isInChat ? (
+          '<div class="op4-section">' +
+          '<div class="op4-section-head"><span class="op4-section-title">Casting de l’histoire (' + npcs.length + ')</span><button type="button" id="op4_ff_open_studio" class="op4-btn op4-btn-sm op4-btn-quiet">Studio photo</button></div>' +
+          '<div class="op4-char-list">' +
+          (npcs.length
+            ? npcs.map(c =>
+                '<div class="op4-ff-char-row">' +
+                renderCharCard(c) +
+                '<button type="button" class="op4-ff-photo-btn" data-ff-photo="' + esc(c.id) + '">' + (c.avatarUrl ? 'Changer' : 'Photo') + '</button>' +
+                '</div>'
+              ).join('')
+            : '<div class="op4-hint">Aucun personnage encore détecté dans cette histoire. Ils se créeront automatiquement à la prochaine génération, ou ajoute-les ci-dessous.</div>') +
+          '</div>' +
+          '<div class="op4-grid2">' +
+          '<button type="button" id="op4_ff_new_char" class="op4-btn op4-btn-primary">+ Nouveau perso</button>' +
+          '<button type="button" id="op4_ff_new_photo" class="op4-btn op4-btn-soft">Perso + photo</button>' +
+          '</div>' +
+          (orphanNpcs.length
+            ? '<div class="op4-section-label">Fiches sans bot (' + orphanNpcs.length + ')</div>' +
+              '<div class="op4-char-list">' + orphanNpcs.map(c =>
+                '<div class="op4-ff-char-row">' + renderCharCard(c) +
+                '<button type="button" class="op4-ff-photo-btn" data-attach-npc="' + esc(c.id) + '">Rattacher</button></div>'
+              ).join('') + '</div>'
+            : '') +
+          '</div>' +
+          '<div class="op4-section">' +
+          '<div class="op4-section-title">Décor actuel de l’histoire</div>' +
+          '<div class="op4-ff-bg-row">' +
+          '<div class="op4-ff-bg-meta">' +
+          '<div class="op4-ff-bg-name">' + esc(lastBgPreview?.botKey === curBotCtx.botKey && lastBgPreview?.name ? lastBgPreview.name : 'Aucun décor actif') + '</div>' +
+          '<div class="op4-ff-bg-sub">' + botSavedBgsCache.length + ' décor(s) sauvegardé(s) · réutilisation 0 Anlas</div>' +
+          '</div>' +
+          '<button type="button" id="op4_ff_open_bg" class="op4-btn op4-btn-sm">Changer</button>' +
+          '</div>' +
+          '</div>'
+        ) : '')
       ) : '') +
 
       (activeTab === 'gallery' ? (
@@ -8117,7 +8353,76 @@
         renderPanel();
       };
     });
-    root.querySelector('#op4_open_avatar_creator')?.addEventListener('click', () => openAvatarCreator());
+    root.querySelector('#op4_ff_toggle')?.addEventListener('change', (ev) => {
+      const bot = getCurrentBotContext();
+      if (!bot.isInChat) return;
+      state.fanficBots = state.fanficBots || {};
+      if (ev.target.checked) state.fanficBots[bot.botKey] = true;
+      else delete state.fanficBots[bot.botKey];
+      saveState();
+      renderPanel();
+    });
+    root.querySelector('#op4_ff_count')?.addEventListener('change', (ev) => {
+      state.settings.fanficImageCount = Number(ev.target.value) || 1;
+      saveState();
+    });
+    root.querySelector('#op4_ff_bg_mode')?.addEventListener('change', (ev) => {
+      state.settings.fanficBgMode = ev.target.value === 'manual' ? 'manual' : 'last';
+      saveState();
+      setStatus('ok', state.settings.fanficBgMode === 'manual'
+        ? 'Décors fanfiction en mode manuel.'
+        : 'Le décor suivra automatiquement la dernière scène du message.');
+    });
+    root.querySelector('#op4_ff_auto_sheets')?.addEventListener('change', (ev) => {
+      state.settings.fanficAutoCreateSheets = ev.target.checked;
+      saveState();
+    });
+    root.querySelector('#op4_ff_illustrate')?.addEventListener('click', () => {
+      const btn = root.querySelector('#op4_btn_illustrate');
+      if (btn) { btn.click(); return; }
+      const ctx = getCtx();
+      const lastIdx = Array.isArray(ctx?.chat) ? ctx.chat.length - 1 : -1;
+      const lastMsg = Array.isArray(ctx?.chat) ? [...ctx.chat].reverse().find(m => !m.is_system && !m.is_user) : null;
+      if (!lastMsg?.mes) { setStatus('err', 'Aucun message du bot trouvé dans ce chat.'); return; }
+      const targetEl = document.querySelector('#chat .mes[is_user="false"]:last-child') || document.querySelector('#chat .mes:last-child');
+      const rawMesId = targetEl?.getAttribute('mesid') || (lastIdx >= 0 ? String(lastIdx) : '');
+      const mesKey = rawMesId ? makeSwipeMesKey(rawMesId, getMessageSwipeId(rawMesId)) : '';
+      startPanelBusy('Analyse du chapitre…');
+      illustrateTextMessage(lastMsg.mes, targetEl, mesKey)
+        .catch(e => { addDiag('Scène', 'err', e?.message || String(e)); setStatus('err', e?.message || String(e)); })
+        .finally(() => stopPanelBusy());
+    });
+    root.querySelector('#op4_ff_open_studio')?.addEventListener('click', () => {
+      openAvatarCreator({ targetType: 'npc', mode: npcs.length ? 'existing' : 'new' });
+    });
+    root.querySelector('#op4_ff_new_char')?.addEventListener('click', () => openCharacterEditor(null));
+    root.querySelector('#op4_ff_new_photo')?.addEventListener('click', () => {
+      openAvatarCreator({ targetType: 'npc', mode: 'new' });
+    });
+    root.querySelector('#op4_ff_open_bg')?.addEventListener('click', () => {
+      activeTab = 'bg';
+      renderPanel();
+    });
+    root.querySelectorAll('[data-ff-photo]').forEach(btn => {
+      btn.onclick = () => {
+        const nid = btn.getAttribute('data-ff-photo');
+        const ch = state.characters.find(c => c && c.role === 'npc' && c.id === nid);
+        const fromSheet = buildPromptFromSheet(ch);
+        openAvatarCreator({
+          targetType: 'npc',
+          mode: 'existing',
+          npcId: nid,
+          positive: fromSheet.positive,
+          negative: fromSheet.negative,
+        });
+      };
+    });
+    root.querySelector('#op4_open_avatar_creator')?.addEventListener('click', () => {
+      openAvatarCreator({
+        targetType: isFanficMode() ? 'npc' : 'persona',
+        mode: isFanficMode() && !npcs.length ? 'new' : 'existing',
+      });
+    });
     root.querySelector('#op4_add_npc')?.addEventListener('click', () => openCharacterEditor(null));
     root.querySelectorAll('[data-open-char]').forEach(btn => {
       btn.onclick = () => openCharacterEditor(btn.getAttribute('data-open-char'));
@@ -8991,22 +9296,16 @@
     const sender = from ? (findCharacterByName(from) || savedSender) : null;
     const named = (sender?.forms || []).find(x => x.name && desc.toLowerCase().includes(x.name.toLowerCase()));
     let parsed = { prompt: desc, cast: sender ? [{ name: from, form: named?.name || '' }] : [] };
-    // Une photo est prise sur le moment, là où se trouve l'expéditeur, sauf « old photo ».
-    const oldPhoto = /\bold (photo|picture)\b/i.test(desc);
-    const scene = oldPhoto ? '' : String(info.scene || '').trim();
-    if (scene) parsed.prompt = desc + ', ' + scene;
     try {
       const res = await callProxyLLM([
         { role: 'system', content: (state.settings.customPromptRules || '') +
           '\n\nThis is a PHONE PHOTO, not a story scene. Draw only what the description shows. Put a character in "cast" only if they are visible in the photo.\n' +
           'AGE RULE (overrides everything above): if the photo is sexual or suggestive and anyone in it is under 18 or looks childlike, return only {"blocked_minor":true}.\n' +
           'If a character has "versions", set "form" to the EXACT version name they are in: the description decides first, then the recent messages. Leave "form" empty for the base sheet. A version that is not human gets no human clothes unless described.\n' +
-          'PLACE: the photo is taken NOW' + (scene ? ', while the sender is: ' + scene : '') + '. "prompt" must show that place (classroom, bedroom, street...), never another place from older messages. Only an explicit "old photo" may show somewhere else.\n' +
-          'CLOTHES: the sender is normally dressed for that place, shirt down. Body details hidden under clothes (piercings, tattoos, etc.) stay hidden. Never lift or remove clothing unless the photo description explicitly asks.\n' +
           buildAspectRatioPromptInstruction(state.settings.defaultRatio) +
           '\nACTIVE CHARACTERS:\n' + roster +
           '\n\nReturn ONLY one valid JSON object: {"prompt":"framing, setting, lighting","aspect_ratio":"' + (state.settings.defaultRatio && state.settings.defaultRatio !== 'auto' && NOVEL_SIZES[state.settings.defaultRatio] ? state.settings.defaultRatio : '3:4|2:3|9:16|1:1|4:3|3:2|16:9') + '","pov":false,"nsfw":false,"cast":[{"name":"ExactName","form":"","pose":"","expression":"","outfit":"","x":0.5,"y":0.5}]}' },
-        { role: 'user', content: (recent ? 'Recent messages:\n' + recent + '\n\n' : '') + (from ? 'Sent by: ' + from + '\n' : '') + (target.text ? 'Caption: ' + String(target.text).slice(0, 200) + '\n' : '') + 'Photo: ' + desc },
+        { role: 'user', content: (recent ? 'Recent messages:\n' + recent + '\n\n' : '') + (from ? 'Sent by: ' + from + '\n' : '') + 'Photo: ' + desc },
       ]);
       const match = res.text.match(/\{[\s\S]*\}/);
       if (match) parsed = JSON.parse(match[0]);
@@ -9030,16 +9329,6 @@
     }
     const ownCharacters = state.characters;
     state.characters = [...borrowed, ...ownCharacters.filter(c => !borrowed.some(b => String(b.name).toLowerCase() === String(c.name).toLowerCase()))];
-    // Habillé : les détails cachés par les vêtements ne sont pas envoyés, sinon l'IA soulève l'habit pour les montrer.
-    const asked = [desc, ...(parsed.cast || []).flatMap(c => [c.outfit, c.pose, c.tags])].join(' ');
-    if (!/shirtless|topless|nude|naked|bare chest|shirt (lift|pulled|raised|open|off|up)|lifted shirt|open shirt|undress|swimsuit|swimming/i.test(asked)) {
-      const covered = tags => String(tags || '').split(',').filter(t => !/nipple|areola|navel piercing|pubic|genital|penis|testic|pussy|vagina|anus/i.test(t)).join(',');
-      state.characters = state.characters.map(c => ({ ...c, appearanceTags: covered(c.appearanceTags), outfitTags: covered(c.outfitTags),
-        forms: (Array.isArray(c.forms) ? c.forms : []).map(x => ({ ...x, positiveTags: covered(x.positiveTags), outfitTags: covered(x.outfitTags) })) }));
-      parsed.prompt = covered(parsed.prompt);
-      parsed.nsfw = false;
-      parsed.cast = (parsed.cast || []).map(c => ({ ...c, tags: covered(c.tags), undesired: [c.undesired, 'shirt lift, clothes lift, exposed chest, nipples'].filter(Boolean).join(', ') }));
-    }
     let built;
     try {
       built = buildNovelPayload(parsed);
@@ -9062,7 +9351,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.15.4',
+    version: '4.16.0',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
