@@ -1037,6 +1037,7 @@
       },
       characters: structuredClone(DEFAULT_SEED.characters || []),
       backgrounds: structuredClone(DEFAULT_SEED.backgrounds || []),
+      savedProfiles: {},
     };
   }
 
@@ -1059,6 +1060,7 @@
         settings: mergedSettings,
         characters: Array.isArray(parsed.characters) ? parsed.characters : base.characters,
         backgrounds: Array.isArray(parsed.backgrounds) ? parsed.backgrounds : base.backgrounds,
+        savedProfiles: (parsed.savedProfiles && typeof parsed.savedProfiles === 'object') ? parsed.savedProfiles : {},
       };
     } catch (_) {
       return base;
@@ -1113,34 +1115,100 @@
     return '';
   }
 
+  function getActiveCharactersForCurrentBot() {
+    const curBot = getCurrentBotContext();
+    return state.characters.filter(c => {
+      if (c.role !== 'npc') return true;
+      if (!c.botKey || !curBot.isInChat) return true;
+      return c.botKey === curBot.botKey;
+    });
+  }
+
+  function ensureSavedProfilesMap() {
+    if (!state.savedProfiles || typeof state.savedProfiles !== 'object') {
+      state.savedProfiles = {};
+    }
+    return state.savedProfiles;
+  }
+
+  function isPlaceholderProfileKey(key, ch) {
+    if (!key) return true;
+    if ((key === 'user::mon_persona' || key === 'user::user' || key === 'bot::bot_actif') && !ch?.userEdited) return true;
+    return false;
+  }
+
+  function saveProfileSnapshot(profileKey, ch) {
+    if (!ch || (ch.role !== 'user' && ch.role !== 'bot')) return;
+    if (isPlaceholderProfileKey(profileKey, ch)) return;
+    const map = ensureSavedProfilesMap();
+    map[profileKey] = {
+      profileKey,
+      role: ch.role,
+      name: ch.name || '',
+      aliases: ch.aliases || ch.name || '',
+      origin: ch.origin || 'oc',
+      series: ch.series || '',
+      canonicalTag: ch.canonicalTag || '',
+      genderTag: ch.genderTag || (ch.role === 'user' ? '1girl' : '1boy'),
+      appearanceTags: ch.appearanceTags || '',
+      defaultHairstyle: ch.defaultHairstyle || '',
+      outfitTags: ch.outfitTags || '',
+      extraNegatives: ch.extraNegatives || '',
+      hairColorGroup: ch.hairColorGroup || '',
+      skinColorTag: ch.skinColorTag || '',
+      customX: ch.customX ?? null,
+      alwaysSend: ch.alwaysSend !== false,
+      avatarUrl: ch.avatarUrl || '',
+      sourceDesc: ch.sourceDesc || '',
+      userEdited: Boolean(ch.userEdited),
+      userEditedSourceDesc: Boolean(ch.userEditedSourceDesc),
+      forms: Array.isArray(ch.forms) ? structuredClone(ch.forms) : [],
+      preciseRefEnabled: Boolean(ch.preciseRefEnabled),
+      preciseRefStrength: Number(ch.preciseRefStrength ?? 0.85),
+      preciseRefFidelity: Number(ch.preciseRefFidelity ?? 0.85),
+      preciseRefType: ch.preciseRefType === 'character&style' ? 'character&style' : 'character',
+    };
+  }
+
   function syncBotAndPersona(forceOverwriteDesc = false) {
     const ctx = getCtx();
     if (!ctx) return { changed: false, botName: '', personaName: '' };
 
     let changed = false;
+    const profiles = ensureSavedProfilesMap();
 
     // Detect active User Persona
     const personaName = String(ctx.name1 || 'User').trim();
-    const personaDesc =
+    const personaDesc = String(
       ctx.powerUserSettings?.persona_description ||
       document.getElementById('persona_description')?.value ||
-      '';
-    const userAvatarUrl = resolvePersonaAvatarUrl(ctx);
-    const personaAvatarUrl = userAvatarUrl;
+      ''
+    ).trim();
+    const personaAvatarUrl = resolvePersonaAvatarUrl(ctx);
+    const nextUserKey = 'user::' + slugKey(personaName || 'user');
 
     let userChar = state.characters.find(c => c.role === 'user');
     if (!userChar) {
-      userChar = {
+      const savedUser = profiles[nextUserKey];
+      userChar = savedUser ? {
+        ...structuredClone(savedUser),
         id: 'user-auto',
         role: 'user',
+        profileKey: nextUserKey,
+        avatarUrl: personaAvatarUrl || savedUser.avatarUrl || '',
+        sourceDesc: savedUser.sourceDesc || personaDesc,
+      } : {
+        id: 'user-auto',
+        role: 'user',
+        profileKey: nextUserKey,
         name: personaName,
         aliases: personaName,
         origin: 'oc',
         series: '',
         canonicalTag: '',
         genderTag: '1girl',
-        appearanceTags: '',
-        defaultHairstyle: 'loose hair, natural bangs',
+        appearanceTags: extractShortVisualHint(personaDesc),
+        defaultHairstyle: '',
         outfitTags: '',
         extraNegatives: '',
         hairColorGroup: '',
@@ -1153,33 +1221,93 @@
         alwaysSend: true,
         avatarUrl: personaAvatarUrl,
         sourceDesc: personaDesc,
+        forms: [],
       };
       state.characters.unshift(userChar);
+      saveProfileSnapshot(nextUserKey, userChar);
       changed = true;
     } else {
-      if (userChar.name !== personaName && personaName && personaName !== 'User') {
-        userChar.name = personaName;
-        const aliases = dedupeTags([personaName, ...splitTags(userChar.aliases)]);
-        userChar.aliases = aliases.join(', ');
-        changed = true;
-      }
-      if (isBotCharAvatarUrl(userChar.avatarUrl)) {
-        userChar.avatarUrl = personaAvatarUrl || '';
-        changed = true;
-      } else if (personaAvatarUrl && userChar.avatarUrl !== personaAvatarUrl) {
-        userChar.avatarUrl = personaAvatarUrl;
-        changed = true;
-      }
-      if (personaDesc && (forceOverwriteDesc || (!userChar.sourceDesc && !userChar.userEditedSourceDesc))) {
-        userChar.sourceDesc = personaDesc;
-        if (forceOverwriteDesc || !userChar.appearanceTags) {
-          userChar.appearanceTags = extractShortVisualHint(personaDesc);
+      const oldUserKey = userChar.profileKey || ('user::' + slugKey(userChar.name || 'user'));
+      const samePersonaName = userChar.name.toLowerCase().trim() === personaName.toLowerCase().trim();
+      const switchedPersona = Boolean(
+        personaName &&
+        personaName !== 'User' &&
+        ((userChar.profileKey && userChar.profileKey !== nextUserKey) || !samePersonaName)
+      );
+
+      if (switchedPersona) {
+        saveProfileSnapshot(oldUserKey, userChar);
+        const savedTarget = profiles[nextUserKey];
+        if (savedTarget) {
+          Object.assign(userChar, structuredClone(savedTarget), {
+            id: userChar.id || 'user-auto',
+            role: 'user',
+            profileKey: nextUserKey,
+            name: personaName,
+            avatarUrl: personaAvatarUrl || savedTarget.avatarUrl || '',
+          });
+          if (!userChar.sourceDesc && personaDesc) {
+            userChar.sourceDesc = personaDesc;
+            if (!userChar.appearanceTags) userChar.appearanceTags = extractShortVisualHint(personaDesc);
+          }
+        } else {
+          Object.assign(userChar, {
+            id: userChar.id || 'user-auto',
+            role: 'user',
+            profileKey: nextUserKey,
+            name: personaName,
+            aliases: personaName,
+            origin: 'oc',
+            series: '',
+            canonicalTag: '',
+            genderTag: '1girl',
+            appearanceTags: extractShortVisualHint(personaDesc),
+            defaultHairstyle: '',
+            outfitTags: '',
+            extraNegatives: '',
+            hairColorGroup: '',
+            skinColorTag: '',
+            customX: null,
+            preciseRefEnabled: false,
+            preciseRefStrength: 0.85,
+            preciseRefFidelity: 0.85,
+            preciseRefType: 'character',
+            preciseRefDataUrl: '',
+            alwaysSend: true,
+            avatarUrl: personaAvatarUrl,
+            sourceDesc: personaDesc,
+            userEdited: false,
+            userEditedSourceDesc: false,
+            forms: [],
+          });
         }
+        saveProfileSnapshot(nextUserKey, userChar);
         changed = true;
+      } else {
+        if (!userChar.profileKey && personaName && personaName !== 'User') {
+          userChar.profileKey = nextUserKey;
+          changed = true;
+        }
+        if (isBotCharAvatarUrl(userChar.avatarUrl)) {
+          userChar.avatarUrl = personaAvatarUrl || '';
+          changed = true;
+        } else if (personaAvatarUrl && userChar.avatarUrl !== personaAvatarUrl) {
+          userChar.avatarUrl = personaAvatarUrl;
+          changed = true;
+        }
+        if (personaDesc && (forceOverwriteDesc || (!userChar.sourceDesc && !userChar.userEditedSourceDesc))) {
+          userChar.sourceDesc = personaDesc;
+          if (forceOverwriteDesc || !userChar.appearanceTags) {
+            userChar.appearanceTags = extractShortVisualHint(personaDesc);
+          }
+          changed = true;
+        }
+        if (changed) saveProfileSnapshot(userChar.profileKey || nextUserKey, userChar);
       }
     }
 
     // Detect active Bot Character
+    const curBotCtx = getCurrentBotContext();
     const charIndex = Number(ctx.characterId);
     const card = Number.isInteger(charIndex) && ctx.characters?.[charIndex] ? ctx.characters[charIndex] : null;
     const botName = String(card?.name || ctx.name2 || '').trim();
@@ -1187,11 +1315,23 @@
     const botAvatarUrl = resolveBotAvatarUrl(ctx, card);
 
     if (botName) {
+      const nextBotKey = (curBotCtx.isInChat && curBotCtx.botKey) ? curBotCtx.botKey : ('bot::' + slugKey(botName));
+      const legacyBotKey = 'bot::' + slugKey(botName);
       let botChar = state.characters.find(c => c.role === 'bot');
       if (!botChar) {
-        botChar = {
+        const savedBot = profiles[nextBotKey] || profiles[legacyBotKey];
+        botChar = savedBot ? {
+          ...structuredClone(savedBot),
           id: 'bot-auto',
           role: 'bot',
+          profileKey: nextBotKey,
+          name: botName,
+          avatarUrl: botAvatarUrl || savedBot.avatarUrl || '',
+          sourceDesc: savedBot.sourceDesc || botDesc,
+        } : {
+          id: 'bot-auto',
+          role: 'bot',
+          profileKey: nextBotKey,
           name: botName,
           aliases: botName,
           origin: 'oc',
@@ -1212,22 +1352,69 @@
           alwaysSend: true,
           avatarUrl: botAvatarUrl,
           sourceDesc: botDesc,
+          forms: [],
         };
         const userIdx = state.characters.findIndex(c => c.role === 'user');
         state.characters.splice(userIdx >= 0 ? userIdx + 1 : 0, 0, botChar);
+        saveProfileSnapshot(nextBotKey, botChar);
         changed = true;
       } else {
-        const switchedBot = botChar.name.toLowerCase() !== botName.toLowerCase();
+        const oldBotKey = botChar.profileKey || ('bot::' + slugKey(botChar.name || 'bot'));
+        const sameBotName = botChar.name.toLowerCase().trim() === botName.toLowerCase().trim();
+        const switchedBot = Boolean((botChar.profileKey && botChar.profileKey !== nextBotKey) || !sameBotName);
         if (switchedBot) {
-          botChar.name = botName;
-          botChar.aliases = botName;
-          botChar.avatarUrl = botAvatarUrl;
-          botChar.sourceDesc = botDesc;
-          if (!botChar.userEdited) {
-            botChar.appearanceTags = extractShortVisualHint(botDesc);
+          saveProfileSnapshot(oldBotKey, botChar);
+          const savedTarget = profiles[nextBotKey] || profiles[legacyBotKey];
+          if (savedTarget) {
+            Object.assign(botChar, structuredClone(savedTarget), {
+              id: botChar.id || 'bot-auto',
+              role: 'bot',
+              profileKey: nextBotKey,
+              name: botName,
+              avatarUrl: botAvatarUrl || savedTarget.avatarUrl || '',
+            });
+            if (!botChar.sourceDesc && botDesc) {
+              botChar.sourceDesc = botDesc;
+              if (!botChar.appearanceTags) botChar.appearanceTags = extractShortVisualHint(botDesc);
+            }
+          } else {
+            Object.assign(botChar, {
+              id: botChar.id || 'bot-auto',
+              role: 'bot',
+              profileKey: nextBotKey,
+              name: botName,
+              aliases: botName,
+              origin: 'oc',
+              series: '',
+              canonicalTag: '',
+              genderTag: '1boy',
+              appearanceTags: extractShortVisualHint(botDesc),
+              defaultHairstyle: '',
+              outfitTags: '',
+              extraNegatives: '',
+              hairColorGroup: '',
+              skinColorTag: '',
+              customX: null,
+              preciseRefEnabled: false,
+              preciseRefStrength: 0.85,
+              preciseRefFidelity: 0.85,
+              preciseRefType: 'character',
+              preciseRefDataUrl: '',
+              alwaysSend: true,
+              avatarUrl: botAvatarUrl,
+              sourceDesc: botDesc,
+              userEdited: false,
+              userEditedSourceDesc: false,
+              forms: [],
+            });
           }
+          saveProfileSnapshot(nextBotKey, botChar);
           changed = true;
         } else {
+          if (!botChar.profileKey) {
+            botChar.profileKey = nextBotKey;
+            changed = true;
+          }
           if (isUserAvatarUrl(botChar.avatarUrl)) {
             botChar.avatarUrl = botAvatarUrl || '';
             changed = true;
@@ -1242,6 +1429,7 @@
             }
             changed = true;
           }
+          if (changed) saveProfileSnapshot(nextBotKey, botChar);
         }
       }
     }
@@ -1256,7 +1444,8 @@
   function findCharacterByName(name) {
     const needle = String(name || '').toLowerCase().trim();
     if (!needle) return null;
-    return state.characters.find(c => {
+    const pool = getActiveCharactersForCurrentBot();
+    return pool.find(c => {
       if (c.name.toLowerCase().trim() === needle) return true;
       return splitTags(c.aliases).some(a => a.toLowerCase() === needle);
     }) || null;
@@ -3120,9 +3309,11 @@
     let ch = charId ? state.characters.find(c => c.id === charId) : null;
     const isNew = !ch;
     if (!ch) {
+      const curBot = getCurrentBotContext();
       ch = {
         id: 'npc-' + Date.now(),
         role: 'npc',
+        botKey: curBot.isInChat ? curBot.botKey : '',
         name: prefillName || '',
         aliases: prefillName || '',
         origin: 'known_anime_game',
@@ -3975,6 +4166,13 @@
       if (isNew) state.characters.push(updated);
       else state.characters = state.characters.map(c => c.id === ch.id ? updated : c);
 
+      if (updated.role === 'user' || updated.role === 'bot') {
+        const curBot = getCurrentBotContext();
+        const pk = updated.profileKey || (updated.role === 'bot' && curBot.isInChat ? curBot.botKey : (updated.role + '::' + slugKey(updated.name)));
+        updated.profileKey = pk;
+        saveProfileSnapshot(pk, updated);
+      }
+
       // Re-key ref config cleanly if name changed for bot/persona
       refCfg.charKey = getCharRefKey(updated);
       refCfg.enabled = Boolean(refOnEl?.checked);
@@ -4000,7 +4198,7 @@
   // -------------------------------------------------------------------------
   function detectUnknownNpcs(text) {
     const known = new Set();
-    state.characters.forEach(c => {
+    getActiveCharactersForCurrentBot().forEach(c => {
       known.add(c.name.toLowerCase().trim());
       splitTags(c.aliases).forEach(a => known.add(a.toLowerCase().trim()));
     });
@@ -4118,7 +4316,7 @@
     if (targetHost) targetHost.appendChild(loader.el);
 
     try {
-      const roster = state.characters.map(c => {
+      const roster = getActiveCharactersForCurrentBot().map(c => {
         const refCfg = getCharRefConfigSync(c);
         const forms = Array.isArray(c.forms) ? c.forms : [];
         const formList = forms.map(f => {
@@ -4357,9 +4555,10 @@
     if (!root) return;
 
     const s = state.settings;
-    const userChar = state.characters.find(c => c.role === 'user');
-    const botChar = state.characters.find(c => c.role === 'bot');
-    const npcs = state.characters.filter(c => c.role === 'npc');
+    const activeChars = getActiveCharactersForCurrentBot();
+    const userChar = activeChars.find(c => c.role === 'user');
+    const botChar = activeChars.find(c => c.role === 'bot');
+    const npcs = activeChars.filter(c => c.role === 'npc');
     const refLabel = s.referenceMode === 'multi_precise' ? 'Réf. images' : '0 Anlas';
     const errCount = diagLogs.filter(l => l.level === 'err').length;
 
@@ -4401,7 +4600,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.8.5 ===',
+        '=== Rapport Opus Pro 4.8.6 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -4415,7 +4614,7 @@
         'Décors de ce bot: ' + botSavedBgsCache.length + ' | Sans bot: ' + legacyOrphanBgsCache.length + ' | Total base: ' + totalBgInDbCount,
         'Persona: ' + (userChar?.name || 'absent') + ' | Versions: ' + (userChar?.forms?.length || 0) + ' | Avatar: ' + (userChar?.avatarUrl || 'MANQUANT'),
         'Bot: ' + (botChar?.name || 'absent') + ' | Versions: ' + (botChar?.forms?.length || 0) + ' | Avatar: ' + (botChar?.avatarUrl || 'MANQUANT'),
-        'Persos enregistrés: ' + state.characters.length,
+        'Persos actifs ici: ' + activeChars.length + ' (profils mémorisés: ' + Object.keys(state.savedProfiles || {}).length + ')',
         'Dernier décor: ' + (lastBgPreview?.name || 'aucun'),
         '',
         '=== Journal récent (' + diagLogs.length + ') ===',
@@ -4432,7 +4631,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.8.5</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + state.characters.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.8.6</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -5141,7 +5340,7 @@
   }, 400);
 
   globalThis[MODULE_KEY] = {
-    version: '4.8.5',
+    version: '4.8.6',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,

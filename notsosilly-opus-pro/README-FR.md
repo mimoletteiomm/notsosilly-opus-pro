@@ -1,7 +1,13 @@
-# Opus Pro v4.8.5 — Extension SillyTavern
+# Opus Pro v4.8.6 — Extension SillyTavern
 
 Extension autonome en français, conçue spécialement pour téléphone et **NovelAI Opus**.
 Inspirée par **aceeenvw/notsosillynotsoimages** & **0xl0cal/sillyimages** (licence **AGPL-3.0-only**).
+
+## Nouveautés v4.8.6
+
+- **Isolation totale des fiches par Bot, Persona & NPC** :
+  - Chaque Bot et chaque Persona garde désormais sa propre fiche enregistrée (apparence, univers, versions/transformations, négatifs) sans jamais déborder sur un nouveau bot ou un nouveau RP.
+  - Les NPC ajoutés dans un bot restent propres à ce bot et ne polluent pas les nouveaux RP avec d’autres bots.
 
 ## Nouveautés v4.8.5
 
