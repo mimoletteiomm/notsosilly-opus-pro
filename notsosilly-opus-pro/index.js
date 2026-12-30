@@ -168,6 +168,12 @@
   let activeTab = 'gen'; // 'gen' | 'gallery' | 'chars' | 'bg' | 'style' | 'proxy' | 'diag'
   let galleryFilter = 'all'; // 'all' | 'scene' | 'background'
   let galleryItemsCache = [];
+  let galleryOwner = ''; // '' = tous les personnages
+
+  // Anciennes images sans nom : le nom du chat (« Bot - date ») sert de repère.
+  function galleryOwnerOf(it) {
+    return String(it.meta?.owner || it.meta?.botName || /^(.+?) - \d{4}-\d/.exec(String(it.chatId || ''))?.[1] || 'Sans nom');
+  }
   let galleryLoaded = false;
   const charRefCache = new Map(); // charKey -> { charKey, enabled, refType, strength, fidelity, defaultSectionId, sections: [...] }
   let uiStatus = null; // { kind: 'info'|'ok'|'err', text: string }
@@ -663,6 +669,10 @@
     const mid = String(mesId);
     const existing = await galleryGetRecord(cid, mid);
     const items = existing && Array.isArray(existing.items) ? [...existing.items] : [];
+    // Chaque image garde le nom de son personnage, pour la galerie « par bot ».
+    if (cid !== '__backgrounds__' && !meta.owner) {
+      meta.owner = items.find(x => x.meta?.owner)?.meta.owner || getCurrentBotContext().botName || '';
+    }
     items.push({
       id: meta.id,
       dataUrl,
@@ -4609,7 +4619,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.10.1 ===',
+        '=== Rapport Opus Pro 4.11.0 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -4632,7 +4642,10 @@
       return lines.join('\n');
     };
 
+    const galleryOwners = [...new Set(galleryItemsCache.map(galleryOwnerOf))].sort((a, b) => a.localeCompare(b));
+    if (galleryOwner && !galleryOwners.includes(galleryOwner)) galleryOwner = '';
     const filteredGallery = galleryItemsCache.filter(it => {
+      if (galleryOwner && galleryOwnerOf(it) !== galleryOwner) return false;
       if (galleryFilter === 'background') return it.meta?.kind === 'background';
       if (galleryFilter === 'scene') return it.meta?.kind !== 'background';
       return true;
@@ -4640,7 +4653,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.10.1</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.11.0</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -4690,6 +4703,9 @@
         '<button type="button" class="op4-gal-filter ' + (galleryFilter === 'scene' ? 'active' : '') + '" data-gal-filter="scene">Scènes</button>' +
         '<button type="button" class="op4-gal-filter ' + (galleryFilter === 'background' ? 'active' : '') + '" data-gal-filter="background">Décors</button>' +
         '</div>' +
+        '<select id="op4_gal_owner" class="op4-select"><option value="">Tous les personnages</option>' +
+        galleryOwners.map(n => '<option value="' + esc(n) + '" ' + (n === galleryOwner ? 'selected' : '') + '>' + esc(n) + ' (' + galleryItemsCache.filter(it => galleryOwnerOf(it) === n).length + ')</option>').join('') +
+        '</select>' +
         (filteredGallery.length
           ? '<div class="op4-gal-grid">' + filteredGallery.map((it, idx) =>
               '<button type="button" class="op4-gal-tile" data-gal-idx="' + idx + '">' +
@@ -4966,6 +4982,10 @@
         galleryFilter = btn.getAttribute('data-gal-filter') || 'all';
         renderPanel();
       };
+    });
+    root.querySelector('#op4_gal_owner')?.addEventListener('change', e => {
+      galleryOwner = e.target.value;
+      renderPanel();
     });
     root.querySelectorAll('[data-gal-idx]').forEach(btn => {
       btn.onclick = () => {
@@ -5515,6 +5535,7 @@
       state.settings.referenceMode = previousMode;
     }
     const dataUrl = await enqueueNovelTask(() => sendNovelAIRequest(built.request, built.preciseChars, built.v5));
+    built.meta.owner = from || getCurrentBotContext().botName || '';
     savePromptRecord(built.meta.id, built.meta);
     await galleryAddImage(info.chatId || getCurrentChatId(), 'phone_' + Date.now(), dataUrl, built.meta);
     addDiag('Téléphone', 'ok', 'Photo créée pour le téléphone.');
@@ -5528,7 +5549,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.10.1',
+    version: '4.11.0',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
