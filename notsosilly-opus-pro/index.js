@@ -3141,8 +3141,9 @@
         const total = galleryList.length;
         chatLabelEl.textContent = 'Galerie';
         chatCountEl.textContent = (galleryIdx + 1) + ' / ' + total;
-        chatPrevBtn.disabled = galleryIdx <= 0;
-        chatNextBtn.disabled = galleryIdx >= total - 1;
+        chatPrevBtn.style.display = 'none';
+        chatNextBtn.style.display = 'none';
+        chatNav.classList.add('op4-count-only');
         chatNav.style.display = total > 1 ? 'inline-flex' : 'none';
         nav.style.display = 'none';
         stagePrev.style.display = total > 1 ? 'inline-flex' : 'none';
@@ -3155,16 +3156,22 @@
         const rec = getCurrentRec();
         const verTotal = rec?.items?.length || 0;
         const verIdx = rec?.activeIndex || 0;
+        const cardTotal = chatCards.length;
+
         countEl.textContent = (verIdx + 1) + ' / ' + verTotal;
         prevBtn.disabled = verIdx <= 0;
         nextBtn.disabled = verIdx >= verTotal - 1;
+        const showVerBtns = cardTotal > 1;
+        prevBtn.style.display = showVerBtns ? '' : 'none';
+        nextBtn.style.display = showVerBtns ? '' : 'none';
+        nav.classList.toggle('op4-count-only', !showVerBtns);
         nav.style.display = verTotal > 1 ? 'inline-flex' : 'none';
 
-        const cardTotal = chatCards.length;
         chatLabelEl.textContent = 'Chat';
         chatCountEl.textContent = (cardIdx + 1) + ' / ' + cardTotal;
-        chatPrevBtn.disabled = cardIdx <= 0;
-        chatNextBtn.disabled = cardIdx >= cardTotal - 1;
+        chatPrevBtn.style.display = 'none';
+        chatNextBtn.style.display = 'none';
+        chatNav.classList.add('op4-count-only');
         chatNav.style.display = cardTotal > 1 ? 'inline-flex' : 'none';
 
         if (cardTotal > 1) {
@@ -3470,10 +3477,8 @@
 
       const hasMany = list.length > 1;
       const navHtml = hasMany
-        ? '<div class="op4-swipe-nav">' +
-          '<button type="button" class="op4-nav-btn" id="op4_gd_prev" title="Image précédente" ' + (curIdx <= 0 ? 'disabled' : '') + '>‹</button>' +
-          '<span class="op4-swipe-count">' + (curIdx + 1) + ' / ' + list.length + '</span>' +
-          '<button type="button" class="op4-nav-btn" id="op4_gd_next" title="Image suivante" ' + (curIdx >= list.length - 1 ? 'disabled' : '') + '>›</button>' +
+        ? '<div class="op4-swipe-nav op4-count-only">' +
+          '<span class="op4-swipe-count" id="op4_gd_count">' + (curIdx + 1) + ' / ' + list.length + '</span>' +
           '</div>'
         : '';
 
@@ -3507,8 +3512,6 @@
         '</div>';
 
       modal.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModal);
-      modal.querySelector('#op4_gd_prev')?.addEventListener('click', () => step(-1));
-      modal.querySelector('#op4_gd_next')?.addEventListener('click', () => step(1));
       modal.querySelector('#op4_gd_stage_prev')?.addEventListener('click', () => step(-1));
       modal.querySelector('#op4_gd_stage_next')?.addEventListener('click', () => step(1));
       modal.querySelector('#op4_gd_img')?.addEventListener('click', () => {
@@ -5241,7 +5244,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.13.3 ===',
+        '=== Rapport Opus Pro 4.13.4 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -6315,7 +6318,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.13.3',
+    version: '4.13.4',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,

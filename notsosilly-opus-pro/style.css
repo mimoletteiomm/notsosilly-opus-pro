@@ -517,6 +517,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.op4-count-only {
+  padding: 5px 8px;
+}
+
 .op4-inline-bar-btns {
   display: flex;
   flex-wrap: wrap;
