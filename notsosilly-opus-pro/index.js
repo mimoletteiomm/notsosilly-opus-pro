@@ -674,6 +674,7 @@
     if (cid !== '__backgrounds__' && !meta.owner) {
       meta.owner = items.find(x => x.meta?.owner)?.meta.owner || getCurrentBotContext().botName || '';
     }
+    if (!meta.anchor) meta.anchor = items.find(x => x.meta?.anchor)?.meta.anchor || '';
     items.push({
       id: meta.id,
       dataUrl,
@@ -809,8 +810,10 @@
     if (!records.length) return 0;
 
     let restored = 0;
-    for (const rec of records) {
-      const msgEl = document.querySelector('#chat .mes[mesid="' + rec.mesId + '"]');
+    const ordered = [...records].sort((a, b) => String(a.mesId).localeCompare(String(b.mesId), 'fr', { numeric: true }));
+    for (const rec of ordered) {
+      const [baseId, scene] = String(rec.mesId).split('#');
+      const msgEl = document.querySelector('#chat .mes[mesid="' + baseId + '"]');
       if (!msgEl) continue;
       const mesText = msgEl.querySelector('.mes_text');
       if (!mesText) continue;
@@ -821,7 +824,14 @@
 
       // Remove/replace any broken [IMG:GEN] sun placeholder left after reload
       const broken = mesText.querySelector('img[data-iig-instruction], img[src="[IMG:GEN]"]');
-      if (broken) {
+      if (scene) {
+        broken?.remove();
+        const holder = document.createElement('div');
+        const active = rec.items[rec.activeIndex || 0] || rec.items[0];
+        const total = records.filter(r => String(r.mesId).startsWith(baseId + '#')).length;
+        placeSceneNode(mesText, holder, active?.meta?.anchor, Number(scene) - 1, total);
+        renderInlineImageCardFromRecord(rec, holder);
+      } else if (broken) {
         renderInlineImageCardFromRecord(rec, broken);
       } else {
         const holder = document.createElement('div');
@@ -4370,7 +4380,7 @@
       const limit = i >= recent.length - 4 ? 750 : 380;
       return (m.is_user ? 'User' : (m.name || 'Bot')) + ': ' + String(m.mes || '').replace(/<img[^>]*>/gi, '').slice(0, limit);
     }).join('\n---\n');
-    const cleanLatest = String(latestText || '').replace(/<img[^>]*>/gi, '').slice(0, isFanficMode() ? 12000 : 3500);
+    const cleanLatest = String(latestText || '').replace(/<img[^>]*>/gi, '').slice(0, isFanficMode() ? 24000 : 3500);
     const parts = [];
     if (history) parts.push('[HISTORIQUE DU RP (12 DERNIERS MESSAGES) — SUIS LES VÊTEMENTS, DÉSHABILLAGES, COIFFURES ET LIEUX]\n' + history);
     parts.push('[DERNIER MESSAGE À ILLUSTRER]\n' + cleanLatest);
@@ -4387,6 +4397,97 @@
     } catch (_) {
       return null;
     }
+  }
+
+  // --- Fanfiction : chaque image est posée dans le texte, au moment qu'elle montre ---
+  function normalizeAnchorText(text) {
+    return String(text || '').toLowerCase().replace(/[*_~`#>"“”«»‘’']/g, '').replace(/\s+/g, ' ');
+  }
+
+  // Insère node après la ligne ou le paragraphe contenant la phrase repère.
+  function placeAtAnchor(mesText, node, anchor) {
+    const needle = normalizeAnchorText(anchor).trim();
+    if (!mesText || !needle) return false;
+    const walker = document.createTreeWalker(mesText, NodeFilter.SHOW_TEXT);
+    let flat = '';
+    const ends = [];
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+      if (t.parentElement?.closest('.op4-inline-wrap, .op4-inline-loading, .op4-inline-error')) continue;
+      flat = (flat + normalizeAnchorText(t.nodeValue)).replace(/ {2,}/g, ' ');
+      ends.push({ node: t, end: flat.length });
+    }
+    let found = '';
+    for (const part of [needle, needle.slice(-45), needle.slice(0, 45)]) {
+      if (part && flat.includes(part)) { found = part; break; }
+    }
+    if (!found) return false;
+    const stop = flat.indexOf(found) + found.length;
+    let el = (ends.find(e => e.end >= stop) || ends[ends.length - 1]).node;
+    const isBlock = n => /^(P|LI|BLOCKQUOTE|DIV|H[1-6]|PRE|UL|OL)$/.test(n?.nodeName || '');
+    while (el.parentNode !== mesText && !isBlock(el.parentNode)) el = el.parentNode;
+    let br = el.nextSibling;
+    while (br && br.nodeName !== 'BR') br = br.nextSibling;
+    let after = br || el;
+    if (!br) {
+      while (after.parentNode !== mesText) after = after.parentNode;
+    }
+    // Plusieurs images au même endroit restent dans l'ordre.
+    while (after.nextSibling?.classList?.contains('op4-inline-wrap') || after.nextSibling?.classList?.contains('op4-inline-loading')) after = after.nextSibling;
+    after.parentNode.insertBefore(node, after.nextSibling);
+    return true;
+  }
+
+  function placeSceneNode(mesText, node, anchor, index, total) {
+    if (!mesText || placeAtAnchor(mesText, node, anchor)) return;
+    // Phrase introuvable : les images sont réparties régulièrement dans le texte.
+    const blocks = Array.from(mesText.children).filter(c => !String(c.className).startsWith('op4-'));
+    const at = blocks[Math.max(0, Math.ceil(blocks.length * (index + 1) / (total + 1)) - 1)];
+    mesText.insertBefore(node, at ? at.nextSibling : null);
+  }
+
+  async function getSceneRecords(chatId, mesKey) {
+    const all = await galleryGetAllForChat(chatId);
+    return all.filter(r => String(r.mesId).startsWith(mesKey + '#'));
+  }
+
+  async function illustrateScenes(parsed, mesKey, host) {
+    const wanted = Number(state.settings.fanficImageCount) || 1;
+    const scenes = (Array.isArray(parsed.scenes) ? parsed.scenes : [parsed]).slice(0, wanted);
+    const safe = scenes.filter(sc => sc && !sc.blocked_minor);
+    if (safe.length < scenes.length) addDiag('Scène', 'info', 'Aucune image pour les scènes sexuelles impliquant un mineur.');
+    const chatId = getCurrentChatId();
+    const loaders = safe.map((scene, i) => {
+      const loader = createLoadingCard('En file (' + (i + 1) + '/' + safe.length + ')…', 'Une image à la fois');
+      placeSceneNode(host, loader.el, scene.anchor, i, safe.length);
+      return loader;
+    });
+    let failed = 0;
+    for (let i = 0; i < safe.length; i++) {
+      const loader = loaders[i];
+      loader.setPhase('Image ' + (i + 1) + '/' + safe.length + '…');
+      setPanelBusyPhase('Image ' + (i + 1) + '/' + safe.length + '…');
+      try {
+        // On a changé de chat : le reste de la file est annulé, rien n'est dépensé.
+        if (getCurrentChatId() !== chatId) break;
+        const built = buildNovelPayload(safe[i]);
+        built.meta.anchor = String(safe[i].anchor || '');
+        const dataUrl = await enqueueNovelTask(() => sendNovelAIRequest(built.request, built.preciseChars, built.v5));
+        savePromptRecord(built.meta.id, built.meta);
+        const rec = await galleryAddImage(chatId, mesKey + '#' + (i + 1), dataUrl, built.meta);
+        const old = host?.querySelector('.op4-inline-wrap[data-op4-key="' + rec.key + '"]');
+        renderInlineImageCardFromRecord(rec, old || loader.el);
+        if (old) loader.el.remove();
+      } catch (e) {
+        failed++;
+        addDiag('Scène', 'err', 'Image ' + (i + 1) + ' : ' + (e?.message || e));
+        loader.el.remove();
+      } finally {
+        loader.stop();
+      }
+    }
+    loaders.forEach(l => { l.stop(); l.el.remove(); });
+    addDiag('Scène', failed ? 'info' : 'ok', (safe.length - failed) + '/' + safe.length + ' image(s) placée(s) dans le texte.');
+    if (safe.length && failed === safe.length) throw new Error('Aucune image n’a pu être générée (voir le Journal).');
   }
 
   async function illustrateTextMessage(messageText, messageEl, mesKey) {
@@ -4467,9 +4568,16 @@
         '\n\nReturn ONLY one valid JSON object (no markdown fences):\n' +
         '{"prompt":"framing, camera angle, setting, lighting, weather, manhwa BL atmosphere & shared FX","aspect_ratio":"2:3","pov":false,"nsfw":false,"close_contact":false,"cast":[{"name":"ExactName","form":"","x":0.32,"y":0.5,"pose":"exact pose, hand/arm actions, gaze","expression":"exact expression + manpu symbols (anger vein, sweatdrop, blush, trembling...)","outfit":"exact current outfit worn right now","outfit_changed":true,"hair":"","hair_changed":false,"undressed":false,"ref_section":"","undesired":"character-specific negatives (removed old clothes if changed)"}],"bg_reuse":"","bg_name":"","bg_prompt":""}';
 
+      const imageCount = fanfic ? (Number(state.settings.fanficImageCount) || 1) : 1;
+      const sceneRules = fanfic
+        ? '\n\nSCENES (this replaces the single-object format above): return {"scenes":[...],"new_characters":[...]} with exactly ' + imageCount + ' scene(s), in the order of the story, ' +
+          'each showing a DIFFERENT key moment spread across the latest message (fewer only if it is too short). Each scene has all the fields above (prompt, aspect_ratio, pov, nsfw, close_contact, cast) plus "anchor": ' +
+          'one sentence or part of a sentence (6 to 20 words) copied EXACTLY, character for character, from the latest message, at the point where that moment happens. The age rule applies to each scene separately.'
+        : '';
+
       setPanelBusyPhase('Analyse de la scène…');
       const llmRes = await callProxyLLM([
-        { role: 'system', content: systemPrompt },
+        { role: 'system', content: systemPrompt + sceneRules },
         { role: 'user', content: buildRecentSceneContext(messageText) },
       ]);
       addDiag('Proxy', 'ok', 'Scène analysée via ' + llmRes.protocol + '.');
@@ -4488,7 +4596,18 @@
         return { bgHandled: true };
       }
 
-      if (fanfic) addFanficSheets(parsed.new_characters);
+      if (fanfic) {
+        addFanficSheets(parsed.new_characters);
+        loader.stop();
+        loader.el.remove();
+        await illustrateScenes(parsed, mesKey || String(messageEl?.getAttribute('mesid') || Date.now()), targetHost);
+        const bg = (Array.isArray(parsed.scenes) ? parsed.scenes : [parsed]).find(sc => sc?.bg_prompt || sc?.bg_reuse) || parsed;
+        if (state.settings.autoBackgroundEnabled && (bg.bg_prompt || bg.bg_reuse) && getCurrentBotContext().isInChat) {
+          await applyOrGenerateBotBackground({ name: bg.bg_name || bg.bg_reuse || 'Décor', prompt: bg.bg_prompt || '', reuseName: bg.bg_reuse || '', forceNew: false })
+            .catch(e => addDiag('Décor', 'err', e?.message || String(e)));
+        }
+        return { bgHandled: true };
+      }
       loader.setPhase('Génération NovelAI…', 'Envoi de la composition et des fiches personnages');
       setPanelBusyPhase('Génération NovelAI…');
       const built = buildNovelPayload(parsed);
@@ -4708,7 +4827,7 @@
     const curChatKey = getCurrentChatId();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.12.2 ===',
+        '=== Rapport Opus Pro 4.13.0 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -4742,7 +4861,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.12.2</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.13.0</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -4781,6 +4900,11 @@
         '<label class="op4-check"><input type="checkbox" id="op4_auto_illus" ' + (state.autoIllustrate ? 'checked' : '') + ' /><span>Illustrer chaque nouvelle réponse</span></label>' +
         '<label class="op4-check"><input type="checkbox" id="op4_fanfic" ' + (isFanficMode() ? 'checked' : '') + (getCurrentBotContext().isInChat ? '' : ' disabled') + ' /><span>Mode fanfiction (pour ce bot)</span></label>' +
         '<div class="op4-hint">Ignore ta persona et le bot narrateur, et crée tout seul les fiches des personnages de l’histoire. Nécessite le Proxy.</div>' +
+        (isFanficMode()
+          ? '<label class="op4-field"><span>Images par réponse (une à la fois)</span><select id="op4_fanfic_count" class="op4-select">' +
+            [1, 2, 3, 4, 5, 6].map(n => '<option value="' + n + '" ' + ((Number(s.fanficImageCount) || 1) === n ? 'selected' : '') + '>' + n + '</option>').join('') +
+            '</select></label>'
+          : '') +
         '<label class="op4-check"><input type="checkbox" id="op4_auto_npc" ' + (s.autoDetectNpc ? 'checked' : '') + ' /><span>Proposer de créer les nouveaux NPC</span></label>' +
         '<button type="button" id="op4_save_gen" class="op4-btn op4-btn-full">Enregistrer</button>' +
         '</div>'
@@ -5152,6 +5276,10 @@
       else delete state.fanficBots[bot.botKey];
       saveState();
       renderPanel();
+    });
+    root.querySelector('#op4_fanfic_count')?.addEventListener('change', (ev) => {
+      state.settings.fanficImageCount = Number(ev.target.value) || 1;
+      saveState();
     });
     root.querySelector('#op4_persona_select')?.addEventListener('change', (ev) => switchPersona(ev.target.value));
     root.querySelectorAll('[data-persona-step]').forEach(btn => {
@@ -5533,6 +5661,11 @@
         const msgEl = document.querySelector('#chat .mes[mesid="' + mesKey + '"]');
         const msg = ctx.chat?.[mesId]?.mes || '';
 
+        if ((await getSceneRecords(getCurrentChatId(), mesKey)).length) {
+          await restoreImagesForVisibleChat();
+          return;
+        }
+
         // Restore saved gallery images for this message if present (prevents sun placeholder & double gen)
         const existingSaved = await galleryGetRecord(getCurrentChatId(), mesKey);
         if (existingSaved && Array.isArray(existingSaved.items) && existingSaved.items.length > 0) {
@@ -5692,7 +5825,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.12.2',
+    version: '4.13.0',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
