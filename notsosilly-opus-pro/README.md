@@ -1,7 +1,14 @@
-# Opus Pro v4.8.3 — Extension SillyTavern
+# Opus Pro v4.8.4 — Extension SillyTavern
 
 Extension autonome en français, conçue spécialement pour téléphone et **NovelAI Opus**.
 Inspirée par **aceeenvw/notsosillynotsoimages** & **0xl0cal/sillyimages** (licence **AGPL-3.0-only**).
+
+## Nouveautés v4.8.4
+
+- **Affichage automatique garanti à l’entrée du chat** :
+  - Récupère et migre automatiquement les anciens décors (créés avant la 4.8.3) vers leur bot correspondant.
+  - Empêche SillyTavern d’écraser le décor après le chargement du chat grâce à une surveillance directe de `#bg1` et `#bg_custom` (active uniquement tant que tu es dans le bot).
+  - Réutilise automatiquement un décor du bot si les messages récents du chat correspondent à un lieu déjà enregistré.
 
 ## Nouveautés v4.8.3
 
