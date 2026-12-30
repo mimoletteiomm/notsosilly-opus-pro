@@ -1267,3 +1267,55 @@
   color: #f3cbbd;
   font-weight: 600;
 }
+
+.op4-bg-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--op4-line);
+  background: var(--op4-surface);
+}
+
+.op4-bg-row.is-active {
+  border-color: var(--op4-accent);
+  background: rgba(207, 125, 97, 0.1);
+}
+
+.op4-bg-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.op4-bg-mini {
+  width: 54px;
+  height: 36px;
+  border-radius: 7px;
+  object-fit: cover;
+  border: 1px solid var(--op4-line);
+  flex-shrink: 0;
+  background: #100e0d;
+}
+
+.op4-bg-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.op4-bg-row-actions .op4-mini-btn {
+  min-width: 30px;
+  padding: 0 7px;
+  text-align: center;
+}

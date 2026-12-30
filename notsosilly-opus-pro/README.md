@@ -1,7 +1,15 @@
-# Opus Pro v4.8.2 — Extension SillyTavern
+# Opus Pro v4.8.3 — Extension SillyTavern
 
 Extension autonome en français, conçue spécialement pour téléphone et **NovelAI Opus**.
 Inspirée par **aceeenvw/notsosillynotsoimages** & **0xl0cal/sillyimages** (licence **AGPL-3.0-only**).
+
+## Nouveautés v4.8.3
+
+- **Décors 100 % isolés par bot (jamais globaux ni hors bot)** :
+  - Chaque décor généré est lié uniquement au bot actif (`botKey`) — changer de bot ou revenir sur l’écran d’accueil de SillyTavern retire proprement le décor précédent (`clearChatBackgroundCss()`) et n’étend plus jamais le décor d’un bot aux autres écrans.
+- **Réutilisation automatique par lieu (0 Anlas)** :
+  - Tous les décors créés pour un bot sont conservés dans sa liste **Décors enregistrés pour <Bot>** (onglet **Décor**).
+  - Quand le RP retourne dans un lieu déjà visité (même endroit et même moment/météo), Opus Pro réapplique l’image existante instantanément sans en régénérer une nouvelle.
 
 ## Nouveautés v4.8.2
 

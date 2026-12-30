@@ -175,7 +175,8 @@
   let busyPhase = '';
   let busyStartedAt = 0;
   let busyTimerHandle = null;
-  let lastBgPreview = null; // { name, dataUrl, prompt }
+  let lastBgPreview = null; // { id, botKey, name, dataUrl, prompt, summary, meta }
+  let botSavedBgsCache = []; // saved backgrounds belonging strictly to current botKey
   let promptHistory = loadPromptMap();
   let diagLogs = loadDiagLogs();
   let hooksRegistered = false;
@@ -276,10 +277,46 @@
     };
   }
 
+  function getCurrentBotContext() {
+    const ctx = getCtx();
+    if (!ctx) return { isInChat: false, botKey: '', botName: '' };
+    if (ctx.groupId) {
+      const gId = String(ctx.groupId);
+      const grp = Array.isArray(ctx.groups) ? ctx.groups.find(g => String(g?.id) === gId) : null;
+      return {
+        isInChat: true,
+        botKey: 'group::' + slugKey(gId),
+        botName: String(grp?.name || ctx.name2 || 'Groupe').trim(),
+      };
+    }
+    const rawCid = ctx.characterId;
+    const charIndex = Number(rawCid);
+    if (
+      rawCid !== undefined &&
+      rawCid !== null &&
+      rawCid !== '' &&
+      Number.isInteger(charIndex) &&
+      charIndex >= 0 &&
+      ctx.characters?.[charIndex]
+    ) {
+      const card = ctx.characters[charIndex];
+      const botName = String(card.name || ctx.name2 || 'Bot').trim();
+      return {
+        isInChat: true,
+        botKey: 'bot::' + slugKey(card.avatar || botName),
+        botName,
+      };
+    }
+    return { isInChat: false, botKey: '', botName: '' };
+  }
+
   function getCurrentChatId() {
     const ctx = getCtx();
-    const raw = ctx?.getCurrentChatId?.() || ctx?.chatId || ctx?.characterId;
-    return String(raw ?? 'global');
+    const raw = ctx?.getCurrentChatId?.() || ctx?.chatId;
+    if (raw) return String(raw);
+    const botCtx = getCurrentBotContext();
+    if (botCtx.isInChat && botCtx.botKey) return 'chat_' + botCtx.botKey;
+    return 'global';
   }
 
   function makeGalleryKey(chatId, mesId) {
@@ -701,11 +738,36 @@
     const rec = await galleryGetRecord(chatId, mesId);
     if (!rec || !Array.isArray(rec.items)) return null;
     const nextItems = rec.items.filter((it, idx) => (it.id || it.meta?.id || String(idx)) !== String(itemId));
+    if (String(chatId) === BG_CHAT_ID) {
+      try {
+        const cache = JSON.parse(localStorage.getItem(BG_CACHE_KEY) || '{}');
+        if (cache && typeof cache === 'object') {
+          if (cache.chats && typeof cache.chats === 'object') {
+            Object.keys(cache.chats).forEach(ck => {
+              if (cache.chats[ck]?.id === String(itemId)) delete cache.chats[ck];
+            });
+          }
+          Object.keys(cache).forEach(ck => {
+            if (ck !== 'chats' && cache[ck]?.id === String(itemId)) delete cache[ck];
+          });
+          localStorage.setItem(BG_CACHE_KEY, JSON.stringify(cache));
+        }
+      } catch (_) {}
+      if (lastBgPreview?.id === String(itemId)) {
+        lastBgPreview = null;
+        lastAnalyzedBgKey = '';
+        clearChatBackgroundCss();
+      }
+    }
     if (nextItems.length === 0) {
       await galleryDeleteRecord(chatId, mesId);
       const wrap = document.querySelector('#chat .op4-inline-wrap[data-op4-key="' + rec.key + '"]');
       if (wrap) wrap.remove();
       await galleryGetAllImages();
+      if (String(chatId) === BG_CHAT_ID) {
+        const botCtx = getCurrentBotContext();
+        botSavedBgsCache = botCtx.isInChat ? await getBotSavedBackgrounds(botCtx.botKey) : [];
+      }
       return null;
     }
     rec.items = nextItems;
@@ -714,6 +776,10 @@
     const wrap = document.querySelector('#chat .op4-inline-wrap[data-op4-key="' + rec.key + '"]');
     if (wrap) renderInlineImageCardFromRecord(rec, wrap);
     await galleryGetAllImages();
+    if (String(chatId) === BG_CHAT_ID) {
+      const botCtx = getCurrentBotContext();
+      botSavedBgsCache = botCtx.isInChat ? await getBotSavedBackgrounds(botCtx.botKey) : [];
+    }
     return rec;
   }
 
@@ -1632,12 +1698,13 @@
   }
 
   // -------------------------------------------------------------------------
-  // 3. BACKGROUND DÉDIÉ (SON PROPRE ARTISTE + SON PROPRE PROMPT + APPLICATION DIRECTE)
+  // 3. BACKGROUND ISOLÉ PAR BOT (UNIQUE AU BOT + RÉUTILISATION PAR LIEU)
   // -------------------------------------------------------------------------
   function applyChatBackgroundCss(dataUrl) {
-    if (!dataUrl) return;
+    if (!dataUrl || !getCurrentBotContext().isInChat) return;
     const applyToEl = (el) => {
       if (!el) return;
+      el.dataset.op4BgApplied = '1';
       el.style.backgroundImage = 'url("' + dataUrl + '")';
       el.style.backgroundSize = 'cover';
       el.style.backgroundPosition = 'center';
@@ -1646,6 +1713,188 @@
     };
     applyToEl(document.getElementById('bg1'));
     applyToEl(document.getElementById('bg_custom'));
+  }
+
+  function clearChatBackgroundCss() {
+    const clearEl = (el) => {
+      if (!el || el.dataset?.op4BgApplied !== '1') return;
+      el.style.backgroundImage = '';
+      el.style.backgroundSize = '';
+      el.style.backgroundPosition = '';
+      el.style.backgroundRepeat = '';
+      el.style.opacity = '';
+      delete el.dataset.op4BgApplied;
+    };
+    clearEl(document.getElementById('bg1'));
+    clearEl(document.getElementById('bg_custom'));
+  }
+
+  function saveChatBgPointer(chatKey, botKey, meta) {
+    if (!chatKey || chatKey === 'global' || !botKey || !meta?.id) return;
+    try {
+      const raw = JSON.parse(localStorage.getItem(BG_CACHE_KEY) || '{}') || {};
+      const chats = raw.chats && typeof raw.chats === 'object' ? { ...raw.chats } : {};
+      chats[chatKey] = {
+        id: meta.id,
+        botKey,
+        name: meta.name || 'Décor',
+        locationKey: meta.locationKey || slugKey(meta.name || ''),
+      };
+      localStorage.setItem(BG_CACHE_KEY, JSON.stringify({ chats }));
+    } catch (_) {}
+  }
+
+  function clearChatBgPointer(chatKey) {
+    if (!chatKey) return;
+    try {
+      const raw = JSON.parse(localStorage.getItem(BG_CACHE_KEY) || '{}') || {};
+      if (raw.chats && typeof raw.chats === 'object') {
+        delete raw.chats[chatKey];
+        localStorage.setItem(BG_CACHE_KEY, JSON.stringify({ chats: raw.chats }));
+      } else {
+        delete raw[chatKey];
+        localStorage.setItem(BG_CACHE_KEY, JSON.stringify(raw));
+      }
+    } catch (_) {}
+  }
+
+  async function getBotSavedBackgrounds(botKey) {
+    if (!botKey) return [];
+    const rows = await galleryGetAllForChat(BG_CHAT_ID);
+    const out = [];
+    rows.forEach(rec => {
+      if (!rec || !Array.isArray(rec.items)) return;
+      rec.items.forEach((item, idx) => {
+        if (!item?.dataUrl) return;
+        const m = item.meta || {};
+        if (m.kind !== 'background' || m.botKey !== botKey) return;
+        out.push({
+          key: rec.key,
+          chatId: rec.chatId,
+          mesId: rec.mesId,
+          itemId: item.id || m.id || String(idx),
+          dataUrl: item.dataUrl,
+          meta: m,
+          createdAt: m.dateLabel || item.createdAt || m.createdAt || '',
+          timestamp: extractTimestampFromMeta(m, item.createdAt),
+        });
+      });
+    });
+    out.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+    return out;
+  }
+
+  const BG_MATCH_STOP = new Set([
+    'the','a','an','of','in','at','on','to','and','or','with','no','humans','scenery','detailed','background',
+    'indoors','outdoors','le','la','les','de','du','des','un','une','en','au','aux','et','dans','sous','sur','pour','decor','lieu',
+  ]);
+
+  function tokenizeBgTerms(str) {
+    return String(str || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .split(/\s+/)
+      .filter(w => w && w.length >= 2 && !BG_MATCH_STOP.has(w));
+  }
+
+  function extractBgMoodGroup(str) {
+    const s = String(str || '').toLowerCase();
+    const time = /\b(night|midnight|moonlight|nuit|minuit)\b/.test(s)
+      ? 'night'
+      : /\b(sunset|dusk|evening|twilight|crepuscule|crépuscule|soir)\b/.test(s)
+      ? 'dusk'
+      : /\b(day|daylight|morning|afternoon|noon|sunny|jour|matin|apres-midi|après-midi)\b/.test(s)
+      ? 'day'
+      : '';
+    const weather = /\b(rain|rainy|storm|thunder|downpour|pluie|orage)\b/.test(s)
+      ? 'rain'
+      : /\b(snow|snowy|blizzard|neige)\b/.test(s)
+      ? 'snow'
+      : '';
+    return { time, weather };
+  }
+
+  function findMatchingBotBackground(botBgs, targetName, targetPrompt = '') {
+    if (!Array.isArray(botBgs) || botBgs.length === 0) return null;
+    const targetNameSlug = slugKey(targetName);
+    const targetAll = String(targetName || '') + ' ' + String(targetPrompt || '');
+    const targetMood = extractBgMoodGroup(targetAll);
+    const targetNameTerms = tokenizeBgTerms(targetName);
+    const targetAllTerms = new Set(tokenizeBgTerms(targetAll));
+
+    let best = null;
+    let bestScore = 0;
+
+    for (const bg of botBgs) {
+      const bgName = String(bg.meta?.name || '');
+      const bgPrompt = String(bg.meta?.cleanPrompt || bg.meta?.mainPrompt || '');
+      const bgAll = bgName + ' ' + bgPrompt;
+      const bgMood = extractBgMoodGroup(bgAll);
+
+      // Don't reuse a daytime/clear background for a rainy/night scene or vice-versa
+      if (targetMood.time && bgMood.time && targetMood.time !== bgMood.time) continue;
+      if (targetMood.weather && bgMood.weather !== targetMood.weather) continue;
+      if (!targetMood.weather && bgMood.weather) continue;
+
+      if (targetName && slugKey(bgName) === targetNameSlug && targetNameSlug !== 'default' && targetNameSlug !== 'decor') {
+        return bg;
+      }
+
+      const bgNameTerms = tokenizeBgTerms(bgName);
+      if (targetNameTerms.length > 0 && bgNameTerms.length > 0) {
+        const bgSet = new Set(bgNameTerms);
+        const sharedName = targetNameTerms.filter(t => bgSet.has(t)).length;
+        const nameRatio = sharedName / Math.max(targetNameTerms.length, bgNameTerms.length);
+        if (nameRatio >= 0.7 && sharedName >= 1) {
+          const score = 2 + nameRatio;
+          if (score > bestScore) {
+            bestScore = score;
+            best = bg;
+          }
+          continue;
+        }
+      }
+
+      const bgAllTerms = new Set(tokenizeBgTerms(bgAll));
+      if (targetAllTerms.size >= 2 && bgAllTerms.size >= 2) {
+        let shared = 0;
+        targetAllTerms.forEach(t => { if (bgAllTerms.has(t)) shared++; });
+        const denom = Math.min(targetAllTerms.size, bgAllTerms.size);
+        const overlap = denom > 0 ? shared / denom : 0;
+        if (shared >= 3 && overlap >= 0.6) {
+          if (overlap > bestScore) {
+            bestScore = overlap;
+            best = bg;
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  async function applySavedBackgroundItem(item) {
+    const botCtx = getCurrentBotContext();
+    const chatKey = getCurrentChatId();
+    if (!botCtx.isInChat || !botCtx.botKey || !item?.dataUrl) return false;
+    if (item.meta?.botKey && item.meta.botKey !== botCtx.botKey) return false;
+
+    applyChatBackgroundCss(item.dataUrl);
+    saveChatBgPointer(chatKey, botCtx.botKey, item.meta || { id: item.itemId, name: 'Décor' });
+    lastBgPreview = {
+      id: item.itemId,
+      botKey: botCtx.botKey,
+      name: item.meta?.name || 'Décor actuel',
+      dataUrl: item.dataUrl,
+      prompt: item.meta?.mainPrompt || '',
+      summary: item.meta?.weather || '',
+      meta: item.meta || {},
+    };
+    lastAnalyzedBgKey = String(lastBgPreview.name || '').toLowerCase().trim();
+    addDiag('Décor', 'ok', 'Décor de ' + botCtx.botName + ' réutilisé (0 Anlas) : ' + lastBgPreview.name);
+    renderPanel();
+    return true;
   }
 
   async function tryUploadBackgroundToST(dataUrl, filename) {
@@ -1667,6 +1916,10 @@
 
   async function generateBackground({ name, prompt, saveToPresets = false }) {
     const s = state.settings;
+    const botCtx = getCurrentBotContext();
+    if (!botCtx.isInChat || !botCtx.botKey) {
+      throw new Error('Ouvre d’abord le chat d’un bot pour lui créer un décor unique.');
+    }
     const cleanDesc = String(prompt || '').trim();
     if (!cleanDesc) throw new Error('Décrivez le décor avant de générer.');
 
@@ -1716,7 +1969,7 @@
 
     const dataUrl = await enqueueNovelTask(() => sendNovelAIRequest(request, [], false));
     applyChatBackgroundCss(dataUrl);
-    addDiag('Décor', 'ok', 'Background appliqué : ' + (name || 'Décor'));
+    addDiag('Décor', 'ok', 'Décor unique créé pour ' + botCtx.botName + ' : ' + (name || 'Décor'));
 
     const slug = String(name || 'decor').toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 32) || 'decor';
     const filename = 'opus_bg_' + slug + '.png';
@@ -1725,10 +1978,14 @@
     const chatKey = getCurrentChatId();
     const bgTs = Date.now();
     const meta = {
-      id: 'bg_' + bgTs,
+      id: 'bg_' + bgTs + '_' + Math.random().toString(36).slice(2, 5),
       kind: 'background',
+      botKey: botCtx.botKey,
+      botName: botCtx.botName,
       chatKey,
+      locationKey: slugKey(name || cleanDesc.slice(0, 40)),
       name: name || 'Décor',
+      cleanPrompt: cleanDesc,
       timestamp: bgTs,
       dateLabel: formatFrDateTime(bgTs),
       createdAt: new Date(bgTs).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
@@ -1750,16 +2007,11 @@
     };
     savePromptRecord(meta.id, meta);
     await galleryAddImage(BG_CHAT_ID, meta.id, dataUrl, meta).catch(() => {});
+    saveChatBgPointer(chatKey, botCtx.botKey, meta);
 
-    // Save tiny pointer (no base64 bloat in localStorage!) so each chat restores its background from IndexedDB
-    try {
-      const cache = JSON.parse(localStorage.getItem(BG_CACHE_KEY) || '{}');
-      cache[chatKey] = { id: meta.id, name: name || slug, prompt: input };
-      localStorage.setItem(BG_CACHE_KEY, JSON.stringify(cache));
-    } catch (_) {}
-
-    lastBgPreview = { id: meta.id, name: name || 'Décor actuel', dataUrl, prompt: input, meta };
+    lastBgPreview = { id: meta.id, botKey: botCtx.botKey, name: meta.name, dataUrl, prompt: input, meta };
     lastAnalyzedBgKey = String(meta.name || input || '').toLowerCase().trim();
+    botSavedBgsCache = await getBotSavedBackgrounds(botCtx.botKey);
 
     if (saveToPresets) {
       state.backgrounds.unshift({
@@ -1777,31 +2029,70 @@
     return { dataUrl, meta, uploaded };
   }
 
+  async function applyOrGenerateBotBackground({ name, prompt, reuseName = '', forceNew = false }) {
+    const botCtx = getCurrentBotContext();
+    if (!botCtx.isInChat || !botCtx.botKey) return { changed: false, reason: 'not_in_bot' };
+
+    const botBgs = await getBotSavedBackgrounds(botCtx.botKey);
+    botSavedBgsCache = botBgs;
+
+    if (!forceNew) {
+      const candidate = findMatchingBotBackground(botBgs, reuseName || name, prompt);
+      if (candidate) {
+        if (lastBgPreview?.id === candidate.itemId && lastBgPreview?.botKey === botCtx.botKey) {
+          applyChatBackgroundCss(candidate.dataUrl);
+          return { changed: false, reason: 'same_bg' };
+        }
+        await applySavedBackgroundItem(candidate);
+        return { changed: true, reused: true, name: candidate.meta?.name || name, item: candidate };
+      }
+    }
+
+    const cleanPrompt = String(prompt || '').trim();
+    if (!cleanPrompt) return { changed: false, reason: 'empty_prompt' };
+    const generated = await generateBackground({ name: name || 'Décor', prompt: cleanPrompt });
+    return { changed: true, reused: false, name: name || 'Décor', generated };
+  }
+
   async function restoreChatBackground() {
     try {
+      const botCtx = getCurrentBotContext();
       const chatKey = getCurrentChatId();
+
+      // Strictly clear any Opus Pro background outside an active bot/group chat!
+      if (!botCtx.isInChat || !botCtx.botKey || !chatKey || chatKey === 'global') {
+        clearChatBackgroundCss();
+        lastBgPreview = null;
+        lastAnalyzedBgKey = '';
+        botSavedBgsCache = [];
+        if (activeTab === 'bg') renderPanel();
+        return false;
+      }
+
+      const botBgs = await getBotSavedBackgrounds(botCtx.botKey);
+      botSavedBgsCache = botBgs;
+
       let ptrId = '';
       try {
-        const cache = JSON.parse(localStorage.getItem(BG_CACHE_KEY) || '{}');
-        if (cache[chatKey]?.dataUrl) {
-          applyChatBackgroundCss(cache[chatKey].dataUrl);
-          lastBgPreview = cache[chatKey];
-          if (cache[chatKey].name) lastAnalyzedBgKey = String(cache[chatKey].name).toLowerCase().trim();
-          return true;
+        const raw = JSON.parse(localStorage.getItem(BG_CACHE_KEY) || '{}') || {};
+        const ptr = raw.chats?.[chatKey] || (raw[chatKey]?.botKey ? raw[chatKey] : null);
+        if (ptr && ptr.botKey === botCtx.botKey && ptr.id) {
+          ptrId = ptr.id;
         }
-        ptrId = cache[chatKey]?.id || '';
       } catch (_) {}
 
       if (ptrId) {
         const directRec = await galleryGetRecord(BG_CHAT_ID, ptrId);
         const directItem = Array.isArray(directRec?.items) ? directRec.items[directRec.items.length - 1] : null;
-        if (directItem?.dataUrl) {
+        if (directItem?.dataUrl && directItem.meta?.botKey === botCtx.botKey) {
           applyChatBackgroundCss(directItem.dataUrl);
           lastBgPreview = {
             id: ptrId,
+            botKey: botCtx.botKey,
             name: directItem.meta?.name || 'Décor actuel',
             dataUrl: directItem.dataUrl,
             prompt: directItem.meta?.mainPrompt || '',
+            summary: directItem.meta?.weather || '',
             meta: directItem.meta || {},
           };
           if (lastBgPreview.name) lastAnalyzedBgKey = String(lastBgPreview.name).toLowerCase().trim();
@@ -1810,24 +2101,30 @@
         }
       }
 
-      const allImgs = await galleryGetAllImages();
-      const bgs = allImgs.filter(it => it?.meta?.kind === 'background' && it.dataUrl);
-      const chosen = bgs.find(it => it.meta?.chatKey === chatKey) ||
-        bgs.find(it => !it.meta?.chatKey) ||
-        null;
+      // Match ONLY backgrounds belonging to THIS exact bot & chat (never leak untagged or other bots!)
+      const chosen = botBgs.find(it => it.meta?.botKey === botCtx.botKey && it.meta?.chatKey === chatKey) || null;
       if (chosen?.dataUrl) {
         applyChatBackgroundCss(chosen.dataUrl);
+        saveChatBgPointer(chatKey, botCtx.botKey, chosen.meta);
         lastBgPreview = {
           id: chosen.itemId,
+          botKey: botCtx.botKey,
           name: chosen.meta?.name || 'Décor actuel',
           dataUrl: chosen.dataUrl,
           prompt: chosen.meta?.mainPrompt || '',
+          summary: chosen.meta?.weather || '',
           meta: chosen.meta || {},
         };
         if (lastBgPreview.name) lastAnalyzedBgKey = String(lastBgPreview.name).toLowerCase().trim();
         if (activeTab === 'bg') renderPanel();
         return true;
       }
+
+      // Switching to another bot or a fresh chat without a background must restore ST's clean background
+      clearChatBackgroundCss();
+      lastBgPreview = null;
+      lastAnalyzedBgKey = '';
+      if (activeTab === 'bg') renderPanel();
     } catch (_) {}
     return false;
   }
@@ -2433,7 +2730,7 @@
 
     modal.innerHTML =
       '<div class="op4-modal-sheet">' +
-      '<div class="op4-modal-head"><div><h3>' + (meta.kind === 'background' ? 'Décor : ' + esc(meta.name || 'Sans nom') : 'Image générée') + '</h3><div class="op4-sub">' + esc(dateStr) + '</div></div><button type="button" class="op4-close-btn" data-close>×</button></div>' +
+      '<div class="op4-modal-head"><div><h3>' + (meta.kind === 'background' ? 'Décor : ' + esc(meta.name || 'Sans nom') + (meta.botName ? ' · ' + esc(meta.botName) : '') : 'Image générée') + '</h3><div class="op4-sub">' + esc(dateStr) + '</div></div><button type="button" class="op4-close-btn" data-close>×</button></div>' +
       '<div class="op4-modal-body">' +
       '<img src="' + esc(entry.dataUrl) + '" class="op4-detail-img" id="op4_gd_img" alt="" />' +
       '<div class="op4-detail-kv">' +
@@ -3496,20 +3793,30 @@
   async function analyzeAndMaybeUpdateBackground(messageText, force = false) {
     if (!state.enabled) return { changed: false, reason: 'disabled' };
     if (!force && !state.settings.autoBackgroundEnabled) return { changed: false, reason: 'bg_auto_off' };
+    const botCtx = getCurrentBotContext();
+    if (!botCtx.isInChat || !botCtx.botKey) return { changed: false, reason: 'not_in_bot' };
+
     const text = String(messageText || '').trim();
     if (!text) return { changed: false, reason: 'empty' };
 
+    const botBgs = await getBotSavedBackgrounds(botCtx.botKey);
+    botSavedBgsCache = botBgs;
+
     const hasProxy = Boolean(state.proxyUrl && state.proxyKey && state.proxyModel);
     if (hasProxy) {
-      const currentDesc = lastBgPreview?.name
+      const currentDesc = lastBgPreview?.name && lastBgPreview?.botKey === botCtx.botKey
         ? lastBgPreview.name + (lastBgPreview.summary ? ' (' + lastBgPreview.summary + ')' : '')
         : 'none yet';
+      const savedLocsList = botBgs.slice(0, 20).map(b =>
+        '- "' + String(b.meta?.name || 'Décor') + '"' + (b.meta?.cleanPrompt ? ' [' + String(b.meta.cleanPrompt).slice(0, 90) + ']' : '')
+      ).join('\n');
       const sysPrompt =
         'You analyze roleplay scenes ONLY to decide if the background location, time of day, or weather changed.\n' +
         'Current background: ' + currentDesc + '\n' +
+        (savedLocsList ? ('SAVED LOCATIONS FOR THIS BOT (reuse if the characters returned to the SAME place, time, and weather):\n' + savedLocsList + '\n') : '') +
         'Reply ONLY with one valid JSON object (no markdown, no explanation):\n' +
-        '{"changed":true/false,"name":"short French label","weather":"weather/time","prompt":"pure scenery Danbooru tags, no humans, no character names, indoors or outdoors, lighting, weather, environment details"}\n' +
-        'If it is the first background (none yet) or the scene moved to a different place / weather / time of day, set "changed": true. Otherwise set "changed": false.';
+        '{"changed":true/false,"reuse_name":"exact name from SAVED LOCATIONS if returning there, else empty","name":"short French label","weather":"weather/time","prompt":"pure scenery Danbooru tags, no humans, no character names, indoors or outdoors, lighting, weather, environment details"}\n' +
+        'If it is the first background (none yet) or the scene moved to a different place / weather / time of day, set "changed": true. If it matches a saved location for this bot, put its exact name in "reuse_name". Otherwise set "changed": false.';
       const res = await callProxyLLM([
         { role: 'system', content: sysPrompt },
         { role: 'user', content: text.slice(0, 3000) },
@@ -3517,28 +3824,40 @@
       const match = res.text.match(/\{[\s\S]*\}/);
       if (!match) return { changed: false, reason: 'no_json' };
       const parsed = JSON.parse(match[0]);
-      if ((force || parsed.changed) && parsed.prompt) {
-        const bgKey = String(parsed.name || parsed.prompt).toLowerCase().trim();
-        if (!force && bgKey === lastAnalyzedBgKey) return { changed: false, reason: 'same_bg' };
-        lastAnalyzedBgKey = bgKey;
-        const generated = await generateBackground({
-          name: parsed.name || 'Décor',
-          prompt: parsed.prompt,
-        });
-        if (lastBgPreview) lastBgPreview.summary = parsed.weather || '';
-        if (globalThis.toastr) {
-          globalThis.toastr.info('Décor mis à jour : ' + (parsed.name || 'Nouveau lieu'), 'Opus Pro v4');
+      if ((force || parsed.changed) && (parsed.prompt || parsed.reuse_name)) {
+        const bgKey = String(parsed.reuse_name || parsed.name || parsed.prompt).toLowerCase().trim();
+        if (!force && bgKey === lastAnalyzedBgKey && lastBgPreview?.botKey === botCtx.botKey) {
+          return { changed: false, reason: 'same_bg' };
         }
-        return { changed: true, name: parsed.name, generated };
+        const applied = await applyOrGenerateBotBackground({
+          name: parsed.name || parsed.reuse_name || 'Décor',
+          prompt: parsed.prompt || '',
+          reuseName: parsed.reuse_name || '',
+          forceNew: false,
+        });
+        if (!applied.changed) return applied;
+        lastAnalyzedBgKey = bgKey;
+        if (lastBgPreview && parsed.weather) lastBgPreview.summary = parsed.weather;
+        if (globalThis.toastr) {
+          globalThis.toastr.info(
+            (applied.reused ? 'Décor réutilisé : ' : 'Décor mis à jour : ') + (applied.name || 'Nouveau lieu'),
+            'Opus Pro v4'
+          );
+        }
+        return applied;
       }
       return { changed: false, reason: 'unchanged' };
     }
 
-    // Fallback when no dedicated Proxy is filled yet: keyword matching on saved presets
+    // Fallback when no dedicated Proxy is filled yet: check saved bot backgrounds first, then presets
+    const matchedSaved = findMatchingBotBackground(botBgs, '', text);
+    if (matchedSaved && (force || lastBgPreview?.id !== matchedSaved.itemId)) {
+      await applySavedBackgroundItem(matchedSaved);
+      return { changed: true, reused: true, name: matchedSaved.meta?.name || 'Décor', item: matchedSaved };
+    }
     const matchedBg = detectMatchingBackgroundPreset(text);
     if (matchedBg && (force || lastBgPreview?.name !== matchedBg.name)) {
-      const generated = await generateBackground({ name: matchedBg.name, prompt: matchedBg.prompt });
-      return { changed: true, name: matchedBg.name, generated };
+      return await applyOrGenerateBotBackground({ name: matchedBg.name, prompt: matchedBg.prompt, forceNew: false });
     }
     return { changed: false, reason: 'no_proxy_no_match' };
   }
@@ -3603,6 +3922,11 @@
           ', defaultHair: "' + (c.defaultHairstyle || '') + '"' + formsInfo + refInfo + ')';
       }).join('\n');
 
+      const curBotCtx = getCurrentBotContext();
+      const curBotBgs = curBotCtx.isInChat ? await getBotSavedBackgrounds(curBotCtx.botKey) : [];
+      botSavedBgsCache = curBotBgs;
+      const savedLocNames = curBotBgs.slice(0, 15).map(b => '"' + String(b.meta?.name || 'Décor') + '"').join(', ');
+
       const systemPrompt =
         (state.settings.customPromptRules || '') +
         '\n\nCRITICAL CONTINUITY & VERSION/TRANSFORMATION CHECK (READ ALL 12 RECENT MESSAGES CAREFULLY):\n' +
@@ -3614,10 +3938,11 @@
         '- ALWAYS fill "outfit" with the character’s EXACT current clothing in Danbooru tags, and set "outfit_changed": true whenever it differs from defaultOutfit (or leave "outfit" empty and set "undressed": true if completely nude or animal form). Put removed default garments in "undesired" so NovelAI does not draw them!\n' +
         '- If a character tied their hair up, let it down, got it wet/messy, or changed hairstyle, SET "hair_changed": true and write the exact current hairstyle in "hair".\n' +
         '- If a character has "refSections" listed, choose the best section name for "ref_section" (or "" if unsure / "none" if text-only is better).\n' +
-        '- Check if the location, time of day, or weather changed vs. current background ("' + (lastBgPreview?.name || 'none yet') + '"); if yes, fill "bg_name" and "bg_prompt".\n' +
+        '- Check if the location, time of day, or weather changed vs. current background ("' + (lastBgPreview?.botKey === curBotCtx.botKey ? (lastBgPreview?.name || 'none yet') : 'none yet') + '")' +
+        (savedLocNames ? ' — SAVED LOCATIONS FOR THIS BOT: [' + savedLocNames + '] (if returning to one of them with same time/weather, put its exact name in "bg_reuse"; otherwise fill "bg_name" and "bg_prompt")' : '; if changed, fill "bg_name" and "bg_prompt"') + '.\n' +
         '\nACTIVE CHARACTERS:\n' + roster +
         '\n\nReturn ONLY one valid JSON object (no markdown fences):\n' +
-        '{"prompt":"framing, camera angle, setting, lighting, weather, manhwa BL atmosphere & shared FX","aspect_ratio":"2:3","pov":false,"nsfw":false,"close_contact":false,"cast":[{"name":"ExactName","form":"","x":0.32,"y":0.5,"pose":"exact pose, hand/arm actions, gaze","expression":"exact expression + manpu symbols (anger vein, sweatdrop, blush, trembling...)","outfit":"exact current outfit worn right now","outfit_changed":true,"hair":"","hair_changed":false,"undressed":false,"ref_section":"","undesired":"character-specific negatives (removed old clothes if changed)"}],"bg_name":"","bg_prompt":""}';
+        '{"prompt":"framing, camera angle, setting, lighting, weather, manhwa BL atmosphere & shared FX","aspect_ratio":"2:3","pov":false,"nsfw":false,"close_contact":false,"cast":[{"name":"ExactName","form":"","x":0.32,"y":0.5,"pose":"exact pose, hand/arm actions, gaze","expression":"exact expression + manpu symbols (anger vein, sweatdrop, blush, trembling...)","outfit":"exact current outfit worn right now","outfit_changed":true,"hair":"","hair_changed":false,"undressed":false,"ref_section":"","undesired":"character-specific negatives (removed old clothes if changed)"}],"bg_reuse":"","bg_name":"","bg_prompt":""}';
 
       setPanelBusyPhase('Analyse de la scène…');
       const llmRes = await callProxyLLM([
@@ -3655,18 +3980,28 @@
       }
       addDiag('Scène', 'ok', 'Illustration sauvegardée (version ' + rec.items.length + ').');
 
-      // Sequential background update (after scene finishes so NovelAI doesn't 429)
-      if (state.settings.autoBackgroundEnabled && parsed.bg_prompt) {
+      // Sequential background update (reuses bot's saved location when returning to the same place!)
+      if (state.settings.autoBackgroundEnabled && (parsed.bg_prompt || parsed.bg_reuse) && getCurrentBotContext().isInChat) {
         if (mesKey) processedBgMesIds.add(mesKey);
-        setPanelBusyPhase('Création du décor…');
+        setPanelBusyPhase('Décor du bot…');
         try {
-          await generateBackground({ name: parsed.bg_name || 'Décor', prompt: parsed.bg_prompt });
-          if (globalThis.toastr) globalThis.toastr.info('Décor mis à jour : ' + (parsed.bg_name || 'Nouveau lieu'), 'Opus Pro');
+          const bgRes = await applyOrGenerateBotBackground({
+            name: parsed.bg_name || parsed.bg_reuse || 'Décor',
+            prompt: parsed.bg_prompt || '',
+            reuseName: parsed.bg_reuse || '',
+            forceNew: false,
+          });
+          if (bgRes.changed && globalThis.toastr) {
+            globalThis.toastr.info(
+              (bgRes.reused ? 'Décor réutilisé : ' : 'Décor mis à jour : ') + (bgRes.name || 'Nouveau lieu'),
+              'Opus Pro'
+            );
+          }
         } catch (bgErr) {
           addDiag('Décor', 'err', bgErr?.message || String(bgErr));
         }
       }
-      return { meta: built.meta, bgHandled: Boolean(parsed.bg_prompt) };
+      return { meta: built.meta, bgHandled: Boolean(parsed.bg_prompt || parsed.bg_reuse) };
     } catch (err) {
       loader.stop();
       addDiag('Scène', 'err', err?.message || String(err));
@@ -3739,9 +4074,14 @@
           loader.stop();
           renderInlineImageCardFromRecord(rec, loader.el);
           addDiag('Scène', 'ok', 'Illustration inline sauvegardée.');
-          if (state.settings.autoBackgroundEnabled && instruction.bg_prompt) {
+          if (state.settings.autoBackgroundEnabled && (instruction.bg_prompt || instruction.bg_reuse) && getCurrentBotContext().isInChat) {
             processedBgMesIds.add(mesKey);
-            await generateBackground({ name: instruction.bg_name || 'Décor', prompt: instruction.bg_prompt }).catch(e => {
+            await applyOrGenerateBotBackground({
+              name: instruction.bg_name || instruction.bg_reuse || 'Décor',
+              prompt: instruction.bg_prompt || '',
+              reuseName: instruction.bg_reuse || '',
+              forceNew: false,
+            }).catch(e => {
               addDiag('Décor', 'err', e?.message || String(e));
             });
           }
@@ -3829,9 +4169,10 @@
 
     const elapsedText = busyStartedAt ? ((Date.now() - busyStartedAt) / 1000).toFixed(1) + 's' : '0.0s';
 
+    const curBotCtx = getCurrentBotContext();
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.8.2 ===',
+        '=== Rapport Opus Pro 4.8.3 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -3840,6 +4181,8 @@
         'Images sauvegardées: ' + galleryStats.images + ' (sur ' + galleryStats.messages + ' message(s))',
         'Auto-illustration: ' + (state.autoIllustrate ? 'Oui' : 'Non'),
         'Auto-décor: ' + (s.autoBackgroundEnabled ? 'Oui' : 'Non'),
+        'Dans un bot: ' + (curBotCtx.isInChat ? curBotCtx.botName + ' (' + curBotCtx.botKey + ')' : 'Non (accueil / hors bot)'),
+        'Décors de ce bot: ' + botSavedBgsCache.length,
         'Persona: ' + (userChar?.name || 'absent') + ' | Versions: ' + (userChar?.forms?.length || 0) + ' | Avatar: ' + (userChar?.avatarUrl || 'MANQUANT'),
         'Bot: ' + (botChar?.name || 'absent') + ' | Versions: ' + (botChar?.forms?.length || 0) + ' | Avatar: ' + (botChar?.avatarUrl || 'MANQUANT'),
         'Persos enregistrés: ' + state.characters.length,
@@ -3859,7 +4202,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.8</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + state.characters.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.8.3</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + state.characters.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -3914,7 +4257,7 @@
               '<button type="button" class="op4-gal-tile" data-gal-idx="' + idx + '">' +
               '<img src="' + esc(it.dataUrl) + '" loading="lazy" alt="" />' +
               (it.meta?.kind === 'background'
-                ? '<span class="op4-gal-badge">Décor</span>'
+                ? '<span class="op4-gal-badge">Décor' + (it.meta?.botName ? ' · ' + esc(it.meta.botName) : '') + '</span>'
                 : (it.versionTotal > 1 ? '<span class="op4-gal-badge">v' + (it.versionIndex + 1) + '/' + it.versionTotal + '</span>' : '')) +
               '</button>'
             ).join('') + '</div>'
@@ -3939,37 +4282,62 @@
 
       (activeTab === 'bg' ? (
         '<div class="op4-section">' +
-        '<div class="op4-section-title">Décor du chat</div>' +
-        '<label class="op4-check"><input type="checkbox" id="op4_bg_auto" ' + (s.autoBackgroundEnabled ? 'checked' : '') + ' /><span>Mettre à jour auto sur changement de lieu ou météo</span></label>' +
-        '<label class="op4-check"><input type="checkbox" id="op4_bg_same_artist" ' + (s.backgroundKeepMainArtist !== false ? 'checked' : '') + ' /><span>Garder le même artiste que les persos</span></label>' +
-        (s.backgroundKeepMainArtist === false
-          ? '<label class="op4-field"><span>Artiste dédié aux décors</span><textarea id="op4_bg_artist" class="op4-textarea op4-mono" placeholder="0.9::artist:autre_artiste::, masterpiece, no text">' + esc(s.backgroundArtistPrefix || '') + '</textarea></label>'
-          : '') +
-        '<button type="button" id="op4_bg_analyze_now" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Analyser le dernier message & créer le décor</button>' +
-        '<label class="op4-field"><span>Ou décrire un décor manuellement</span><textarea id="op4_bg_prompt_now" class="op4-textarea op4-mono" placeholder="outdoors, rainy alleyway, wet asphalt, warm streetlights, night"></textarea></label>' +
-        '<div class="op4-grid2">' +
-        '<label class="op4-field"><span>Nom du lieu</span><input id="op4_bg_name_now" class="op4-input" placeholder="Ruelle pluie" /></label>' +
-        '<label class="op4-field"><span>Format</span><select id="op4_bg_ratio" class="op4-select">' +
-        ['16:9', '3:2', '4:3', '1:1'].map(r => '<option value="' + r + '" ' + (s.backgroundRatio === r ? 'selected' : '') + '>' + r + '</option>').join('') +
-        '</select></label>' +
-        '</div>' +
-        '<label class="op4-field"><span>Suffixe décor</span><input id="op4_bg_suffix" class="op4-input op4-mono" value="' + esc(s.backgroundStyleSuffix || '') + '" /></label>' +
-        '<label class="op4-field"><span>Négatif décor</span><input id="op4_bg_neg" class="op4-input op4-mono" value="' + esc(s.backgroundNegativeExtra || '') + '" /></label>' +
-        '<div class="op4-grid2">' +
-        '<button type="button" id="op4_bg_gen_now" class="op4-btn" ' + (isBusy ? 'disabled' : '') + '>Générer ce décor</button>' +
-        '<button type="button" id="op4_bg_save_settings" class="op4-btn op4-btn-quiet">Sauvegarder</button>' +
-        '</div>' +
-        (lastBgPreview?.dataUrl ? '<div><div class="op4-section-label">Décor actuel</div><img src="' + lastBgPreview.dataUrl + '" class="op4-bg-thumb" id="op4_last_bg_img" style="cursor:zoom-in;margin-top:6px;" /></div>' : '') +
-        '</div>' +
-        '<div class="op4-section">' +
-        '<div class="op4-section-title">Lieux enregistrés (' + state.backgrounds.length + ')</div>' +
-        '<div class="op4-char-list">' +
-        state.backgrounds.map(bg =>
-          '<button type="button" class="op4-char-card" data-use-bg="' + esc(bg.id) + '">' +
-          '<div class="op4-char-meta"><div class="op4-char-name">' + esc(bg.name) + '</div><div class="op4-char-desc">' + esc(bg.keywords || bg.prompt) + '</div></div>' +
-          '<span class="op4-chevron">↻</span></button>'
-        ).join('') +
-        '</div></div>'
+        '<div class="op4-section-title">' + (curBotCtx.isInChat ? 'Décors uniques de ' + esc(curBotCtx.botName) : 'Décors isolés par bot') + '</div>' +
+        (!curBotCtx.isInChat
+          ? '<div class="op4-status info">Ouvre d’abord le chat d’un bot. Hors bot (accueil), aucun décor Opus Pro n’est appliqué pour ne pas écraser tes autres écrans.</div>'
+          : (
+            '<div class="op4-hint">Chaque décor généré ici appartient uniquement à <b>' + esc(curBotCtx.botName) + '</b> et est réutilisé automatiquement (0 Anlas) s’ils retournent au même endroit.</div>' +
+            '<label class="op4-check"><input type="checkbox" id="op4_bg_auto" ' + (s.autoBackgroundEnabled ? 'checked' : '') + ' /><span>Mettre à jour auto sur changement de lieu ou météo</span></label>' +
+            '<label class="op4-check"><input type="checkbox" id="op4_bg_same_artist" ' + (s.backgroundKeepMainArtist !== false ? 'checked' : '') + ' /><span>Garder le même artiste que les persos</span></label>' +
+            (s.backgroundKeepMainArtist === false
+              ? '<label class="op4-field"><span>Artiste dédié aux décors</span><textarea id="op4_bg_artist" class="op4-textarea op4-mono" placeholder="0.9::artist:autre_artiste::, masterpiece, no text">' + esc(s.backgroundArtistPrefix || '') + '</textarea></label>'
+              : '') +
+            '<button type="button" id="op4_bg_analyze_now" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>Analyser le dernier message & appliquer le décor</button>' +
+            '<label class="op4-field"><span>Ou décrire un nouveau lieu manuellement</span><textarea id="op4_bg_prompt_now" class="op4-textarea op4-mono" placeholder="outdoors, rainy alleyway, wet asphalt, warm streetlights, night"></textarea></label>' +
+            '<div class="op4-grid2">' +
+            '<label class="op4-field"><span>Nom du lieu</span><input id="op4_bg_name_now" class="op4-input" placeholder="Ruelle pluie" /></label>' +
+            '<label class="op4-field"><span>Format</span><select id="op4_bg_ratio" class="op4-select">' +
+            ['16:9', '3:2', '4:3', '1:1'].map(r => '<option value="' + r + '" ' + (s.backgroundRatio === r ? 'selected' : '') + '>' + r + '</option>').join('') +
+            '</select></label>' +
+            '</div>' +
+            '<label class="op4-field"><span>Suffixe décor</span><input id="op4_bg_suffix" class="op4-input op4-mono" value="' + esc(s.backgroundStyleSuffix || '') + '" /></label>' +
+            '<label class="op4-field"><span>Négatif décor</span><input id="op4_bg_neg" class="op4-input op4-mono" value="' + esc(s.backgroundNegativeExtra || '') + '" /></label>' +
+            '<div class="op4-grid2">' +
+            '<button type="button" id="op4_bg_gen_now" class="op4-btn" ' + (isBusy ? 'disabled' : '') + '>Générer ce décor</button>' +
+            '<button type="button" id="op4_bg_save_settings" class="op4-btn op4-btn-quiet">Sauvegarder</button>' +
+            '</div>' +
+            (lastBgPreview?.dataUrl && lastBgPreview?.botKey === curBotCtx.botKey
+              ? '<div><div class="op4-section-label">Décor actif dans ce chat : ' + esc(lastBgPreview.name || 'Décor') + '</div><img src="' + lastBgPreview.dataUrl + '" class="op4-bg-thumb" id="op4_last_bg_img" style="cursor:zoom-in;margin-top:6px;" /><button type="button" id="op4_bg_clear_chat" class="op4-btn op4-btn-sm op4-btn-quiet op4-btn-full" style="margin-top:6px;">Retirer le décor de ce chat</button></div>'
+              : '') +
+            '</div>' +
+            '<div class="op4-section">' +
+            '<div class="op4-section-title">Décors enregistrés pour ' + esc(curBotCtx.botName) + ' (' + botSavedBgsCache.length + ')</div>' +
+            (botSavedBgsCache.length
+              ? '<div class="op4-char-list">' + botSavedBgsCache.map((bgItem, bgIdx) => {
+                  const isAct = lastBgPreview?.id === bgItem.itemId;
+                  return '<div class="op4-bg-row ' + (isAct ? 'is-active' : '') + '">' +
+                    '<button type="button" class="op4-bg-row-main" data-reuse-bot-bg="' + bgIdx + '">' +
+                    '<img src="' + esc(bgItem.dataUrl) + '" class="op4-bg-mini" alt="" />' +
+                    '<div class="op4-char-meta"><div class="op4-char-name">' + esc(bgItem.meta?.name || 'Décor') + (isAct ? ' <span class="op4-badge-ref">Actif</span>' : '') + '</div><div class="op4-char-desc">' + esc(bgItem.meta?.cleanPrompt || bgItem.createdAt || '') + '</div></div>' +
+                    '</button>' +
+                    '<div class="op4-bg-row-actions">' +
+                    '<button type="button" class="op4-mini-btn" title="Régénérer une nouvelle version" data-regen-bot-bg="' + bgIdx + '">↻</button>' +
+                    '<button type="button" class="op4-mini-btn" title="Supprimer ce décor" data-del-bot-bg="' + bgIdx + '">×</button>' +
+                    '</div></div>';
+                }).join('') + '</div>'
+              : '<div class="op4-hint">Aucun décor généré pour ce bot pour le moment.</div>') +
+            '</div>' +
+            '<div class="op4-section">' +
+            '<div class="op4-section-title">Idées rapides (nouveau décor)</div>' +
+            '<div class="op4-char-list">' +
+            state.backgrounds.map(bg =>
+              '<button type="button" class="op4-char-card" data-use-bg="' + esc(bg.id) + '">' +
+              '<div class="op4-char-meta"><div class="op4-char-name">' + esc(bg.name) + '</div><div class="op4-char-desc">' + esc(bg.keywords || bg.prompt) + '</div></div>' +
+              '<span class="op4-chevron">+</span></button>'
+            ).join('') +
+            '</div>'
+          )) +
+        '</div>'
       ) : '') +
 
       (activeTab === 'style' ? (
@@ -4116,6 +4484,7 @@
         if (activeTab === 'diag') refreshGalleryStats().then(() => renderPanel());
         if (activeTab === 'gallery') galleryGetAllImages().then(() => renderPanel());
         if (activeTab === 'chars') loadAllCharRefsToCache().then(() => renderPanel());
+        if (activeTab === 'bg') restoreChatBackground().catch(() => {});
         renderPanel();
       };
     });
@@ -4230,8 +4599,11 @@
       uiStatus = null;
       try {
         const res = await analyzeAndMaybeUpdateBackground(lastMsg.mes, true);
-        if (res.changed) setStatus('ok', 'Décor appliqué : ' + (res.name || 'Nouveau lieu'));
-        else setStatus('info', 'Aucun changement de décor détecté (' + res.reason + ').');
+        if (res.changed) {
+          setStatus('ok', (res.reused ? 'Décor réutilisé (0 Anlas) : ' : 'Décor créé : ') + (res.name || 'Nouveau lieu'));
+        } else {
+          setStatus('info', 'Aucun changement de décor détecté (' + res.reason + ').');
+        }
       } catch (e) {
         addDiag('Décor', 'err', e.message);
         setStatus('err', e.message);
@@ -4254,8 +4626,8 @@
       startPanelBusy('Création du décor…');
       uiStatus = null;
       try {
-        const res = await generateBackground({ name: n, prompt: p, saveToPresets: true });
-        setStatus('ok', 'Décor appliqué au chat !' + (res.uploaded ? ' (sauvegardé)' : ''));
+        const res = await generateBackground({ name: n, prompt: p, saveToPresets: false });
+        setStatus('ok', 'Décor unique créé pour ce bot !' + (res.uploaded ? ' (sauvegardé)' : ''));
       } catch (e) {
         addDiag('Décor', 'err', e.message);
         setStatus('err', e.message);
@@ -4267,15 +4639,61 @@
     root.querySelector('#op4_last_bg_img')?.addEventListener('click', () => {
       if (lastBgPreview?.dataUrl && lastBgPreview?.meta) openLightbox(lastBgPreview.dataUrl, lastBgPreview.meta);
     });
+    root.querySelector('#op4_bg_clear_chat')?.addEventListener('click', () => {
+      clearChatBgPointer(getCurrentChatId());
+      clearChatBackgroundCss();
+      lastBgPreview = null;
+      lastAnalyzedBgKey = '';
+      setStatus('info', 'Décor retiré de ce chat (conservé dans les décors de ce bot).');
+    });
+    root.querySelectorAll('[data-reuse-bot-bg]').forEach(btn => {
+      btn.onclick = async () => {
+        const idx = Number(btn.getAttribute('data-reuse-bot-bg'));
+        const item = botSavedBgsCache[idx];
+        if (!item) return;
+        await applySavedBackgroundItem(item);
+        setStatus('ok', 'Décor « ' + (item.meta?.name || 'Décor') + ' » réappliqué (0 Anlas) !');
+      };
+    });
+    root.querySelectorAll('[data-regen-bot-bg]').forEach(btn => {
+      btn.onclick = async () => {
+        const idx = Number(btn.getAttribute('data-regen-bot-bg'));
+        const item = botSavedBgsCache[idx];
+        if (!item) return;
+        const p = item.meta?.cleanPrompt || item.meta?.mainPrompt || '';
+        const n = item.meta?.name || 'Décor';
+        startPanelBusy('Nouvelle version de « ' + n + ' »…');
+        uiStatus = null;
+        try {
+          await generateBackground({ name: n, prompt: p });
+          setStatus('ok', 'Nouvelle version générée pour « ' + n + ' » !');
+        } catch (e) {
+          addDiag('Décor', 'err', e.message);
+          setStatus('err', e.message);
+        } finally {
+          stopPanelBusy();
+          renderPanel();
+        }
+      };
+    });
+    root.querySelectorAll('[data-del-bot-bg]').forEach(btn => {
+      btn.onclick = async () => {
+        const idx = Number(btn.getAttribute('data-del-bot-bg'));
+        const item = botSavedBgsCache[idx];
+        if (!item) return;
+        await galleryDeleteByItem(BG_CHAT_ID, item.mesId, item.itemId);
+        setStatus('info', 'Décor « ' + (item.meta?.name || 'Décor') + ' » supprimé.');
+      };
+    });
     root.querySelectorAll('[data-use-bg]').forEach(btn => {
       btn.onclick = async () => {
         const bg = state.backgrounds.find(b => b.id === btn.getAttribute('data-use-bg'));
         if (!bg) return;
-        startPanelBusy('Création de « ' + bg.name + ' »…');
+        startPanelBusy('Application de « ' + bg.name + ' »…');
         uiStatus = null;
         try {
-          await generateBackground({ name: bg.name, prompt: bg.prompt });
-          setStatus('ok', 'Décor « ' + bg.name + ' » appliqué !');
+          const res = await applyOrGenerateBotBackground({ name: bg.name, prompt: bg.prompt, forceNew: false });
+          setStatus('ok', (res.reused ? 'Décor existant réutilisé : ' : 'Décor créé : ') + bg.name + ' !');
         } catch (e) {
           addDiag('Décor', 'err', e.message);
           setStatus('err', e.message);
@@ -4355,6 +4773,7 @@
       ctx.eventSource.on(ctx.event_types.CHAT_CHANGED, () => {
         lastBgPreview = null;
         lastAnalyzedBgKey = '';
+        botSavedBgsCache = [];
         syncBotAndPersona();
         restoreChatBackground().catch(() => {});
         renderPanel();
@@ -4366,6 +4785,12 @@
           restoreImagesForVisibleChat().catch(() => {});
           restoreChatBackground().catch(() => {});
         }, 1200);
+      });
+    }
+
+    if (ctx.event_types.CHARACTER_SELECTED) {
+      ctx.eventSource.on(ctx.event_types.CHARACTER_SELECTED, () => {
+        restoreChatBackground().catch(() => {});
       });
     }
 
@@ -4460,11 +4885,17 @@
   }, 400);
 
   globalThis[MODULE_KEY] = {
-    version: '4.8.2',
+    version: '4.8.3',
     getState: () => state,
     getDiagLogs: () => diagLogs,
+    getCurrentBotContext,
     restoreImagesForVisibleChat,
     restoreChatBackground,
+    clearChatBackgroundCss,
+    getBotSavedBackgrounds,
+    findMatchingBotBackground,
+    applySavedBackgroundItem,
+    applyOrGenerateBotBackground,
     refreshGalleryStats,
     galleryGetAllImages,
     syncBotAndPersona,

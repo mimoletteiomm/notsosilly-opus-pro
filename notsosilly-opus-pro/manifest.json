@@ -7,8 +7,8 @@
   "css": "style.css",
   "author": "mimoletteiomm (refonte inspirée de aceenvw & 0xl0cal)",
   "license": "AGPL-3.0-only",
-  "version": "4.8.2",
+  "version": "4.8.3",
   "homePage": "https://github.com/mimoletteiomm/notsosilly-opus-pro",
   "auto_update": false,
-  "description": "Extension SillyTavern en français pour NovelAI Opus : restauration permanente des décors depuis IndexedDB (sans limite localStorage), versions & transformations nommées, suppression auto des tenues par défaut, prompt DeepSeek mis à jour et galerie permanente."
+  "description": "Extension SillyTavern en français pour NovelAI Opus : décors isolés par bot (jamais globaux ni hors bot) avec réutilisation automatique des lieux déjà générés, restauration IndexedDB, versions & transformations nommées et galerie permanente."
 }
