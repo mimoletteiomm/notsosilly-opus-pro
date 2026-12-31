@@ -2356,7 +2356,7 @@
 
   function isInanimateCastEntry(castItem, sheet) {
     if (sheet || !castItem) return false;
-    const combined = [castItem.name, castItem.pose, castItem.outfit, castItem.expression, castItem.tags]
+    const combined = [castItem.name, castItem.appearance, castItem.hair, castItem.pose, castItem.outfit, castItem.expression, castItem.tags]
       .filter(Boolean)
       .join(', ');
     if (!combined.trim()) return false;
@@ -2480,6 +2480,61 @@
     return deduped.join(', ');
   }
 
+  const ANTI_BLEED_RULES = [
+    // Props tenus / tendus (évite qu'une bouteille, tasse, téléphone, arme, etc. soit dupliquée dans les mains d'un autre perso)
+    { re: /\b(?:water bottle|plastic bottle)\b/i, own: /\b(?:water bottle|plastic bottle|bottle|flask)\b/i, negs: ['holding water bottle', 'water bottle', 'holding bottle', 'bottle'], always: true },
+    { re: /\b(?:wine bottle|beer bottle|glass bottle|soda bottle|thermos|flask|holding (?:a |the )?bottle|offering (?:a |the )?bottle|handing (?:over )?(?:a |the )?bottle)\b/i, own: /\b(?:bottle|flask|thermos)\b/i, negs: ['holding bottle', 'bottle'], always: true },
+    { re: /\b(?:aluminum can|soda can|beer can|drink can|beverage can|tin can|holding (?:a |the )?can|drinking from (?:a |the )?can)\b/i, own: /\b(?:aluminum can|soda can|beer can|drink can|beverage can|tin can|can)\b/i, negs: ['holding can', 'aluminum can', 'drink can'], always: true },
+    { re: /\b(?:coffee cup|coffee mug|ceramic mug|takeout cup|paper cup|holding (?:a |the )?mug)\b/i, own: /\b(?:coffee cup|coffee mug|mug|cup|teacup)\b/i, negs: ['holding mug', 'coffee mug', 'holding cup', 'cup'], always: true },
+    { re: /\b(?:teacup|wine glass|champagne glass|cocktail glass|drinking glass|holding (?:a |the )?(?:cup|glass)|offering (?:a |the )?(?:cup|glass|drink))\b/i, own: /\b(?:cup|teacup|glass|mug|drink|wine glass|cocktail)\b/i, negs: ['holding cup', 'holding glass', 'cup', 'wine glass'], always: true },
+    { re: /\b(?:smartphone|cell ?phone|mobile phone|holding (?:a |the )?phone)\b/i, own: /\b(?:smartphone|cell ?phone|phone|mobile)\b/i, negs: ['holding phone', 'phone', 'smartphone'], always: true },
+    { re: /\b(?:cigarette|cigar|vape|smoking)\b/i, own: /\b(?:cigarette|cigar|vape|smoking)\b/i, negs: ['holding cigarette', 'cigarette', 'smoking'], always: true },
+    { re: /\b(?:umbrella|parasol)\b/i, own: /\b(?:umbrella|parasol)\b/i, negs: ['holding umbrella', 'umbrella'], always: true },
+    { re: /\b(?:bouquet|holding flowers?|offering flowers?|rose bouquet|single rose)\b/i, own: /\b(?:bouquet|flower|flowers|rose|roses)\b/i, negs: ['holding flower', 'bouquet', 'flowers'], always: true },
+    { re: /\b(?:clipboard)\b/i, own: /\b(?:clipboard)\b/i, negs: ['holding clipboard', 'clipboard'], always: true },
+    { re: /\b(?:holding (?:a |the )?book|reading (?:a |the )?book|open book)\b/i, own: /\b(?:book|reading|notebook|magazine)\b/i, negs: ['holding book', 'book'], always: true },
+    { re: /\b(?:notebook|sketchbook)\b/i, own: /\b(?:notebook|sketchbook|book)\b/i, negs: ['holding notebook', 'notebook'], always: true },
+    { re: /\b(?:magazine|newspaper)\b/i, own: /\b(?:magazine|newspaper)\b/i, negs: ['holding newspaper', 'newspaper', 'magazine'], always: true },
+    { re: /\b(?:shopping bag|grocery bag|tote bag|plastic bag|holding (?:a |the )?bag|briefcase|gift box|wrapped gift|holding (?:a |the )?box|serving tray|holding (?:a |the )?tray)\b/i, own: /\b(?:bag|briefcase|purse|backpack|suitcase|box|gift|tray|package)\b/i, negs: ['holding bag', 'shopping bag', 'holding box', 'gift box'], always: true },
+    { re: /\b(?:kitchen knife|dagger|holding (?:a |the )?knife)\b/i, own: /\b(?:knife|dagger|blade)\b/i, negs: ['holding knife', 'knife', 'dagger'], always: true },
+    { re: /\b(?:katana|holding (?:a |the )?sword|spear|halberd|battle axe)\b/i, own: /\b(?:sword|katana|spear|halberd|axe|weapon)\b/i, negs: ['holding sword', 'sword', 'katana'], always: true },
+    { re: /\b(?:handgun|pistol|revolver|rifle|shotgun|holding (?:a |the )?gun)\b/i, own: /\b(?:gun|handgun|pistol|revolver|rifle|shotgun|weapon)\b/i, negs: ['holding gun', 'gun', 'handgun', 'pistol'], always: true },
+    { re: /\b(?:holding (?:the )?keys?|car keys?|house keys?|keychain)\b/i, own: /\b(?:key|keys|keychain)\b/i, negs: ['holding keys', 'keys'], always: true },
+    { re: /\b(?:holding (?:a |the )?(?:letter|envelope)|sealed envelope)\b/i, own: /\b(?:letter|envelope)\b/i, negs: ['holding letter', 'envelope'], always: true },
+    { re: /\b(?:holding (?:a |the )?wallet|offering (?:a |the )?wallet)\b/i, own: /\b(?:wallet)\b/i, negs: ['holding wallet', 'wallet'], always: true },
+    { re: /\b(?:handkerchief|holding (?:a |the )?towel|ice pack|syringe|pill bottle|flashlight|holding (?:a |the )?pen|camera)\b/i, own: /\b(?:handkerchief|towel|ice pack|syringe|pill bottle|medicine|flashlight|pen|pencil|camera)\b/i, negs: ['holding towel', 'handkerchief', 'flashlight', 'holding pen', 'syringe', 'camera'], always: true },
+    { re: /\b(?:chopsticks|holding (?:a |the )?(?:fork|spoon)|lollipop|ice cream|holding (?:a |the )?(?:sandwich|burger|bento|onigiri|apple|cake|plate|bowl))\b/i, own: /\b(?:chopsticks|fork|spoon|lollipop|ice cream|sandwich|burger|bento|onigiri|apple|cake|plate|bowl|eating|food)\b/i, negs: ['holding food', 'chopsticks', 'lollipop', 'ice cream'], always: true },
+    // Taches, sang, saleté, humidité, déchirures, blessures, larmes (anti-contamination entre personnages)
+    { re: /\b(?:blood|bloodstain|bloodstains|bloodstained|blood on clothes|blood on face|blood on hands|blood splatter|bleeding|gore)\b/i, own: /\b(?:blood|bloodstain|bloodstains|bloodstained|bleeding|gore)\b/i, negs: ['blood', 'bloodstain', 'bloodstains', 'bloodstained', 'blood on clothes', 'blood splatter'], always: true },
+    { re: /\b(?:mud|muddy|dirt|dirty clothes|grime|soot|ash|grease|oil stain|coffee stain|wine stain|food stain|paint stain|stained clothes|stained)\b/i, own: /\b(?:mud|muddy|dirt|dirty|grime|soot|ash|grease|stain|stained)\b/i, negs: ['dirty clothes', 'stained clothes', 'mud', 'muddy', 'grime', 'stain'], always: true },
+    { re: /\b(?:wet clothes|soaked|drenched|dripping wet|soaked clothes)\b/i, own: /\b(?:wet|soaked|drenched|dripping)\b/i, negs: ['wet clothes', 'soaked', 'drenched'], always: true },
+    { re: /\b(?:torn clothes|ripped clothes|tattered|torn shirt|ripped shirt|torn pants|shredded clothes)\b/i, own: /\b(?:torn|ripped|tattered|shredded)\b/i, negs: ['torn clothes', 'ripped clothes', 'tattered'], always: true },
+    { re: /\b(?:bandages?|bandaged|band-aid|plaster|medical cast|arm sling)\b/i, own: /\b(?:bandage|bandages|bandaged|band-aid|plaster|cast|sling)\b/i, negs: ['bandage', 'bandages', 'bandaged', 'band-aid', 'plaster'], always: true },
+    { re: /\b(?:bruise|bruises|bruised|black eye|bloody nose|cut on face|facial wound|wound)\b/i, own: /\b(?:bruise|bruises|bruised|black eye|bloody nose|wound|cut|injured)\b/i, negs: ['bruise', 'bruises', 'black eye', 'bloody nose', 'wound'], always: true },
+    { re: /\b(?:crying|tears|tearful|teary eyes|streaming tears|sobbing)\b/i, own: /\b(?:crying|tears|tearful|teary|sobbing)\b/i, negs: ['crying', 'tears', 'streaming tears'], always: true },
+    // Accessoires uniques (appliqués hors contact trop serré pour éviter de fragiliser le porteur)
+    { re: /\b(?:glasses|eyeglasses|spectacles)\b/i, own: /\b(?:glasses|eyeglasses|spectacles|sunglasses)\b/i, negs: ['glasses', 'eyeglasses'], always: false },
+    { re: /\b(?:sunglasses)\b/i, own: /\b(?:sunglasses|glasses)\b/i, negs: ['sunglasses'], always: false },
+    { re: /\b(?:eyepatch)\b/i, own: /\b(?:eyepatch)\b/i, negs: ['eyepatch'], always: false },
+    { re: /\b(?:surgical mask|face mask|gas mask)\b/i, own: /\b(?:mask)\b/i, negs: ['surgical mask', 'face mask', 'mask'], always: false },
+    { re: /\b(?:headphones)\b/i, own: /\b(?:headphones|earphones|headset)\b/i, negs: ['headphones'], always: false },
+    { re: /\b(?:apron)\b/i, own: /\b(?:apron)\b/i, negs: ['apron'], always: false },
+  ];
+
+  function collectAntiBleedNegatives(posLower, otherPosTexts, isClose) {
+    if (!Array.isArray(otherPosTexts) || otherPosTexts.length === 0) return [];
+    const othersJoined = otherPosTexts.filter(Boolean).join(', ');
+    if (!othersJoined) return [];
+    const added = [];
+    for (const rule of ANTI_BLEED_RULES) {
+      if (!rule.always && isClose) continue;
+      if (!rule.re.test(othersJoined)) continue;
+      if (rule.own.test(posLower)) continue;
+      added.push(...rule.negs);
+    }
+    return added;
+  }
+
   function buildCharNegative(sheet, castItem, otherSheets, isClose, posText, activeForm = null, isNsfw = false, removedNouns = [], otherPosTexts = []) {
     const posLower = String(posText || '').toLowerCase();
     const { isFullyNude, outfitChanged } = computeCastOutfitState(castItem, activeForm);
@@ -2581,6 +2636,11 @@
         }
         return true;
       });
+    }
+
+    const antiBleedNegs = collectAntiBleedNegatives(posLower, otherPosTexts, isClose);
+    if (antiBleedNegs.length > 0) {
+      negs.push(...antiBleedNegs);
     }
 
     negs = negs.filter(t => !hasWholeTagOrWord(posLower, t));
@@ -8262,6 +8322,7 @@
         '    - VERY far apart (extreme distance across a hall/street/room) → wide x (0.18 & 0.82) + cinematic "depth of field" with ONE character sharp & complete in frame and the other softly out of focus ("blurry foreground" or "blurry background", or "over-the-shoulder") so the distant character never looks tiny or deformed!\n' +
         '  • FACING & POSTURE (y): Only write "facing right" (smaller x) / "facing left" (larger x) when actually using a side/profile angle! Otherwise keep natural gaze/direction ("looking at another", "turned toward partner", "back to viewer", "looking away"). Match y to posture (standing ~0.50, sitting ~0.56–0.62, lying ~0.62–0.72).\n' +
         '- OFF-FRAME OBJECTS & NO PROPS IN CAST: "cast" holds ONLY living characters or animals—NEVER add a dropped hat/garment/prop as a "cast" entry! Never write "... removed" or "without ..." in positive fields (omit it and add it to "undesired" instead). Omit any off-frame floor/ground surface ("wooden floor") or dropped item completely from "prompt" during upper-body/cowboy/counter/table/bed shots!\n' +
+        '- ANTI-BLEED (PROPS, STAINS & UNIQUE ACCESSORIES): When one character holds/offers/hands over an item that the other character has NOT received yet (e.g. water bottle, cup, phone, umbrella, flowers, keys, knife), put that item ONLY on the holder, add "empty hands" on the receiver if their hands are free, and put "holding <item>, <item>" in the receiver\'s "undesired"! Whenever one character has stains, blood, mud, dirt, wetness, sweat, tears, bandages, bruises, or torn clothes that another character does NOT have, put those exact tags (e.g. "blood, bloodstained, blood on clothes", "dirty clothes, mud", "wet clothes", "torn clothes", "bandages", "crying, tears") in the clean character\'s "undesired". Do the same for unique accessories (glasses, sunglasses, eyepatch, mask, headphones, apron).\n' +
         '- CHECK NUDITY & OUTFITS FOR EVERY CHARACTER SEPARATELY (NEVER FORGET THE BOT!): Read ALL 12 recent messages + latest message. Once a character takes off their clothes, they stay nude until dressed again. In shower/bath/onsen scenes, treat characters in the shower/water as fully nude ("undressed": true, "outfit": "") unless the text explicitly says they kept clothes/towel/swimwear on—NEVER paste defaultOutfit items onto a naked character!\n' +
         '- OPENED, UNBUTTONED OR LIFTED GARMENTS: When a character opens/unbuttons/pulls open/lifts a shirt, jacket, coat, or dress in a normal non-sexual moment (e.g. showing a scar, wound, tattoo, necklace, or chainsaw pull-cord), keep "nsfw": false, write clear clothing-state tags in "outfit"/"pose" (e.g. "open shirt, unbuttoned shirt" or "open jacket" or "lifted shirt", keeping the garment color/type if still worn) AND put the closed state in "undesired" (e.g. "closed shirt, buttoned shirt, buttoned up" or "closed jacket, zipped jacket") so the default closed outfit is overridden.\n' +
         '- NSFW OCCLUSION, COUNT & NATURAL EXPRESSIONS: Use exact count tags ("2boys", "2girls", "1girl, 1boy"—never "1boy" for 2 men). During penetrative sex, set "close_contact": true, NEVER tag occluded genital piercings ("prince albert piercing", "penis piercing", "cock ring") when buried inside the partner, NEVER put a partner\'s hair/eye/skin colors, tattoos, or piercings in the other character\'s "undesired", and avoid slang like "bouncing on cock". Keep each partner\'s expression distinct, natural, and strictly proportional to the intensity in the latest message—do NOT force exaggerated tags ("torogao", "rolling eyes", "glazed eyes", "drooling", "saliva trail", "tongue out", "bared teeth", "gritted teeth", "neck vein", "ecstasy", "teary eyes", "heavy blush") unless the text explicitly describes crying out, tears, snarling, drooling, or losing control!\n' +
@@ -8610,7 +8671,7 @@
     const libraryNpcs = curBotCtx.isInChat ? getLibraryNpcsForImport(curBotCtx, curChatKey) : [];
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.17.13 ===',
+        '=== Rapport Opus Pro 4.17.14 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -8645,7 +8706,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.13</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.14</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -10324,7 +10385,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.17.13',
+    version: '4.17.14',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
