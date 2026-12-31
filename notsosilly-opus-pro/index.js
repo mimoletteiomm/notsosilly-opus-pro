@@ -703,17 +703,30 @@
   async function galleryGetAllForChat(chatId) {
     const db = await openGalleryDB();
     if (!db) return [];
+    const target = String(chatId);
     return new Promise((resolve) => {
       try {
         const tx = db.transaction(GALLERY_STORE, 'readonly');
         const store = tx.objectStore(GALLERY_STORE);
-        const target = String(chatId);
-        const req = store.indexNames.contains('chatId') ? store.index('chatId').getAll(target) : store.getAll();
-        req.onsuccess = () => {
-          const rows = Array.isArray(req.result) ? req.result : [];
-          resolve(rows.filter(r => r && r.chatId === target && Array.isArray(r.items) && r.items.length > 0));
+        const source = store.indexNames.contains('chatId') ? store.index('chatId') : store;
+        const range = store.indexNames.contains('chatId') && typeof IDBKeyRange !== 'undefined'
+          ? IDBKeyRange.only(target)
+          : undefined;
+        const req = source.openCursor(range);
+        const out = [];
+        req.onsuccess = (ev) => {
+          const cursor = ev.target.result;
+          if (!cursor) {
+            resolve(out);
+            return;
+          }
+          const r = cursor.value;
+          if (r && r.chatId === target && Array.isArray(r.items) && r.items.length > 0) {
+            out.push(r);
+          }
+          cursor.continue();
         };
-        req.onerror = () => resolve([]);
+        req.onerror = () => resolve(out);
       } catch (_) {
         resolve([]);
       }
@@ -8243,7 +8256,7 @@
     const libraryNpcs = curBotCtx.isInChat ? getLibraryNpcsForImport(curBotCtx, curChatKey) : [];
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.17.1 ===',
+        '=== Rapport Opus Pro 4.17.2 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -8278,7 +8291,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.1</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.2</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -9930,7 +9943,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.17.1',
+    version: '4.17.2',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
