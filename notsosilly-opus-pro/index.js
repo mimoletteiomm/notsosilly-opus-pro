@@ -2658,7 +2658,9 @@
       baseTags = dedupeTags(baseTags);
     }
 
-    const isOppositeOrDistant = /\b(opposite|across from|far apart|distance between|other end|other side|wide space|across the (?:room|bar|counter|table|hall|street|bed|couch))\b/i.test(allSceneSignal);
+    const isVeryDistant = /\b(very far|far away|far background|distant silhouette|opposite ends|across the street|across the hall|down the hall|far end of|meters away|yards away|across the courtyard|far across)\b/i.test(allSceneSignal);
+    const isOppositeOrDistant = isVeryDistant || /\b(opposite|across from|far apart|distance between|other end|other side|wide space|across the (?:room|bar|counter|table|hall|street|bed|couch))\b/i.test(allSceneSignal);
+    const isNearbyOrClose = isClose || /\b(close to|near each other|beside|next to|side by side|cramped|leaning toward|face to face|face-to-face|shoulder to shoulder|standing together|almost touching|within arm'?s reach|close distance|huddled|pressed close|leaning in)\b/i.test(allSceneSignal);
     if (isOppositeOrDistant) {
       baseTags = baseTags.filter(t => !/^(?:sitting side by side|standing side by side|leaning close|leaning toward each other)$/i.test(t.trim()));
     }
@@ -2667,14 +2669,39 @@
         ? [charEntries[0], charEntries[1]]
         : [charEntries[1], charEntries[0]];
       const gap = second.x - first.x;
-      if (isOppositeOrDistant) {
-        if (gap < 0.52) {
-          first.x = Math.min(first.x, 0.22);
-          second.x = Math.max(second.x, 0.78);
+      if (isVeryDistant) {
+        if (gap < 0.56) {
+          first.x = Math.min(first.x, 0.20);
+          second.x = Math.max(second.x, 0.80);
         }
-      } else if (gap < 0.36) {
-        first.x = Math.min(first.x, 0.30);
-        second.x = Math.max(second.x, 0.70);
+        // Profondeur de champ : évite un petit personnage lointain difforme en gardant l'un net et l'autre flouté.
+        if (!baseTags.some(t => /\b(depth of field|bokeh|blurry foreground|blurry background|out of focus)\b/i.test(t))) {
+          baseTags.push('depth of field');
+        }
+        if (!/\b(blurry foreground|blurry background|out-of-focus|out of focus|over[- ]the[- ]shoulder|from behind)\b/i.test(allSceneSignal)) {
+          baseTags.push('blurry background');
+        }
+      } else if (isOppositeOrDistant) {
+        if (gap < 0.48) {
+          first.x = Math.min(first.x, 0.24);
+          second.x = Math.max(second.x, 0.76);
+        }
+      } else if (isNearbyOrClose) {
+        // Respecter la proximité réelle (ex: pièce étroite, face à face, côte à côte) sans les écarter à 0.30/0.70 !
+        if (gap > 0.34) {
+          const mid = (first.x + second.x) / 2;
+          first.x = Number(Math.max(0.22, mid - 0.14).toFixed(2));
+          second.x = Number(Math.min(0.78, mid + 0.14).toFixed(2));
+        } else if (gap < 0.14) {
+          const mid = (first.x + second.x) / 2;
+          first.x = Number(Math.max(0.18, mid - 0.08).toFixed(2));
+          second.x = Number(Math.min(0.82, mid + 0.08).toFixed(2));
+        }
+      } else if (gap < 0.18) {
+        // Éviter seulement la superposition accidentelle en distance moyenne ; garder la distance voulue par le proxy.
+        const mid = (first.x + second.x) / 2;
+        first.x = Number(Math.max(0.20, mid - 0.11).toFixed(2));
+        second.x = Number(Math.min(0.80, mid + 0.11).toFixed(2));
       }
     }
 
@@ -2720,6 +2747,10 @@
     const wantsViewerGaze = /looking at viewer/i.test(rawPrompt) || charEntries.some(e => /looking at viewer/i.test(e.pos));
     if (!isPov && !wantsViewerGaze && charEntries.length >= 2 && !negTags.some(t => /looking at viewer/i.test(t))) {
       negTags.push('looking at viewer');
+    }
+    const wantsNonFrontalAngle = /\b(from side|side view|profile|facing each other|facing another|from behind|back to viewer|over[- ]the[- ]shoulder)\b/i.test(allSceneSignal);
+    if (!isPov && !wantsViewerGaze && charEntries.length >= 2 && wantsNonFrontalAngle && !negTags.some(t => /facing viewer/i.test(t))) {
+      negTags.push('facing viewer');
     }
     if (isNsfw) {
       negTags = negTags.filter(t => !NSFW_DROP_NEG.has(t.toLowerCase()));
@@ -8149,7 +8180,13 @@
       const systemPrompt =
         (state.settings.customPromptRules || '') +
         '\n\nSCENE RUNTIME CHECKLIST:\n' +
-        '- POSES & DISTANCE STRICTLY FROM LATEST MESSAGE: Determine where characters are placed RIGHT NOW (touching vs. opposite sides / far apart) from the latest message ONLY—never carry over old touching/sitting-next-to poses from the history!\n' +
+        '- POSES, ANGLES & REALISTIC DISTANCE STRICTLY FROM LATEST MESSAGE: Determine BOTH the real distance between characters AND the most logical camera angle from the latest message ONLY—never carry over old touching/sitting-next-to poses from the history!\n' +
+        '  • CAMERA ANGLE (NO FORCED FRONT VIEW!): Do NOT default to "three-quarter view" facing the camera! When two characters stand face-to-face talking to each other, prefer natural cinematic angles like "from side", "side view", "profile", "facing each other", "over-the-shoulder", or "from behind" (with one character\'s back/shoulder toward camera)—so they actually face EACH OTHER instead of turning toward the viewer! Only use "three-quarter view" or front-facing angles when the scene truly opens toward the camera.\n' +
+        '  • DISTANCE & COORDINATES (x): Match the real spacing strictly:\n' +
+        '    - Very close / cramped room / touching / leaning in → close x (e.g. 0.36 & 0.64, gap ~0.22–0.30; set "close_contact": true if touching).\n' +
+        '    - Slightly apart / normal conversation → medium x (e.g. 0.30 & 0.70, gap ~0.32–0.44).\n' +
+        '    - Far apart / opposite sides → wide x (e.g. 0.20 & 0.80, gap ~0.50–0.62).\n' +
+        '    - VERY far apart (extreme distance across a hall/street/room) → use cinematic "depth of field" with ONE character sharp & complete in frame and the other softly out of focus ("blurry foreground" or "blurry background", or "over-the-shoulder") so the distant character never looks tiny or deformed!\n' +
         '- OFF-FRAME OBJECTS & NO PROPS IN CAST: "cast" holds ONLY living characters or animals—NEVER add a dropped hat/garment/prop as a "cast" entry! Never write "... removed" or "without ..." in positive fields (omit it and add it to "undesired" instead). Omit any off-frame floor/ground surface ("wooden floor") or dropped item completely from "prompt" during upper-body/cowboy/counter/table/bed shots!\n' +
         '- CHECK NUDITY & OUTFITS FOR EVERY CHARACTER SEPARATELY (NEVER FORGET THE BOT!): Read ALL 12 recent messages + latest message. Once a character takes off their clothes, they stay nude until dressed again. In shower/bath/onsen scenes, treat characters in the shower/water as fully nude ("undressed": true, "outfit": "") unless the text explicitly says they kept clothes/towel/swimwear on—NEVER paste defaultOutfit items onto a naked character!\n' +
         '- NSFW OCCLUSION, COUNT & NATURAL EXPRESSIONS: Use exact count tags ("2boys", "2girls", "1girl, 1boy"—never "1boy" for 2 men). During penetrative sex, set "close_contact": true, NEVER tag occluded genital piercings ("prince albert piercing", "penis piercing", "cock ring") when buried inside the partner, NEVER put a partner\'s hair/eye/skin colors, tattoos, or piercings in the other character\'s "undesired", and avoid slang like "bouncing on cock". Keep each partner\'s expression distinct, natural, and strictly proportional to the intensity in the latest message—do NOT force exaggerated tags ("torogao", "rolling eyes", "glazed eyes", "drooling", "saliva trail", "tongue out", "bared teeth", "gritted teeth", "neck vein", "ecstasy", "teary eyes", "heavy blush") unless the text explicitly describes crying out, tears, snarling, drooling, or losing control!\n' +
@@ -8498,7 +8535,7 @@
     const libraryNpcs = curBotCtx.isInChat ? getLibraryNpcsForImport(curBotCtx, curChatKey) : [];
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.17.6 ===',
+        '=== Rapport Opus Pro 4.17.7 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -8533,7 +8570,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.6</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.7</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -10212,7 +10249,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.17.6',
+    version: '4.17.7',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
