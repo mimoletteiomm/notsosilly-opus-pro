@@ -2820,7 +2820,7 @@
       negTags.push('looking at viewer');
     }
     const isOverShoulder = /\bover[- ]the[- ]shoulder\b/i.test(allSceneSignal);
-    const wantsNonFrontalAngle = !isOverShoulder && /\b(from side|side view|profile|facing each other|from behind)\b/i.test(rawPrompt);
+    const wantsNonFrontalAngle = !isOverShoulder && /\b(from side|side view|profile|from behind)\b/i.test(rawPrompt);
     if (!isPov && !wantsViewerGaze && charEntries.length >= 2 && wantsNonFrontalAngle && !negTags.some(t => /facing viewer/i.test(t))) {
       negTags.push('facing viewer');
     }
@@ -8253,14 +8253,14 @@
         (state.settings.customPromptRules || '') +
         '\n\nSCENE RUNTIME CHECKLIST:\n' +
         '- POSES, ANGLES & REALISTIC DISTANCE STRICTLY FROM LATEST MESSAGE: Determine BOTH the real distance between characters AND the most logical camera angle from the latest message ONLY—never carry over old touching/sitting-next-to poses from the history!\n' +
-        '  • CAMERA ANGLE (NO FORCED FRONT VIEW!): Do NOT default to "three-quarter view" facing the camera! When two characters stand face-to-face talking to each other, prefer natural cinematic angles like "from side", "side view", "profile", "facing each other", "over-the-shoulder", or "from behind" (with one character\'s back/shoulder toward camera)—so they actually face EACH OTHER instead of turning toward the viewer! Only use "three-quarter view" or front-facing angles when the scene truly opens toward the camera.\n' +
+        '  • CAMERA ANGLE (NATURAL VARIETY — NO REPETITIVE SIDE VIEW!): Never lock onto one angle! Do NOT spam "side view" / "from side" / "profile" on every scene, and do NOT force everyone to stare at the camera. Choose the most cinematic angle for the beat: "three-quarter view" (great for readable expressions while using "looking at another" so they still engage each other), "over-the-shoulder" (natural for dialogue or reactions), "front view" / "straight-on" (side-by-side or walking forward), "from behind" (leaving or looking at scenery), "from above"/"from below" (mood/drama), and use "side view"/"profile" only occasionally when a true sideways view fits best.\n' +
         '  • DISTANCE, POSITION & COORDINATES (x, y): Match the real spacing accurately (keep x within 0.16–0.84; never stack both near 0.5):\n' +
         '    - Physical contact / touching (hugging, kissing, holding hands, leaning into each other, holding a baby/child/toddler, sex) → set "close_contact": true, x ~ 0.38 & 0.62 (gap ~0.20–0.28; or overlapping close to the adult\'s chest/arms if carried).\n' +
         '    - Close / shoulder-to-shoulder / small room (NOT touching) → "close_contact": false, x ~ 0.31 & 0.69 (gap ~0.34–0.42).\n' +
         '    - Normal conversation / slightly apart → x ~ 0.27 & 0.73 (gap ~0.42–0.52).\n' +
         '    - Far apart / opposite sides → x ~ 0.20 & 0.80 (gap ~0.56–0.64).\n' +
         '    - VERY far apart (extreme distance across a hall/street/room) → wide x (0.18 & 0.82) + cinematic "depth of field" with ONE character sharp & complete in frame and the other softly out of focus ("blurry foreground" or "blurry background", or "over-the-shoulder") so the distant character never looks tiny or deformed!\n' +
-        '  • FACING & POSTURE (y): Keep left/right orientation consistent with x—when two characters face each other from the side, tag the left character (smaller x) with "facing right" and the right character (larger x) with "facing left" (or "back to viewer" / "facing away" if turned away). Match y to posture (standing ~0.50, sitting ~0.56–0.62, lying ~0.62–0.72).\n' +
+        '  • FACING & POSTURE (y): Only write "facing right" (smaller x) / "facing left" (larger x) when actually using a side/profile angle! Otherwise keep natural gaze/direction ("looking at another", "turned toward partner", "back to viewer", "looking away"). Match y to posture (standing ~0.50, sitting ~0.56–0.62, lying ~0.62–0.72).\n' +
         '- OFF-FRAME OBJECTS & NO PROPS IN CAST: "cast" holds ONLY living characters or animals—NEVER add a dropped hat/garment/prop as a "cast" entry! Never write "... removed" or "without ..." in positive fields (omit it and add it to "undesired" instead). Omit any off-frame floor/ground surface ("wooden floor") or dropped item completely from "prompt" during upper-body/cowboy/counter/table/bed shots!\n' +
         '- CHECK NUDITY & OUTFITS FOR EVERY CHARACTER SEPARATELY (NEVER FORGET THE BOT!): Read ALL 12 recent messages + latest message. Once a character takes off their clothes, they stay nude until dressed again. In shower/bath/onsen scenes, treat characters in the shower/water as fully nude ("undressed": true, "outfit": "") unless the text explicitly says they kept clothes/towel/swimwear on—NEVER paste defaultOutfit items onto a naked character!\n' +
         '- OPENED, UNBUTTONED OR LIFTED GARMENTS: When a character opens/unbuttons/pulls open/lifts a shirt, jacket, coat, or dress in a normal non-sexual moment (e.g. showing a scar, wound, tattoo, necklace, or chainsaw pull-cord), keep "nsfw": false, write clear clothing-state tags in "outfit"/"pose" (e.g. "open shirt, unbuttoned shirt" or "open jacket" or "lifted shirt", keeping the garment color/type if still worn) AND put the closed state in "undesired" (e.g. "closed shirt, buttoned shirt, buttoned up" or "closed jacket, zipped jacket") so the default closed outfit is overridden.\n' +
@@ -8610,7 +8610,7 @@
     const libraryNpcs = curBotCtx.isInChat ? getLibraryNpcsForImport(curBotCtx, curChatKey) : [];
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.17.12 ===',
+        '=== Rapport Opus Pro 4.17.13 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -8645,7 +8645,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.12</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.13</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -10324,7 +10324,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.17.12',
+    version: '4.17.13',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
