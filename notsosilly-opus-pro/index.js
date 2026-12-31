@@ -2360,7 +2360,7 @@
       .filter(Boolean)
       .join(', ');
     if (!combined.trim()) return false;
-    const LIVING_ENTITY_RE = /\b(1boy|1girl|boy|girl|man|woman|male|female|person|someone|stranger|waiter|waitress|bartender|guard|soldier|maid|knight|doctor|nurse|teacher|student|child|kid|baby|elder|human|anthro|furry|kemonomimi|demon|angel|elf|orc|goblin|vampire|werewolf|cat|dog|wolf|fox|horse|bird|pet|animal|creature|dragon|rabbit|bunny|bear|lion|tiger|mouse|rat|snake|owl|crow|kitten|puppy|deer|goat|sheep|pig|cow|monkey|spider|monster|spirit|ghost)\b/i;
+    const LIVING_ENTITY_RE = /\b(1boy|1girl|boy|girl|man|woman|male|female|person|someone|stranger|waiter|waitress|bartender|guard|soldier|maid|knight|doctor|nurse|teacher|student|child|kid|baby|infant|newborn|toddler|little boy|little girl|young boy|young girl|elder|human|anthro|furry|kemonomimi|demon|angel|elf|orc|goblin|vampire|werewolf|cat|dog|wolf|fox|horse|bird|pet|animal|creature|dragon|rabbit|bunny|bear|lion|tiger|mouse|rat|snake|owl|crow|kitten|puppy|deer|goat|sheep|pig|cow|monkey|spider|monster|spirit|ghost)\b/i;
     if (LIVING_ENTITY_RE.test(combined)) return false;
     const INANIMATE_PROP_RE = /\b(top hat|hat|cap|fedora|beret|crown|tiara|glasses|sunglasses|goggles|mask|scarf|bow tie|tie|coat|jacket|shirt|sweater|pants|shorts|skirt|dress|shoes|boots|socks|gloves|bag|backpack|purse|umbrella|bottle|glass|cup|mug|plate|phone|book|weapon|sword|gun|knife|chair|table|pillow|blanket|towel|key|watch|ring|necklace|lying on its side|lying on (?:the )?floor|on (?:the )?floor|dropped|prop|object|furniture)\b/i;
     return INANIMATE_PROP_RE.test(combined);
@@ -2603,7 +2603,8 @@
     const isClose = Boolean(
       instruction?.close_contact ||
       instruction?.closeContact ||
-      /\b(embrace|hugging|kissing|cuddling|straddling|missionary|cowgirl|reverse cowgirl|spooning|sex|anal|vaginal|penetration|riding|bouncing on|boy on top|girl on top|fucking|fellatio|cunnilingus|handjob|paizuri|irrumatio|frottage|mating press)\b/i.test(allSceneSignal)
+      /\b(embrace|hugging|kissing|cuddling|straddling|missionary|cowgirl|reverse cowgirl|spooning|sex|anal|vaginal|penetration|riding|bouncing on|boy on top|girl on top|fucking|fellatio|cunnilingus|handjob|paizuri|irrumatio|frottage|mating press)\b/i.test(allSceneSignal) ||
+      /\b(holding (?:a |the )?(?:baby|infant|newborn|toddler|child|kid)|carrying (?:a |the )?(?:baby|infant|newborn|toddler|child|kid)|cradling (?:a |the )?(?:baby|infant|newborn|toddler|child)|(?:baby|infant|newborn|toddler|child) in arms|(?:baby|infant|toddler|child) on lap|holding in arms|piggyback)\b/i.test(allSceneSignal)
     );
     const showsFloorFraming = /\b(full body|wide shot|low angle|from below|floor view|lying on floor|sitting on floor|kneeling on floor|crawling|on all fours)\b/i.test(allSceneSignal);
 
@@ -2729,7 +2730,7 @@
 
     const isVeryDistant = /\b(very far|far away|far background|distant silhouette|opposite ends|across the street|across the hall|down the hall|far end of|meters away|yards away|across the courtyard|far across)\b/i.test(allSceneSignal);
     const isOppositeOrDistant = isVeryDistant || /\b(opposite|across from|far apart|distance between|other end|other side|wide space|across the (?:room|bar|counter|table|hall|street|bed|couch))\b/i.test(allSceneSignal);
-    const isNearbyOrClose = isClose || /\b(close to|near each other|beside|next to|side by side|cramped|leaning toward|face to face|face-to-face|shoulder to shoulder|standing together|almost touching|within arm'?s reach|close distance|huddled|pressed close|leaning in)\b/i.test(allSceneSignal);
+    const isNearbyOrClose = isClose || /\b(side by side|shoulder to shoulder|almost touching|within arm'?s reach|huddled together|pressed close|pressed together|leaning against each other|standing close to each other|sitting close together|chest to chest|forehead to forehead)\b/i.test(allSceneSignal);
     if (isOppositeOrDistant) {
       baseTags = baseTags.filter(t => !/^(?:sitting side by side|standing side by side|leaning close|leaning toward each other)$/i.test(t.trim()));
     }
@@ -2740,8 +2741,8 @@
       const gap = second.x - first.x;
       if (isVeryDistant) {
         if (gap < 0.56) {
-          first.x = Math.min(first.x, 0.20);
-          second.x = Math.max(second.x, 0.80);
+          first.x = Math.min(first.x, 0.19);
+          second.x = Math.max(second.x, 0.81);
         }
         // Profondeur de champ : évite un petit personnage lointain difforme en gardant l'un net et l'autre flouté.
         if (!baseTags.some(t => /\b(depth of field|bokeh|blurry foreground|blurry background|out of focus)\b/i.test(t))) {
@@ -2752,26 +2753,27 @@
         }
       } else if (isOppositeOrDistant) {
         if (gap < 0.48) {
-          first.x = Math.min(first.x, 0.24);
-          second.x = Math.max(second.x, 0.76);
+          first.x = Math.min(first.x, 0.22);
+          second.x = Math.max(second.x, 0.78);
         }
       } else if (isNearbyOrClose) {
-        // Respecter la proximité réelle (ex: pièce étroite, face à face, côte à côte) sans les écarter à 0.30/0.70 !
-        if (gap > 0.34) {
-          const mid = (first.x + second.x) / 2;
-          first.x = Number(Math.max(0.22, mid - 0.14).toFixed(2));
-          second.x = Number(Math.min(0.78, mid + 0.14).toFixed(2));
-        } else if (gap < 0.14) {
-          const mid = (first.x + second.x) / 2;
-          first.x = Number(Math.max(0.18, mid - 0.08).toFixed(2));
-          second.x = Number(Math.min(0.82, mid + 0.08).toFixed(2));
+        // Proximité réelle sans contact physique : garder un écart naturel (~0.32–0.44) pour éviter qu'ils se chevauchent.
+        const mid = Math.min(0.68, Math.max(0.32, (first.x + second.x) / 2));
+        if (gap > 0.48) {
+          first.x = Number(Math.max(0.18, mid - 0.19).toFixed(2));
+          second.x = Number(Math.min(0.82, mid + 0.19).toFixed(2));
+        } else if (gap < 0.26) {
+          first.x = Number(Math.max(0.16, mid - 0.14).toFixed(2));
+          second.x = Number(Math.min(0.84, mid + 0.14).toFixed(2));
         }
-      } else if (gap < 0.18) {
-        // Éviter seulement la superposition accidentelle en distance moyenne ; garder la distance voulue par le proxy.
-        const mid = (first.x + second.x) / 2;
-        first.x = Number(Math.max(0.20, mid - 0.11).toFixed(2));
-        second.x = Number(Math.min(0.80, mid + 0.11).toFixed(2));
+      } else if (gap < 0.30) {
+        // Distance normale / conversation : empêcher le regroupement trop serré ou la superposition.
+        const mid = Math.min(0.66, Math.max(0.34, (first.x + second.x) / 2));
+        first.x = Number(Math.max(0.16, mid - 0.18).toFixed(2));
+        second.x = Number(Math.min(0.84, mid + 0.18).toFixed(2));
       }
+      first.x = Number(Math.min(0.85, Math.max(0.15, first.x)).toFixed(2));
+      second.x = Number(Math.min(0.85, Math.max(0.15, second.x)).toFixed(2));
     }
 
     const isTightOrUpperFraming = /\b(extreme close-up|close-up|portrait|upper body|cowboy shot|waist up|on table|on bar counter|bar counter|on desk|on bed)\b/i.test(allSceneSignal) && !/\b(full body|wide shot)\b/i.test(rawPrompt);
@@ -2817,7 +2819,8 @@
     if (!isPov && !wantsViewerGaze && charEntries.length >= 2 && !negTags.some(t => /looking at viewer/i.test(t))) {
       negTags.push('looking at viewer');
     }
-    const wantsNonFrontalAngle = /\b(from side|side view|profile|facing each other|facing another|from behind|back to viewer|over[- ]the[- ]shoulder)\b/i.test(allSceneSignal);
+    const isOverShoulder = /\bover[- ]the[- ]shoulder\b/i.test(allSceneSignal);
+    const wantsNonFrontalAngle = !isOverShoulder && /\b(from side|side view|profile|facing each other|from behind)\b/i.test(rawPrompt);
     if (!isPov && !wantsViewerGaze && charEntries.length >= 2 && wantsNonFrontalAngle && !negTags.some(t => /facing viewer/i.test(t))) {
       negTags.push('facing viewer');
     }
@@ -8251,11 +8254,13 @@
         '\n\nSCENE RUNTIME CHECKLIST:\n' +
         '- POSES, ANGLES & REALISTIC DISTANCE STRICTLY FROM LATEST MESSAGE: Determine BOTH the real distance between characters AND the most logical camera angle from the latest message ONLY—never carry over old touching/sitting-next-to poses from the history!\n' +
         '  • CAMERA ANGLE (NO FORCED FRONT VIEW!): Do NOT default to "three-quarter view" facing the camera! When two characters stand face-to-face talking to each other, prefer natural cinematic angles like "from side", "side view", "profile", "facing each other", "over-the-shoulder", or "from behind" (with one character\'s back/shoulder toward camera)—so they actually face EACH OTHER instead of turning toward the viewer! Only use "three-quarter view" or front-facing angles when the scene truly opens toward the camera.\n' +
-        '  • DISTANCE & COORDINATES (x): Match the real spacing strictly:\n' +
-        '    - Very close / cramped room / touching / leaning in → close x (e.g. 0.36 & 0.64, gap ~0.22–0.30; set "close_contact": true if touching).\n' +
-        '    - Slightly apart / normal conversation → medium x (e.g. 0.30 & 0.70, gap ~0.32–0.44).\n' +
-        '    - Far apart / opposite sides → wide x (e.g. 0.20 & 0.80, gap ~0.50–0.62).\n' +
-        '    - VERY far apart (extreme distance across a hall/street/room) → use cinematic "depth of field" with ONE character sharp & complete in frame and the other softly out of focus ("blurry foreground" or "blurry background", or "over-the-shoulder") so the distant character never looks tiny or deformed!\n' +
+        '  • DISTANCE, POSITION & COORDINATES (x, y): Match the real spacing accurately (keep x within 0.16–0.84; never stack both near 0.5):\n' +
+        '    - Physical contact / touching (hugging, kissing, holding hands, leaning into each other, holding a baby/child/toddler, sex) → set "close_contact": true, x ~ 0.38 & 0.62 (gap ~0.20–0.28; or overlapping close to the adult\'s chest/arms if carried).\n' +
+        '    - Close / shoulder-to-shoulder / small room (NOT touching) → "close_contact": false, x ~ 0.31 & 0.69 (gap ~0.34–0.42).\n' +
+        '    - Normal conversation / slightly apart → x ~ 0.27 & 0.73 (gap ~0.42–0.52).\n' +
+        '    - Far apart / opposite sides → x ~ 0.20 & 0.80 (gap ~0.56–0.64).\n' +
+        '    - VERY far apart (extreme distance across a hall/street/room) → wide x (0.18 & 0.82) + cinematic "depth of field" with ONE character sharp & complete in frame and the other softly out of focus ("blurry foreground" or "blurry background", or "over-the-shoulder") so the distant character never looks tiny or deformed!\n' +
+        '  • FACING & POSTURE (y): Keep left/right orientation consistent with x—when two characters face each other from the side, tag the left character (smaller x) with "facing right" and the right character (larger x) with "facing left" (or "back to viewer" / "facing away" if turned away). Match y to posture (standing ~0.50, sitting ~0.56–0.62, lying ~0.62–0.72).\n' +
         '- OFF-FRAME OBJECTS & NO PROPS IN CAST: "cast" holds ONLY living characters or animals—NEVER add a dropped hat/garment/prop as a "cast" entry! Never write "... removed" or "without ..." in positive fields (omit it and add it to "undesired" instead). Omit any off-frame floor/ground surface ("wooden floor") or dropped item completely from "prompt" during upper-body/cowboy/counter/table/bed shots!\n' +
         '- CHECK NUDITY & OUTFITS FOR EVERY CHARACTER SEPARATELY (NEVER FORGET THE BOT!): Read ALL 12 recent messages + latest message. Once a character takes off their clothes, they stay nude until dressed again. In shower/bath/onsen scenes, treat characters in the shower/water as fully nude ("undressed": true, "outfit": "") unless the text explicitly says they kept clothes/towel/swimwear on—NEVER paste defaultOutfit items onto a naked character!\n' +
         '- OPENED, UNBUTTONED OR LIFTED GARMENTS: When a character opens/unbuttons/pulls open/lifts a shirt, jacket, coat, or dress in a normal non-sexual moment (e.g. showing a scar, wound, tattoo, necklace, or chainsaw pull-cord), keep "nsfw": false, write clear clothing-state tags in "outfit"/"pose" (e.g. "open shirt, unbuttoned shirt" or "open jacket" or "lifted shirt", keeping the garment color/type if still worn) AND put the closed state in "undesired" (e.g. "closed shirt, buttoned shirt, buttoned up" or "closed jacket, zipped jacket") so the default closed outfit is overridden.\n' +
@@ -8605,7 +8610,7 @@
     const libraryNpcs = curBotCtx.isInChat ? getLibraryNpcsForImport(curBotCtx, curChatKey) : [];
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.17.9 ===',
+        '=== Rapport Opus Pro 4.17.11 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -8640,7 +8645,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.9</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.11</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -10319,7 +10324,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.17.9',
+    version: '4.17.11',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
