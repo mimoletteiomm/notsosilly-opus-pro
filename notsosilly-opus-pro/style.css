@@ -1886,4 +1886,129 @@
   margin-top: 2px;
 }
 
+/* Tri par chat & bibliothèque réutilisable Fanfiction */
+.op4-ff-story-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: #181513;
+  border: 1px solid var(--op4-line-soft);
+}
+
+.op4-ff-story-name {
+  font-size: 12px;
+  color: var(--op4-ink);
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.op4-ff-story-k {
+  color: var(--op4-muted);
+  font-weight: 500;
+  margin-right: 4px;
+}
+
+.op4-ff-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+
+.op4-ff-detach-btn {
+  width: 30px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--op4-line);
+  background: transparent;
+  color: var(--op4-muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.op4-ff-detach-btn:active {
+  background: var(--op4-err-soft);
+  border-color: var(--op4-err);
+  color: #f0c2be;
+}
+
+.op4-ff-legacy-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(207, 125, 97, 0.08);
+  border: 1px solid rgba(207, 125, 97, 0.35);
+}
+
+.op4-lib-filters {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.op4-lib-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 6px;
+  border-bottom: 1px solid var(--op4-line-soft);
+}
+
+.op4-lib-row:last-child {
+  border-bottom: none;
+}
+
+.op4-lib-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.op4-lib-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--op4-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.op4-lib-sub {
+  font-size: 11px;
+  color: var(--op4-muted);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.op4-lib-add-btn {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(207, 125, 97, 0.55);
+  background: rgba(207, 125, 97, 0.16);
+  color: var(--op4-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.op4-lib-add-btn.is-in {
+  border-color: var(--op4-line);
+  background: transparent;
+  color: var(--op4-muted);
+}
+
 

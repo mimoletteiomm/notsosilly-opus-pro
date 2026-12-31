@@ -1385,6 +1385,7 @@
       backgrounds: structuredClone(DEFAULT_SEED.backgrounds || []),
       savedProfiles: {},
       avatarCacheBusters: {},
+      chatLabels: {},
     };
   }
 
@@ -1427,6 +1428,7 @@
         backgrounds: Array.isArray(parsed.backgrounds) ? parsed.backgrounds : base.backgrounds,
         savedProfiles: (parsed.savedProfiles && typeof parsed.savedProfiles === 'object') ? parsed.savedProfiles : {},
         avatarCacheBusters: (parsed.avatarCacheBusters && typeof parsed.avatarCacheBusters === 'object') ? parsed.avatarCacheBusters : {},
+        chatLabels: (parsed.chatLabels && typeof parsed.chatLabels === 'object') ? parsed.chatLabels : {},
       };
     } catch (_) {
       return base;
@@ -1487,9 +1489,68 @@
     return Boolean(bot.isInChat && state.fanficBots?.[bot.botKey]);
   }
 
-  // En fanfiction, les personnages de l'histoire obtiennent une fiche propre à ce bot.
+  function shortChatLabel(chatId) {
+    const id = String(chatId || '').trim();
+    if (!id) return 'Histoire sans nom';
+    const custom = state.chatLabels?.[id];
+    if (custom && String(custom).trim()) return String(custom).trim();
+    // Format SillyTavern typique : "Bot - 2026-12-30@20h36m43s380ms"
+    const m = id.match(/(\d{4})-(\d{2})-(\d{2})@(\d{2})h(\d{2})m/);
+    if (m) return m[3] + '/' + m[2] + ' · ' + m[4] + 'h' + m[5];
+    return id.length > 28 ? id.slice(0, 27) + '…' : id;
+  }
+
+  function isNpcInChat(ch, chatId) {
+    if (!ch || ch.role !== 'npc' || !chatId) return false;
+    return Array.isArray(ch.chatIds) && ch.chatIds.includes(chatId);
+  }
+
+  function isLegacyUnassignedNpc(ch, botKey) {
+    if (!ch || ch.role !== 'npc' || Array.isArray(ch.chatIds)) return false;
+    return !botKey || !ch.botKey || ch.botKey === botKey;
+  }
+
+  function attachNpcToChat(npcId, chatId) {
+    const cid = String(chatId || getCurrentChatId() || '').trim();
+    if (!npcId || !cid) return false;
+    const ch = state.characters.find(c => c && c.role === 'npc' && c.id === npcId);
+    if (!ch) return false;
+    const bot = getCurrentBotContext();
+    if (bot.isInChat && !ch.botKey) ch.botKey = bot.botKey;
+    const list = Array.isArray(ch.chatIds) ? ch.chatIds.filter(Boolean) : [];
+    if (!list.includes(cid)) list.push(cid);
+    ch.chatIds = list;
+    saveState();
+    return true;
+  }
+
+  function detachNpcFromChat(npcId, chatId) {
+    const cid = String(chatId || getCurrentChatId() || '').trim();
+    if (!npcId || !cid) return false;
+    const ch = state.characters.find(c => c && c.role === 'npc' && c.id === npcId);
+    if (!ch) return false;
+    const list = Array.isArray(ch.chatIds) ? ch.chatIds.filter(x => x && x !== cid) : [];
+    ch.chatIds = list;
+    saveState();
+    return true;
+  }
+
+  function getLibraryNpcsForImport(curBot, curChatId) {
+    const botKey = curBot?.isInChat ? curBot.botKey : '';
+    return (Array.isArray(state.characters) ? state.characters : [])
+      .filter(c => c && c.role === 'npc' && !isNpcInChat(c, curChatId))
+      .sort((a, b) => {
+        const aScore = isLegacyUnassignedNpc(a, botKey) ? 0 : (botKey && a.botKey === botKey ? 1 : 2);
+        const bScore = isLegacyUnassignedNpc(b, botKey) ? 0 : (botKey && b.botKey === botKey ? 1 : 2);
+        if (aScore !== bScore) return aScore - bScore;
+        return String(a.name || '').localeCompare(String(b.name || ''), 'fr');
+      });
+  }
+
+  // En fanfiction, les personnages de l'histoire obtiennent une fiche propre à ce chat (réutilisable dans d'autres chats).
   function addFanficSheets(list) {
     const bot = getCurrentBotContext();
+    const curChatId = getCurrentChatId();
     if (!isFanficMode() || state.settings.fanficAutoCreateSheets === false || !Array.isArray(list)) return 0;
     let added = 0;
     const text = v => String(v || '').trim();
@@ -1501,6 +1562,7 @@
         id: 'npc-' + Date.now() + '-' + added,
         role: 'npc',
         botKey: bot.botKey,
+        chatIds: curChatId ? [curChatId] : [],
         name,
         aliases: text(item.aliases) || name,
         origin,
@@ -1527,7 +1589,7 @@
     if (added) {
       saveState();
       renderPanel();
-      addDiag('Fanfiction', 'ok', added + ' fiche(s) de personnage créée(s).');
+      addDiag('Fanfiction', 'ok', added + ' fiche(s) de personnage créée(s) pour ce chat.');
     }
     return added;
   }
@@ -1535,11 +1597,15 @@
   function getActiveCharactersForCurrentBot() {
     const curBot = getCurrentBotContext();
     const fanfic = isFanficMode();
+    const curChatId = getCurrentChatId();
     return state.characters.filter(c => {
       if (fanfic && c.role !== 'npc') return false;
       if (c.role !== 'npc') return true;
       if (!curBot.isInChat) return true;
-      return c.botKey === curBot.botKey;
+      if (fanfic) {
+        return Array.isArray(c.chatIds) && c.chatIds.includes(curChatId);
+      }
+      return c.botKey === curBot.botKey || (Array.isArray(c.chatIds) && c.chatIds.includes(curChatId));
     });
   }
 
@@ -3636,14 +3702,22 @@
 
   function listFanficChars() {
     const curBot = getCurrentBotContext();
+    const curChatId = getCurrentChatId();
+    const fanfic = isFanficMode();
     return (Array.isArray(state.characters) ? state.characters : [])
-      .filter(c => c && c.role === 'npc' && (!curBot.isInChat || c.botKey === curBot.botKey))
+      .filter(c => {
+        if (!c || c.role !== 'npc') return false;
+        if (!curBot.isInChat) return true;
+        if (fanfic) return isNpcInChat(c, curChatId);
+        return c.botKey === curBot.botKey || isNpcInChat(c, curChatId);
+      })
       .map(c => ({
         id: c.id,
         name: c.name || 'Personnage',
         avatarUrl: c.avatarUrl || '',
         origin: c.origin || 'oc',
         botKey: c.botKey || '',
+        chatIds: Array.isArray(c.chatIds) ? [...c.chatIds] : undefined,
       }));
   }
 
@@ -3663,12 +3737,14 @@
     const cleanName = String(name || '').trim();
     if (!cleanName) throw new Error('Indique un nom pour le nouveau personnage.');
     const bot = getCurrentBotContext();
+    const curChatId = getCurrentChatId();
     const compact = await makeCompactAvatarThumbDataUrl(dataUrl, 256, 0.84);
     const id = 'npc-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5);
     state.characters.push({
       id,
       role: 'npc',
       botKey: bot.isInChat ? bot.botKey : '',
+      chatIds: curChatId ? [curChatId] : [],
       name: cleanName,
       aliases: cleanName,
       origin: 'oc',
@@ -3695,6 +3771,114 @@
     renderPanel();
     addDiag('Profil', 'ok', 'Nouveau personnage d’histoire créé avec photo : ' + cleanName);
     return id;
+  }
+
+  function openFanficLibraryModal() {
+    document.querySelector('.op4-modal[data-op4-role="fanfic-library"]')?.remove();
+    const wasExtOpen = isExtensionsDrawerOpen();
+    const curBot = getCurrentBotContext();
+    const curChatId = getCurrentChatId();
+    let search = '';
+    let filterMode = 'all'; // 'all' | 'bot' | 'legacy'
+
+    const modal = document.createElement('div');
+    modal.className = 'op4-modal';
+    modal.dataset.op4Role = 'fanfic-library';
+    const closeModal = () => removeModalSafely(modal, wasExtOpen);
+
+    const renderList = () => {
+      const q = search.trim().toLowerCase();
+      const allNpcs = (Array.isArray(state.characters) ? state.characters : []).filter(c => c && c.role === 'npc');
+      const filtered = allNpcs.filter(c => {
+        if (filterMode === 'bot' && curBot.isInChat && c.botKey !== curBot.botKey) return false;
+        if (filterMode === 'legacy' && !isLegacyUnassignedNpc(c, curBot.botKey)) return false;
+        if (q) {
+          const hay = [
+            c.name, c.aliases, c.series, c.appearanceTags,
+            ...(Array.isArray(c.chatIds) ? c.chatIds.map(shortChatLabel) : []),
+          ].filter(Boolean).join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }).sort((a, b) => {
+        const aIn = isNpcInChat(a, curChatId) ? 0 : 1;
+        const bIn = isNpcInChat(b, curChatId) ? 0 : 1;
+        if (aIn !== bIn) return aIn - bIn;
+        return String(a.name || '').localeCompare(String(b.name || ''), 'fr');
+      });
+
+      const listEl = modal.querySelector('#op4_lib_list');
+      if (!listEl) return;
+      if (!filtered.length) {
+        listEl.innerHTML = '<div class="op4-hint" style="padding:12px 2px;">Aucun personnage trouvé dans cette catégorie.</div>';
+        return;
+      }
+      listEl.innerHTML = filtered.map(c => {
+        const inHere = isNpcInChat(c, curChatId);
+        const initials = esc((c.name || '?').slice(0, 2).toUpperCase());
+        const av = c.avatarUrl
+          ? '<img src="' + esc(c.avatarUrl) + '" alt="" />'
+          : initials;
+        const where = !Array.isArray(c.chatIds)
+          ? 'Ancienne fiche (sans chat)'
+          : c.chatIds.length
+          ? c.chatIds.map(shortChatLabel).slice(0, 2).join(', ') + (c.chatIds.length > 2 ? ' +' + (c.chatIds.length - 2) : '')
+          : 'Aucun chat actif';
+        return '<div class="op4-lib-row">' +
+          '<div class="op4-avatar">' + av + '</div>' +
+          '<div class="op4-lib-meta">' +
+          '<div class="op4-lib-name">' + esc(c.name || 'Sans nom') + '</div>' +
+          '<div class="op4-lib-sub">' + esc(where) + (c.series ? ' · ' + esc(c.series) : '') + '</div>' +
+          '</div>' +
+          '<button type="button" class="op4-lib-add-btn ' + (inHere ? 'is-in' : '') + '" data-lib-toggle="' + esc(c.id) + '">' + (inHere ? 'Retirer' : '+ Ajouter') + '</button>' +
+          '</div>';
+      }).join('');
+
+      listEl.querySelectorAll('[data-lib-toggle]').forEach(btn => {
+        btn.onclick = () => {
+          const nid = btn.getAttribute('data-lib-toggle');
+          const ch = state.characters.find(x => x && x.role === 'npc' && x.id === nid);
+          if (!ch) return;
+          if (isNpcInChat(ch, curChatId)) detachNpcFromChat(nid, curChatId);
+          else attachNpcToChat(nid, curChatId);
+          renderList();
+          renderPanel();
+        };
+      });
+    };
+
+    modal.innerHTML =
+      '<div class="op4-modal-sheet">' +
+      '<div class="op4-modal-head"><div><h3>Bibliothèque de personnages</h3><div class="op4-sub">Ajoute d’anciens persos dans « ' + esc(shortChatLabel(curChatId)) + ' »</div></div><button type="button" class="op4-close-btn" data-close>×</button></div>' +
+      '<div class="op4-modal-body">' +
+      '<input id="op4_lib_search" class="op4-input" placeholder="Rechercher un perso, une série ou une histoire…" />' +
+      '<div class="op4-lib-filters">' +
+      '<button type="button" class="op4-gal-filter active" data-lib-filter="all">Tous</button>' +
+      '<button type="button" class="op4-gal-filter" data-lib-filter="bot">Même bot</button>' +
+      '<button type="button" class="op4-gal-filter" data-lib-filter="legacy">Sans chat</button>' +
+      '</div>' +
+      '<div id="op4_lib_list"></div>' +
+      '<div class="op4-hint">Ajouter un personnage ici ne le retire pas de ses anciennes histoires : il garde sa fiche, ses versions et sa photo de profil.</div>' +
+      '</div>' +
+      '<div class="op4-modal-foot"><button type="button" class="op4-btn op4-btn-primary" data-close>Terminé</button></div>' +
+      '</div>';
+
+    modal.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModal);
+    modal.querySelector('#op4_lib_search')?.addEventListener('input', (ev) => {
+      search = ev.target.value || '';
+      renderList();
+    });
+    modal.querySelectorAll('[data-lib-filter]').forEach(btn => {
+      btn.onclick = () => {
+        filterMode = btn.getAttribute('data-lib-filter') || 'all';
+        modal.querySelectorAll('[data-lib-filter]').forEach(x => x.classList.toggle('active', x === btn));
+        renderList();
+      };
+    });
+    renderList();
+    modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+    isolateModalEvents(modal);
+    document.body.appendChild(modal);
   }
 
   function pickLastSceneBackground(parsed) {
@@ -6047,10 +6231,12 @@
     const isNew = !ch;
     if (!ch) {
       const curBot = getCurrentBotContext();
+      const curChatId = getCurrentChatId();
       ch = {
         id: 'npc-' + Date.now(),
         role: 'npc',
         botKey: curBot.isInChat ? curBot.botKey : '',
+        chatIds: curChatId ? [curChatId] : [],
         name: prefillName || '',
         aliases: prefillName || '',
         origin: 'known_anime_game',
@@ -7788,11 +7974,15 @@
 
     const elapsedText = busyStartedAt ? ((Date.now() - busyStartedAt) / 1000).toFixed(1) + 's' : '0.0s';
 
-    const curBotCtx = getCurrentBotContext();
     const curChatKey = getCurrentChatId();
+    const curBotCtx = getCurrentBotContext();
+    const legacyNpcs = (isFanficMode() && curBotCtx.isInChat)
+      ? state.characters.filter(c => isLegacyUnassignedNpc(c, curBotCtx.botKey))
+      : [];
+    const libraryNpcs = curBotCtx.isInChat ? getLibraryNpcsForImport(curBotCtx, curChatKey) : [];
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.16.0 ===',
+        '=== Rapport Opus Pro 4.17.0 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -7827,7 +8017,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.16.0</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.0</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -7904,23 +8094,41 @@
           )) +
         '</div>' +
         (curBotCtx.isInChat ? (
+          '<div class="op4-ff-story-row">' +
+          '<div class="op4-ff-story-name"><span class="op4-ff-story-k">Histoire :</span>' + esc(shortChatLabel(curChatKey)) + '</div>' +
+          '<button type="button" id="op4_ff_rename_chat" class="op4-btn op4-btn-sm op4-btn-quiet">Renommer</button>' +
+          '</div>' +
           '<div class="op4-section">' +
-          '<div class="op4-section-head"><span class="op4-section-title">Casting de l’histoire (' + npcs.length + ')</span><button type="button" id="op4_ff_open_studio" class="op4-btn op4-btn-sm op4-btn-quiet">Studio photo</button></div>' +
+          '<div class="op4-section-head"><span class="op4-section-title">Casting de ce chat (' + npcs.length + ')</span><button type="button" id="op4_ff_open_studio" class="op4-btn op4-btn-sm op4-btn-quiet">Studio photo</button></div>' +
           '<div class="op4-char-list">' +
           (npcs.length
             ? npcs.map(c =>
                 '<div class="op4-ff-char-row">' +
                 renderCharCard(c) +
+                '<div class="op4-ff-actions">' +
                 '<button type="button" class="op4-ff-photo-btn" data-ff-photo="' + esc(c.id) + '">' + (c.avatarUrl ? 'Changer' : 'Photo') + '</button>' +
+                '<button type="button" class="op4-ff-detach-btn" data-ff-detach="' + esc(c.id) + '" title="Retirer de ce chat (reste dans les autres histoires)">×</button>' +
+                '</div>' +
                 '</div>'
               ).join('')
-            : '<div class="op4-hint">Aucun personnage encore détecté dans cette histoire. Ils se créeront automatiquement à la prochaine génération, ou ajoute-les ci-dessous.</div>') +
+            : '<div class="op4-hint">Ce chat n’a encore aucun personnage. Les nouveaux se créeront ici tout seuls, ou pioche dans tes anciennes histoires ci-dessous.</div>') +
           '</div>' +
           '<div class="op4-grid2">' +
           '<button type="button" id="op4_ff_new_char" class="op4-btn op4-btn-primary">+ Nouveau perso</button>' +
           '<button type="button" id="op4_ff_new_photo" class="op4-btn op4-btn-soft">Perso + photo</button>' +
           '</div>' +
-          (orphanNpcs.length
+          '<button type="button" id="op4_ff_open_lib" class="op4-btn op4-btn-full">Choisir dans mes autres histoires (' + libraryNpcs.length + ')</button>' +
+          (legacyNpcs.length
+            ? '<div class="op4-ff-legacy-box">' +
+              '<div class="op4-hint"><b>' + legacyNpcs.length + ' ancienne(s) fiche(s)</b> créée(s) avant le tri par chat. Elles sont intactes : ajoute celles qui appartiennent à cette histoire.</div>' +
+              '<button type="button" id="op4_ff_attach_all_legacy" class="op4-btn op4-btn-sm op4-btn-soft op4-btn-full">Tout ajouter à ce chat</button>' +
+              '<div class="op4-char-list">' + legacyNpcs.map(c =>
+                '<div class="op4-ff-char-row">' + renderCharCard(c) +
+                '<button type="button" class="op4-ff-photo-btn" data-attach-npc="' + esc(c.id) + '">+ Ici</button></div>'
+              ).join('') + '</div>' +
+              '</div>'
+            : '') +
+          (orphanNpcs.length && !legacyNpcs.length
             ? '<div class="op4-section-label">Fiches sans bot (' + orphanNpcs.length + ')</div>' +
               '<div class="op4-char-list">' + orphanNpcs.map(c =>
                 '<div class="op4-ff-char-row">' + renderCharCard(c) +
@@ -8345,12 +8553,72 @@
     });
     root.querySelectorAll('[data-attach-npc]').forEach(btn => {
       btn.onclick = () => {
-        const npc = state.characters.find(c => c.id === btn.getAttribute('data-attach-npc'));
-        const bot = getCurrentBotContext();
-        if (!npc || !bot.isInChat) return;
-        npc.botKey = bot.botKey;
-        saveState();
+        const nid = btn.getAttribute('data-attach-npc');
+        if (!nid) return;
+        attachNpcToChat(nid, getCurrentChatId());
         renderPanel();
+        if (globalThis.toastr) globalThis.toastr.success('Personnage ajouté à ce chat !', 'Opus Pro');
+      };
+    });
+    root.querySelector('#op4_ff_rename_chat')?.addEventListener('click', () => {
+      const cid = getCurrentChatId();
+      if (!cid) return;
+      document.querySelector('.op4-modal[data-op4-role="rename-chat"]')?.remove();
+      const wasExtOpen = isExtensionsDrawerOpen();
+      const modal = document.createElement('div');
+      modal.className = 'op4-modal';
+      modal.dataset.op4Role = 'rename-chat';
+      const closeModal = () => removeModalSafely(modal, wasExtOpen);
+      const curLabel = state.chatLabels?.[cid] || '';
+      modal.innerHTML =
+        '<div class="op4-modal-sheet">' +
+        '<div class="op4-modal-head"><div><h3>Nom de cette histoire</h3><div class="op4-sub">Visible dans la bibliothèque de persos</div></div><button type="button" class="op4-close-btn" data-close>×</button></div>' +
+        '<div class="op4-modal-body">' +
+        '<label class="op4-field"><span>Nom court (optionnel)</span><input id="op4_rc_input" class="op4-input" placeholder="ex: AU Hôpital, Campus saison 2…" value="' + esc(curLabel) + '" /></label>' +
+        '</div>' +
+        '<div class="op4-modal-foot">' +
+        '<button type="button" class="op4-btn" data-close>Annuler</button>' +
+        '<button type="button" class="op4-btn op4-btn-primary" id="op4_rc_save">Enregistrer</button>' +
+        '</div></div>';
+      modal.querySelectorAll('[data-close]').forEach(b => b.onclick = closeModal);
+      modal.querySelector('#op4_rc_save').onclick = () => {
+        const val = String(modal.querySelector('#op4_rc_input')?.value || '').trim();
+        state.chatLabels = (state.chatLabels && typeof state.chatLabels === 'object') ? state.chatLabels : {};
+        if (val) state.chatLabels[cid] = val;
+        else delete state.chatLabels[cid];
+        saveState();
+        closeModal();
+        renderPanel();
+      };
+      modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+      isolateModalEvents(modal);
+      document.body.appendChild(modal);
+    });
+    root.querySelector('#op4_ff_open_lib')?.addEventListener('click', () => openFanficLibraryModal());
+    root.querySelector('#op4_ff_attach_all_legacy')?.addEventListener('click', () => {
+      const cid = getCurrentChatId();
+      const bot = getCurrentBotContext();
+      let count = 0;
+      state.characters.forEach(c => {
+        if (isLegacyUnassignedNpc(c, bot.botKey)) {
+          if (attachNpcToChat(c.id, cid)) count++;
+        }
+      });
+      renderPanel();
+      if (count && globalThis.toastr) {
+        globalThis.toastr.success(count + ' personnage(s) ajouté(s) à ce chat !', 'Opus Pro');
+      }
+    });
+    root.querySelectorAll('[data-ff-detach]').forEach(btn => {
+      btn.onclick = () => {
+        const nid = btn.getAttribute('data-ff-detach');
+        const ch = state.characters.find(c => c && c.role === 'npc' && c.id === nid);
+        if (!ch) return;
+        detachNpcFromChat(nid, getCurrentChatId());
+        renderPanel();
+        if (globalThis.toastr) {
+          globalThis.toastr.info((ch.name || 'Personnage') + ' retiré de ce chat (conservé dans la bibliothèque).', 'Opus Pro');
+        }
       };
     });
     root.querySelector('#op4_ff_toggle')?.addEventListener('change', (ev) => {
@@ -9351,7 +9619,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.16.0',
+    version: '4.17.0',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
