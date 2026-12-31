@@ -2496,7 +2496,9 @@
     { re: /\b(?:notebook|sketchbook)\b/i, own: /\b(?:notebook|sketchbook|book)\b/i, negs: ['holding notebook', 'notebook'], always: true },
     { re: /\b(?:magazine|newspaper)\b/i, own: /\b(?:magazine|newspaper)\b/i, negs: ['holding newspaper', 'newspaper', 'magazine'], always: true },
     { re: /\b(?:shopping bag|grocery bag|tote bag|plastic bag|holding (?:a |the )?bag|briefcase|gift box|wrapped gift|holding (?:a |the )?box|serving tray|holding (?:a |the )?tray)\b/i, own: /\b(?:bag|briefcase|purse|backpack|suitcase|box|gift|tray|package)\b/i, negs: ['holding bag', 'shopping bag', 'holding box', 'gift box'], always: true },
-    { re: /\b(?:kitchen knife|dagger|holding (?:a |the )?knife)\b/i, own: /\b(?:knife|dagger|blade)\b/i, negs: ['holding knife', 'knife', 'dagger'], always: true },
+    { re: /\b(?:butter knife|kitchen knife|dagger|holding (?:a |the )?knife)\b/i, own: /\b(?:knife|dagger|blade)\b/i, negs: ['holding knife', 'butter knife', 'knife', 'dagger'], always: true },
+    { re: /\b(?:spatula|ladle|whisk)\b/i, own: /\b(?:spatula|ladle|whisk)\b/i, negs: ['holding spatula', 'spatula', 'ladle'], always: true },
+    { re: /\b(?:frying pan|skillet|holding (?:a |the )?pan)\b/i, own: /\b(?:frying pan|skillet|pan)\b/i, negs: ['holding pan', 'frying pan'], always: true },
     { re: /\b(?:katana|holding (?:a |the )?sword|spear|halberd|battle axe)\b/i, own: /\b(?:sword|katana|spear|halberd|axe|weapon)\b/i, negs: ['holding sword', 'sword', 'katana'], always: true },
     { re: /\b(?:handgun|pistol|revolver|rifle|shotgun|holding (?:a |the )?gun)\b/i, own: /\b(?:gun|handgun|pistol|revolver|rifle|shotgun|weapon)\b/i, negs: ['holding gun', 'gun', 'handgun', 'pistol'], always: true },
     { re: /\b(?:holding (?:the )?keys?|car keys?|house keys?|keychain)\b/i, own: /\b(?:key|keys|keychain)\b/i, negs: ['holding keys', 'keys'], always: true },
@@ -2512,13 +2514,23 @@
     { re: /\b(?:bandages?|bandaged|band-aid|plaster|medical cast|arm sling)\b/i, own: /\b(?:bandage|bandages|bandaged|band-aid|plaster|cast|sling)\b/i, negs: ['bandage', 'bandages', 'bandaged', 'band-aid', 'plaster'], always: true },
     { re: /\b(?:bruise|bruises|bruised|black eye|bloody nose|cut on face|facial wound|wound)\b/i, own: /\b(?:bruise|bruises|bruised|black eye|bloody nose|wound|cut|injured)\b/i, negs: ['bruise', 'bruises', 'black eye', 'bloody nose', 'wound'], always: true },
     { re: /\b(?:crying|tears|tearful|teary eyes|streaming tears|sobbing)\b/i, own: /\b(?:crying|tears|tearful|teary|sobbing)\b/i, negs: ['crying', 'tears', 'streaming tears'], always: true },
-    // Accessoires uniques (appliqués hors contact trop serré pour éviter de fragiliser le porteur)
+    // Accessoires & traits distinctifs multi-personnages (appliqués hors contact trop serré pour éviter de fragiliser le porteur)
     { re: /\b(?:glasses|eyeglasses|spectacles)\b/i, own: /\b(?:glasses|eyeglasses|spectacles|sunglasses)\b/i, negs: ['glasses', 'eyeglasses'], always: false },
     { re: /\b(?:sunglasses)\b/i, own: /\b(?:sunglasses|glasses)\b/i, negs: ['sunglasses'], always: false },
     { re: /\b(?:eyepatch)\b/i, own: /\b(?:eyepatch)\b/i, negs: ['eyepatch'], always: false },
     { re: /\b(?:surgical mask|face mask|gas mask)\b/i, own: /\b(?:mask)\b/i, negs: ['surgical mask', 'face mask', 'mask'], always: false },
     { re: /\b(?:headphones)\b/i, own: /\b(?:headphones|earphones|headset)\b/i, negs: ['headphones'], always: false },
+    { re: /\b(?:hairnet)\b/i, own: /\b(?:hairnet)\b/i, negs: ['hairnet'], always: false },
     { re: /\b(?:apron)\b/i, own: /\b(?:apron)\b/i, negs: ['apron'], always: false },
+    { re: /\b(?:heterochromia|heterochromatic eyes)\b/i, own: /\b(?:heterochromia|heterochromatic)\b/i, negs: ['heterochromia', 'heterochromatic eyes'], always: false },
+    { re: /\b(?:burn scar|facial scar|scar over (?:left |right )?eye)\b/i, own: /\b(?:scar|scars|scarred)\b/i, negs: ['burn scar', 'facial scar'], always: false },
+    { re: /\b(?:split (?:white and red|red and white) hair|two-tone hair|multicolored hair)\b/i, own: /\b(?:split|two-tone|multicolored|streaked|streak|tips)\b/i, negs: ['split hair', 'two-tone hair', 'red and white hair'], always: false },
+    { re: /\b(?:leather gloves|black gloves|white gloves|gloves)\b/i, own: /\b(?:glove|gloves)\b/i, negs: ['gloves', 'leather gloves'], always: false },
+    { re: /\b(?:tailored suit|black suit|dark suit|business suit)\b/i, own: /\b(?:suit|blazer|tuxedo)\b/i, negs: ['suit', 'blazer', 'necktie'], always: false },
+    { re: /\b(?:pajama shirt|pajama pants|silk pajamas|pajamas|pyjamas)\b/i, own: /\b(?:pajama|pajamas|pyjama|pyjamas|sleepwear)\b/i, negs: ['pajamas', 'pajama shirt'], always: false },
+    { re: /\b(?:pinafore dress|pinafore|dress|skirt)\b/i, own: /\b(?:pinafore|dress|skirt)\b/i, negs: ['dress', 'pinafore dress', 'skirt'], always: false },
+    { re: /\b(?:child|toddler|infant|newborn|four-year-old|five-year-old|six-year-old|seven-year-old|tiny build)\b/i, own: /\b(?:child|kid|toddler|infant|newborn|tiny build|young boy|young girl|little boy|little girl|year-old)\b/i, negs: ['child', 'kid', 'toddler'], always: false },
+    { re: /\b(?:adult man|adult woman|middle-aged|older (?:beta |alpha |omega )?(?:woman|man))\b/i, own: /\b(?:adult|middle-aged|older|tall|muscular|broad shoulders)\b/i, negs: ['adult', 'middle-aged', 'muscular'], always: false },
   ];
 
   function collectAntiBleedNegatives(posLower, otherPosTexts, isClose) {
@@ -2643,7 +2655,12 @@
       negs.push(...antiBleedNegs);
     }
 
-    negs = negs.filter(t => !hasWholeTagOrWord(posLower, t));
+    negs = negs.filter(t => {
+      if (hasWholeTagOrWord(posLower, t)) return false;
+      const tl = String(t || '').toLowerCase().trim();
+      if (/\bpajamas?\b/i.test(tl) && /\bpajama(?:s|\s+shirt|\s+pants|\s+top)?\b/i.test(posLower)) return false;
+      return true;
+    });
     return dedupeTags(negs).join(', ');
   }
 
@@ -2834,6 +2851,45 @@
       }
       first.x = Number(Math.min(0.85, Math.max(0.15, first.x)).toFixed(2));
       second.x = Number(Math.min(0.85, Math.max(0.15, second.x)).toFixed(2));
+    }
+
+    // Promotion automatique des assises (tabourets, chaises, banc, canapé) dans le prompt global pour éviter un perso qui « flotte ».
+    const SEATED_FURNITURE = [
+      { re: /\b(?:seated on|sitting on|sat on|half-risen off|rising from|getting up from)\s+(?:a |an |the |her |his |their )?(?:wooden |bar |high |plastic |metal |kitchen )?stools?\b/i, sing: 'wooden stool', plur: 'wooden stools', check: /\bstools?\b/i },
+      { re: /\b(?:seated on|sitting on|sat on|half-risen off|rising from|getting up from)\s+(?:a |an |the |her |his |their )?(?:wooden |dining |office |folding |kitchen )?chairs?\b/i, sing: 'chair', plur: 'chairs', check: /\b(?:chair|chairs|armchair)\b/i },
+      { re: /\b(?:seated on|sitting on|sat on|half-risen off|rising from)\s+(?:a |an |the |her |his |their )?(?:wooden |park )?bench\b/i, sing: 'bench', plur: 'benches', check: /\bbench\b/i },
+      { re: /\b(?:seated on|sitting on|sat on|half-risen off|rising from)\s+(?:a |an |the |her |his |their )?(?:sofa|couch)\b/i, sing: 'sofa', plur: 'sofa', check: /\b(?:sofa|couch)\b/i },
+    ];
+    for (const furn of SEATED_FURNITURE) {
+      const seatedMatches = charEntries.filter(e => furn.re.test([e.item?.pose, e.item?.tags].filter(Boolean).join(', ')));
+      if (seatedMatches.length > 0 && !baseTags.some(t => furn.check.test(t))) {
+        baseTags.push(seatedMatches.length >= 2 ? furn.plur : furn.sing);
+      }
+      // Aligner sur la même rangée (même y) les personnages assis côte à côte sur le même type d'assise.
+      if (seatedMatches.length >= 2) {
+        const ys = seatedMatches.map(e => e.y);
+        if (Math.max(...ys) - Math.min(...ys) <= 0.10) {
+          const avgY = Number((ys.reduce((a, b) => a + b, 0) / ys.length).toFixed(2));
+          seatedMatches.forEach(e => { e.y = avgY; });
+        }
+      }
+    }
+
+    // Espacement propre pour les scènes de groupe (3–4 personnages) afin qu'aucun perso ne soit placé derrière un autre.
+    if (charEntries.length >= 3) {
+      const minGap = charEntries.length >= 4 ? 0.18 : 0.22;
+      const sorted = [...charEntries].sort((a, b) => a.x - b.x);
+      sorted.forEach(e => { e.x = Number(Math.min(0.88, Math.max(0.12, e.x)).toFixed(2)); });
+      for (let i = 1; i < sorted.length; i++) {
+        if (sorted[i].x - sorted[i - 1].x < minGap) {
+          sorted[i].x = Number(Math.min(0.88, sorted[i - 1].x + minGap).toFixed(2));
+        }
+      }
+      for (let i = sorted.length - 2; i >= 0; i--) {
+        if (sorted[i + 1].x - sorted[i].x < minGap) {
+          sorted[i].x = Number(Math.max(0.12, sorted[i + 1].x - minGap).toFixed(2));
+        }
+      }
     }
 
     const isTightOrUpperFraming = /\b(extreme close-up|close-up|portrait|upper body|cowboy shot|waist up|on table|on bar counter|bar counter|on desk|on bed)\b/i.test(allSceneSignal) && !/\b(full body|wide shot)\b/i.test(rawPrompt);
@@ -8295,9 +8351,13 @@
       const fanfic = isFanficMode();
       const autoNpcInRp = !fanfic && state.settings.autoDetectNpc !== false;
       const fanficRules = fanfic
-        ? '\n\nFANFICTION MODE:\n' +
+        ? '\n\nFANFICTION MODE (MULTI-CHARACTER OPTIMIZATION):\n' +
           '- The chat is a story written by a narrator bot. The user messages are writing requests, and the user and the bot are NOT characters: never put them in "cast".\n' +
           '- Illustrate the single most striking visual moment of the latest message. "cast" holds only the characters visible in that moment (4 at most), main or secondary.\n' +
+          '- SHARED FURNITURE IN BASE "prompt": ALWAYS write every seat/table/counter that ANY character sits on, rises from, or leans against (e.g. "wooden stools", "bar stools", "dining chairs", "bench", "sofa", "kitchen island") directly in the base "prompt" (plural if 2+ sit on them)—never ONLY inside one character\'s "pose", otherwise NovelAI omits the chair and the character floats!\n' +
+          '- GROUP ALIGNMENT & ASPECT RATIO (3–4 CHARACTERS): For 3–4 characters, prefer "wide shot" with "16:9" or "3:2" (when aspect_ratio is auto) and spread x cleanly left-to-right (e.g. 0.16, 0.39, 0.61, 0.84). Characters seated side-by-side on stools/chairs at the same island/table MUST share the EXACT SAME y (e.g. both y: 0.58)—never stagger them diagonally in depth unless one truly stands behind the other!\n' +
+          '- DIRECTIONAL GAZE (NO BLANK STARE AT VIEWER): In 3–4 character scenes, vague "looking at another" alone is ambiguous and causes faces to stare at the camera. Always add explicit direction matching x ("looking left, facing left" when looking toward someone with smaller x, "looking right, facing right" when looking toward someone with larger x, or "looking down" when looking at spilled milk/table/floor).\n' +
+          '- MANDATORY PER-CHARACTER "undesired" (NEVER LEAVE EMPTY IN MULTI-CHAR SCENES!): For EVERY character in "cast", list distinguishing traits belonging to OTHER characters in the scene that THIS character does NOT have: opposite age ("child" vs "adult"), other hair/eye colors, unique scars/heterochromia, other outfits ("suit", "pajamas", "apron", "hairnet", "dress", "gloves"), and other characters\' held props ("butter knife", "spatula", "coffee mug", "frog mug"). NEVER put a character\'s own outfit (e.g. "navy silk pajamas" when wearing "navy silk pajama shirt") in their own "undesired"!\n' +
           '- Use the EXACT name from ACTIVE CHARACTERS when a character already has a sheet.\n' +
           '- For every character in "cast" who has no sheet yet, add an entry to "new_characters". Base it on the story, and for characters from a known work on their canonical design and Danbooru tag. appearanceTags describes the body only (hair, eyes, skin, build, apparent age): no clothes, no expression.\n' +
           '- Add to the JSON object: "new_characters":[{"name":"","origin":"known_anime_game|live_action|oc","series":"","canonicalTag":"","genderTag":"1boy","appearanceTags":"","hairstyle":"","outfitTags":""}]'
@@ -8671,7 +8731,7 @@
     const libraryNpcs = curBotCtx.isInChat ? getLibraryNpcsForImport(curBotCtx, curChatKey) : [];
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.17.14 ===',
+        '=== Rapport Opus Pro 4.17.15 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -8706,7 +8766,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.14</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.15</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -10385,7 +10445,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.17.14',
+    version: '4.17.15',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
