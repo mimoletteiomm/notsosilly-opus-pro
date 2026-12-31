@@ -8258,7 +8258,7 @@
         '    - VERY far apart (extreme distance across a hall/street/room) → use cinematic "depth of field" with ONE character sharp & complete in frame and the other softly out of focus ("blurry foreground" or "blurry background", or "over-the-shoulder") so the distant character never looks tiny or deformed!\n' +
         '- OFF-FRAME OBJECTS & NO PROPS IN CAST: "cast" holds ONLY living characters or animals—NEVER add a dropped hat/garment/prop as a "cast" entry! Never write "... removed" or "without ..." in positive fields (omit it and add it to "undesired" instead). Omit any off-frame floor/ground surface ("wooden floor") or dropped item completely from "prompt" during upper-body/cowboy/counter/table/bed shots!\n' +
         '- CHECK NUDITY & OUTFITS FOR EVERY CHARACTER SEPARATELY (NEVER FORGET THE BOT!): Read ALL 12 recent messages + latest message. Once a character takes off their clothes, they stay nude until dressed again. In shower/bath/onsen scenes, treat characters in the shower/water as fully nude ("undressed": true, "outfit": "") unless the text explicitly says they kept clothes/towel/swimwear on—NEVER paste defaultOutfit items onto a naked character!\n' +
-        '- OPENED, UNBUTTONED, LIFTED OR PULLED-ASIDE GARMENTS (EVEN IN SFW SCENES!): Whenever a character opens/unbuttons/pulls open/lifts their shirt, jacket, coat, or dress (for example to reveal a scar, tattoo, wound, chest, or a chainsaw pull-cord!), NEVER rely on weak tags like "open collar" or leave the default closed garment alone—write explicit Danbooru visual exposure tags in "outfit"/"pose" (e.g. "open shirt, unbuttoned shirt, bare chest, exposed chest" or "shirt lift, bare stomach", keeping the shirt color/type if still worn) AND put the closed state in "undesired" (e.g. "closed shirt, buttoned shirt, buttoned up" or "closed jacket, zipped jacket") to override canonical/default outfit priors!\n' +
+        '- OPENED, UNBUTTONED OR LIFTED GARMENTS: When a character opens/unbuttons/pulls open/lifts a shirt, jacket, coat, or dress in a normal non-sexual moment (e.g. showing a scar, wound, tattoo, necklace, or chainsaw pull-cord), keep "nsfw": false, write clear clothing-state tags in "outfit"/"pose" (e.g. "open shirt, unbuttoned shirt" or "open jacket" or "lifted shirt", keeping the garment color/type if still worn) AND put the closed state in "undesired" (e.g. "closed shirt, buttoned shirt, buttoned up" or "closed jacket, zipped jacket") so the default closed outfit is overridden.\n' +
         '- NSFW OCCLUSION, COUNT & NATURAL EXPRESSIONS: Use exact count tags ("2boys", "2girls", "1girl, 1boy"—never "1boy" for 2 men). During penetrative sex, set "close_contact": true, NEVER tag occluded genital piercings ("prince albert piercing", "penis piercing", "cock ring") when buried inside the partner, NEVER put a partner\'s hair/eye/skin colors, tattoos, or piercings in the other character\'s "undesired", and avoid slang like "bouncing on cock". Keep each partner\'s expression distinct, natural, and strictly proportional to the intensity in the latest message—do NOT force exaggerated tags ("torogao", "rolling eyes", "glazed eyes", "drooling", "saliva trail", "tongue out", "bared teeth", "gritted teeth", "neck vein", "ecstasy", "teary eyes", "heavy blush") unless the text explicitly describes crying out, tears, snarling, drooling, or losing control!\n' +
         '- Check active "versions/transformations" ("form" = exact version name, or "" for base) and hairstyles.\n' +
         '- If a character has \"refSections\" listed, set \"ref_section\" to the best matching section name (\"\" if unsure, \"none\" if text-only is better).\n' +
@@ -8605,7 +8605,7 @@
     const libraryNpcs = curBotCtx.isInChat ? getLibraryNpcsForImport(curBotCtx, curChatKey) : [];
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.17.8 ===',
+        '=== Rapport Opus Pro 4.17.9 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -8640,7 +8640,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.8</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.9</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -10319,7 +10319,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.17.8',
+    version: '4.17.9',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
