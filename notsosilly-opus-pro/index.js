@@ -1932,7 +1932,7 @@
       profileKey,
       role: ch.role,
       name: ch.name || '',
-      aliases: ch.aliases || ch.name || '',
+      aliases: typeof ch.aliases === 'string' ? ch.aliases : '',
       origin: ch.origin || 'oc',
       series: ch.series || '',
       canonicalTag: ch.canonicalTag || '',
@@ -7688,7 +7688,7 @@
       const updated = {
         ...ch,
         name,
-        aliases: modal.querySelector('#op4_ce_aliases').value.trim() || name,
+        aliases: modal.querySelector('#op4_ce_aliases').value.trim(),
         sourceDesc,
         userEditedSourceDesc: true,
         origin,
@@ -8610,7 +8610,7 @@
     const libraryNpcs = curBotCtx.isInChat ? getLibraryNpcsForImport(curBotCtx, curChatKey) : [];
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.17.11 ===',
+        '=== Rapport Opus Pro 4.17.12 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -8645,7 +8645,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.11</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.12</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -10324,7 +10324,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.17.11',
+    version: '4.17.12',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
