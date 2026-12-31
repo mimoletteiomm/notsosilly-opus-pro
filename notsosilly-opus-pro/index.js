@@ -1422,7 +1422,7 @@
     state.avatarCacheBusters[getAvatarBustKey(kind, clean)] = ts;
     // Update cached profile thumbnail immediately if present in savedProfiles or active characters
     const freshUrl = kind === 'bot'
-      ? appendAvatarCacheBust('/characters/' + encodeURIComponent(clean), 'bot', clean)
+      ? appendAvatarCacheBust('/thumbnail?type=avatar&file=' + encodeURIComponent(clean), 'bot', clean)
       : appendAvatarCacheBust('/thumbnail?type=persona&file=' + encodeURIComponent(clean), 'persona', clean);
     const encoded = encodeURIComponent(clean);
     const matchesAvatarUrl = (u) => {
@@ -1430,10 +1430,11 @@
       return Boolean(s && (s.includes(encoded) || s.includes(clean)));
     };
     const targetKey = kind === 'bot' ? ('bot::' + slugKey(clean)) : ('user::av_' + slugKey(clean));
+    const activeBotFile = kind === 'bot' ? getActiveBotAvatarFile() : '';
     state.characters.forEach(c => {
       if (!c) return;
       const roleOk = (kind === 'bot' && c.role === 'bot') || (kind === 'persona' && c.role === 'user');
-      if (roleOk && (c.profileKey === targetKey || matchesAvatarUrl(c.avatarUrl))) {
+      if (roleOk && (c.profileKey === targetKey || matchesAvatarUrl(c.avatarUrl) || (activeBotFile && activeBotFile === clean))) {
         c.avatarUrl = freshUrl;
       }
     });
@@ -1491,13 +1492,36 @@
 
   function resolveBotAvatarUrl(ctx, card) {
     if (card?.avatar) {
-      const url = appendAvatarCacheBust('/characters/' + encodeURIComponent(card.avatar), 'bot', card.avatar);
+      const url = appendAvatarCacheBust('/thumbnail?type=avatar&file=' + encodeURIComponent(card.avatar), 'bot', card.avatar);
       if (!isUserAvatarUrl(url)) return url;
     }
     const botMsgImgs = document.querySelectorAll('#chat .mes[is_user="false"] .avatar img');
     for (let i = botMsgImgs.length - 1; i >= 0; i--) {
       const src = botMsgImgs[i].getAttribute('src') || botMsgImgs[i].src || '';
       if (src && !isUserAvatarUrl(src) && !/ai4\.png/i.test(src)) return src;
+    }
+    return '';
+  }
+
+  function getBotAvatarFallbackUrl(primaryUrl, avatarFile = '') {
+    const src = String(primaryUrl || '').trim();
+    const cleanFile = String(avatarFile || '').trim();
+    if (cleanFile) {
+      const thumb = appendAvatarCacheBust('/thumbnail?type=avatar&file=' + encodeURIComponent(cleanFile), 'bot', cleanFile);
+      const raw = appendAvatarCacheBust('/characters/' + encodeURIComponent(cleanFile), 'bot', cleanFile);
+      if (src.includes('/thumbnail?type=avatar')) return raw;
+      if (src.includes('/characters/')) return thumb;
+      return thumb;
+    }
+    const mThumb = src.match(/\/thumbnail\?type=avatar&file=([^&]+)/i);
+    if (mThumb) {
+      const decoded = decodeURIComponent(mThumb[1]);
+      return appendAvatarCacheBust('/characters/' + encodeURIComponent(decoded), 'bot', decoded);
+    }
+    const mRaw = src.match(/\/characters\/([^?&#]+)/i);
+    if (mRaw) {
+      const decoded = decodeURIComponent(mRaw[1]);
+      return appendAvatarCacheBust('/thumbnail?type=avatar&file=' + encodeURIComponent(decoded), 'bot', decoded);
     }
     return '';
   }
@@ -1603,6 +1627,7 @@
         fanficBgMode: 'last',
         fanficAutoCreateSheets: true,
         lightweightImages: true,
+        alwaysSendDefaultOffMigrated: true,
         customPromptRules: s.customPromptRules || '',
         customPromptRulesUserEdited: false,
         previousPromptRules: '',
@@ -1648,13 +1673,25 @@
         }
         mergedSettings.customPromptRules = base.settings.customPromptRules;
       }
+      const chars = Array.isArray(parsed.characters) ? parsed.characters : base.characters;
+      const profiles = (parsed.savedProfiles && typeof parsed.savedProfiles === 'object') ? parsed.savedProfiles : {};
+      // Migration unique : les anciennes versions forçaient alwaysSend: true sur persona/bot.
+      if (!savedSettings.alwaysSendDefaultOffMigrated) {
+        chars.forEach(c => {
+          if (c && (c.role === 'user' || c.role === 'bot')) c.alwaysSend = false;
+        });
+        Object.values(profiles).forEach(p => {
+          if (p && (p.role === 'user' || p.role === 'bot')) p.alwaysSend = false;
+        });
+        mergedSettings.alwaysSendDefaultOffMigrated = true;
+      }
       return {
         ...base,
         ...parsed,
         settings: mergedSettings,
-        characters: Array.isArray(parsed.characters) ? parsed.characters : base.characters,
+        characters: chars,
         backgrounds: Array.isArray(parsed.backgrounds) ? parsed.backgrounds : base.backgrounds,
-        savedProfiles: (parsed.savedProfiles && typeof parsed.savedProfiles === 'object') ? parsed.savedProfiles : {},
+        savedProfiles: profiles,
         avatarCacheBusters: (parsed.avatarCacheBusters && typeof parsed.avatarCacheBusters === 'object') ? parsed.avatarCacheBusters : {},
         chatLabels: (parsed.chatLabels && typeof parsed.chatLabels === 'object') ? parsed.chatLabels : {},
       };
@@ -1775,19 +1812,36 @@
       });
   }
 
-  // En fanfiction, les personnages de l'histoire obtiennent une fiche propre à ce chat (réutilisable dans d'autres chats).
-  function addFanficSheets(list) {
+  // Création automatique de fiches NPC (en mode fanfiction ET en RP normal si l'option est active).
+  function addAutoNpcSheets(list) {
     const bot = getCurrentBotContext();
     const curChatId = getCurrentChatId();
-    if (!isFanficMode() || state.settings.fanficAutoCreateSheets === false || !Array.isArray(list)) return 0;
-    let added = 0;
+    const fanfic = isFanficMode();
+    if (!Array.isArray(list) || !list.length) return 0;
+    if (fanfic && state.settings.fanficAutoCreateSheets === false) return 0;
+    if (!fanfic && state.settings.autoDetectNpc === false) return 0;
     const text = v => String(v || '').trim();
+    const blockedNames = new Set();
+    if (!fanfic) {
+      state.characters
+        .filter(c => c && (c.role === 'user' || c.role === 'bot'))
+        .forEach(c => {
+          if (c.name) blockedNames.add(c.name.toLowerCase().trim());
+          splitTags(c.aliases).forEach(a => blockedNames.add(a.toLowerCase().trim()));
+        });
+      const ctx = getCtx();
+      if (ctx?.name1) blockedNames.add(String(ctx.name1).toLowerCase().trim());
+      if (ctx?.name2) blockedNames.add(String(ctx.name2).toLowerCase().trim());
+    }
+    const createdNames = [];
     for (const item of list.slice(0, 6)) {
       const name = text(item?.name);
-      if (!name || findCharacterByName(name)) continue;
+      if (!name) continue;
+      if (!fanfic && blockedNames.has(name.toLowerCase())) continue;
+      if (findCharacterByName(name)) continue;
       const origin = ['known_anime_game', 'live_action'].includes(item.origin) ? item.origin : 'oc';
       state.characters.push({
-        id: 'npc-' + Date.now() + '-' + added,
+        id: 'npc-' + Date.now() + '-' + createdNames.length,
         role: 'npc',
         botKey: bot.botKey,
         chatIds: curChatId ? [curChatId] : [],
@@ -1812,14 +1866,22 @@
         sourceDesc: '',
         forms: [],
       });
-      added++;
+      createdNames.push(name);
     }
-    if (added) {
+    if (createdNames.length) {
       saveState();
       renderPanel();
-      addDiag('Fanfiction', 'ok', added + ' fiche(s) de personnage créée(s) pour ce chat.');
+      const scope = fanfic ? 'Fanfiction' : 'NPC';
+      addDiag(scope, 'ok', createdNames.length + ' fiche(s) créée(s) : ' + createdNames.join(', '));
+      if (!fanfic && globalThis.toastr) {
+        globalThis.toastr.info('Fiche NPC créée : ' + createdNames.join(', '), 'Opus Pro');
+      }
     }
-    return added;
+    return createdNames.length;
+  }
+
+  function addFanficSheets(list) {
+    return addAutoNpcSheets(list);
   }
 
   function getActiveCharactersForCurrentBot() {
@@ -1870,7 +1932,7 @@
       hairColorGroup: ch.hairColorGroup || '',
       skinColorTag: ch.skinColorTag || '',
       customX: ch.customX ?? null,
-      alwaysSend: ch.alwaysSend !== false,
+      alwaysSend: Boolean(ch.alwaysSend),
       avatarUrl: ch.avatarUrl || '',
       sourceDesc: ch.sourceDesc || '',
       userEdited: Boolean(ch.userEdited),
@@ -1912,6 +1974,7 @@
         id: 'user-auto',
         role: 'user',
         profileKey: nextUserKey,
+        alwaysSend: Boolean(savedUser.alwaysSend),
         avatarUrl: personaAvatarUrl || savedUser.avatarUrl || '',
         sourceDesc: savedUser.sourceDesc || personaDesc,
       } : {
@@ -1935,7 +1998,7 @@
         preciseRefStrength: 0.85,
         preciseRefFidelity: 0.85,
         preciseRefDataUrl: '',
-        alwaysSend: true,
+        alwaysSend: false,
         avatarUrl: personaAvatarUrl,
         sourceDesc: personaDesc,
         forms: [],
@@ -1961,6 +2024,7 @@
             role: 'user',
             profileKey: nextUserKey,
             name: personaName,
+            alwaysSend: Boolean(savedTarget.alwaysSend),
             avatarUrl: personaAvatarUrl || savedTarget.avatarUrl || '',
           });
           if (!userChar.sourceDesc && personaDesc) {
@@ -1990,7 +2054,7 @@
             preciseRefFidelity: 0.85,
             preciseRefType: 'character',
             preciseRefDataUrl: '',
-            alwaysSend: true,
+            alwaysSend: false,
             avatarUrl: personaAvatarUrl,
             sourceDesc: personaDesc,
             userEdited: false,
@@ -2048,6 +2112,7 @@
           role: 'bot',
           profileKey: nextBotKey,
           name: botName,
+          alwaysSend: Boolean(savedBot.alwaysSend),
           avatarUrl: botAvatarUrl || savedBot.avatarUrl || '',
           sourceDesc: savedBot.sourceDesc || botDesc,
         } : {
@@ -2071,7 +2136,7 @@
           preciseRefStrength: 0.85,
           preciseRefFidelity: 0.85,
           preciseRefDataUrl: '',
-          alwaysSend: true,
+          alwaysSend: false,
           avatarUrl: botAvatarUrl,
           sourceDesc: botDesc,
           forms: [],
@@ -2093,6 +2158,7 @@
               role: 'bot',
               profileKey: nextBotKey,
               name: botName,
+              alwaysSend: Boolean(savedTarget.alwaysSend),
               avatarUrl: botAvatarUrl || savedTarget.avatarUrl || '',
             });
             if (!botChar.sourceDesc && botDesc) {
@@ -2122,7 +2188,7 @@
               preciseRefFidelity: 0.85,
               preciseRefType: 'character',
               preciseRefDataUrl: '',
-              alwaysSend: true,
+              alwaysSend: false,
               avatarUrl: botAvatarUrl,
               sourceDesc: botDesc,
               userEdited: false,
@@ -2341,6 +2407,7 @@
         parts.push(...splitTags(formOrBaseOutfit));
       }
     } else {
+      if (castItem?.appearance) parts.push(...splitTags(castItem.appearance));
       if (castItem?.hair) parts.push(...splitTags(castItem.hair));
       if (isFullyNude) parts.push('completely nude', 'naked');
       else if (castItem?.outfit) parts.push(...splitTags(castItem.outfit));
@@ -3221,60 +3288,81 @@
 
   async function getBotSavedBackgrounds(botKey, adoptCtx = null) {
     if (!botKey) return [];
-    const rows = await galleryGetAllRawRecords();
+    const db = await openGalleryDB();
+    if (!db) return [];
     const out = [];
     const orphans = [];
     let allBgCount = 0;
     const activeChatKey = adoptCtx?.chatKey || getCurrentChatId();
     const botCtx = adoptCtx?.botCtx || getCurrentBotContext();
     const botSlug = slugKey(botCtx?.botName || '');
+    const mutatedRecs = [];
 
-    for (const rec of rows) {
-      if (!rec || !Array.isArray(rec.items)) continue;
-      let recMutated = false;
-      rec.items.forEach((item, idx) => {
-        if (!item?.dataUrl) return;
-        const m = item.meta || {};
-        if (m.kind !== 'background') return;
-        allBgCount++;
-
-        // Auto-adopt legacy pre-v4.8.3 backgrounds belonging to this exact chat or bot!
-        if (!m.botKey && botCtx?.isInChat && botCtx.botKey === botKey) {
-          const itemChat = String(m.chatKey || '');
-          const belongsByChat = itemChat && itemChat !== 'global' && (
-            itemChat === activeChatKey ||
-            (botCtx.rawCharIdx && itemChat === botCtx.rawCharIdx) ||
-            (botSlug && botSlug !== 'default' && slugKey(itemChat).startsWith(botSlug + '_'))
-          );
-          if (belongsByChat) {
-            m.botKey = botKey;
-            m.botName = botCtx.botName || '';
-            if (!m.cleanPrompt && m.mainPrompt) m.cleanPrompt = m.mainPrompt;
-            recMutated = true;
+    await new Promise((resolve) => {
+      try {
+        const tx = db.transaction(GALLERY_STORE, 'readonly');
+        const req = tx.objectStore(GALLERY_STORE).openCursor();
+        req.onsuccess = (ev) => {
+          const cursor = ev.target?.result;
+          if (!cursor) {
+            resolve();
+            return;
           }
-        }
+          const rec = cursor.value;
+          if (rec && Array.isArray(rec.items)) {
+            let recMutated = false;
+            rec.items.forEach((item, idx) => {
+              if (!item?.dataUrl) return;
+              const m = item.meta || {};
+              if (m.kind !== 'background') return;
+              allBgCount++;
 
-        const entry = {
-          key: rec.key,
-          chatId: rec.chatId,
-          mesId: rec.mesId,
-          itemId: item.id || m.id || String(idx),
-          dataUrl: item.dataUrl,
-          thumbUrl: item.thumbUrl || '',
-          meta: m,
-          createdAt: m.dateLabel || item.createdAt || m.createdAt || '',
-          timestamp: extractTimestampFromMeta(m, item.createdAt),
+              // Auto-adopt legacy pre-v4.8.3 backgrounds belonging to this exact chat or bot!
+              if (!m.botKey && botCtx?.isInChat && botCtx.botKey === botKey) {
+                const itemChat = String(m.chatKey || '');
+                const belongsByChat = itemChat && itemChat !== 'global' && (
+                  itemChat === activeChatKey ||
+                  (botCtx.rawCharIdx && itemChat === botCtx.rawCharIdx) ||
+                  (botSlug && botSlug !== 'default' && slugKey(itemChat).startsWith(botSlug + '_'))
+                );
+                if (belongsByChat) {
+                  m.botKey = botKey;
+                  m.botName = botCtx.botName || '';
+                  if (!m.cleanPrompt && m.mainPrompt) m.cleanPrompt = m.mainPrompt;
+                  recMutated = true;
+                }
+              }
+
+              const entry = {
+                key: rec.key,
+                chatId: rec.chatId,
+                mesId: rec.mesId,
+                itemId: item.id || m.id || String(idx),
+                dataUrl: item.dataUrl,
+                thumbUrl: item.thumbUrl || '',
+                meta: m,
+                createdAt: m.dateLabel || item.createdAt || m.createdAt || '',
+                timestamp: extractTimestampFromMeta(m, item.createdAt),
+              };
+
+              if (m.botKey === botKey) {
+                out.push(entry);
+              } else if (!m.botKey) {
+                orphans.push(entry);
+              }
+            });
+            if (recMutated) mutatedRecs.push(rec);
+          }
+          cursor.continue();
         };
-
-        if (m.botKey === botKey) {
-          out.push(entry);
-        } else if (!m.botKey) {
-          orphans.push(entry);
-        }
-      });
-      if (recMutated) {
-        await galleryPutRecord(rec).catch(() => {});
+        req.onerror = () => resolve();
+      } catch (_) {
+        resolve();
       }
+    });
+
+    for (const rec of mutatedRecs) {
+      await galleryPutRecord(rec).catch(() => {});
     }
     out.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
     orphans.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
@@ -4205,15 +4293,25 @@
 
     let positiveVal = String(opts.positive || '');
     let negativeVal = String(opts.negative || '');
-    if (!positiveVal && mode === 'existing') {
-      const sheet = targetType === 'persona'
-        ? findOpusSheetForTarget('persona', selectedPersonaId, personas.find(p => p.id === selectedPersonaId)?.name)
+    const loadPromptForCurrentTarget = () => {
+      if (mode !== 'existing') {
+        positiveVal = '';
+        negativeVal = '';
+        return;
+      }
+      const targetId = targetType === 'persona' ? selectedPersonaId : targetType === 'npc' ? selectedNpcId : selectedBotAvatar;
+      const targetName = targetType === 'persona'
+        ? personas.find(p => p.id === selectedPersonaId)?.name
         : targetType === 'npc'
-        ? findOpusSheetForTarget('npc', selectedNpcId, fanficChars.find(c => c.id === selectedNpcId)?.name)
-        : findOpusSheetForTarget('bot', selectedBotAvatar, bots.find(b => b.avatar === selectedBotAvatar)?.name);
+        ? fanficChars.find(c => c.id === selectedNpcId)?.name
+        : bots.find(b => b.avatar === selectedBotAvatar)?.name;
+      const sheet = findOpusSheetForTarget(targetType, targetId, targetName);
       const fromSheet = buildPromptFromSheet(sheet);
       positiveVal = fromSheet.positive;
-      if (!negativeVal) negativeVal = fromSheet.negative;
+      negativeVal = fromSheet.negative;
+    };
+    if (!positiveVal && mode === 'existing') {
+      loadPromptForCurrentTarget();
     }
 
     let generated = opts.initialDataUrl && opts.initialMeta
@@ -4232,6 +4330,7 @@
           id: '',
           name: newName.trim() || (targetType === 'persona' ? 'Nouveau persona' : targetType === 'npc' ? 'Nouveau perso' : 'Nouveau bot'),
           thumb: '',
+          altThumb: '',
         };
       }
       if (targetType === 'persona') {
@@ -4240,6 +4339,7 @@
           id: p?.id || '',
           name: p?.name || 'Persona',
           thumb: p?.id ? appendAvatarCacheBust('/thumbnail?type=persona&file=' + encodeURIComponent(p.id), 'persona', p.id) : '',
+          altThumb: p?.id ? appendAvatarCacheBust('/User Avatars/' + encodeURIComponent(p.id), 'persona', p.id) : '',
         };
       }
       if (targetType === 'npc') {
@@ -4248,13 +4348,16 @@
           id: n?.id || '',
           name: n?.name || 'Perso d’histoire',
           thumb: n?.avatarUrl || '',
+          altThumb: '',
         };
       }
       const b = bots.find(x => x.avatar === selectedBotAvatar);
+      const bThumb = b?.avatar ? appendAvatarCacheBust('/thumbnail?type=avatar&file=' + encodeURIComponent(b.avatar), 'bot', b.avatar) : (b?.thumbUrl || '');
       return {
         id: b?.avatar || '',
         name: b?.name || 'Bot',
-        thumb: b?.avatar ? appendAvatarCacheBust('/thumbnail?type=avatar&file=' + encodeURIComponent(b.avatar), 'bot', b.avatar) : (b?.thumbUrl || ''),
+        thumb: bThumb,
+        altThumb: b?.avatar ? getBotAvatarFallbackUrl(bThumb, b.avatar) : '',
       };
     };
 
@@ -4291,7 +4394,7 @@
         ? (targetType === 'persona'
             ? (personas.length
                 ? '<div class="op4-av-target-row">' +
-                  (targetInfo.thumb ? '<img src="' + esc(targetInfo.thumb) + '" class="op4-av-cur-thumb" alt="" />' : '<div class="op4-av-cur-thumb op4-av-cur-empty">?</div>') +
+                  (targetInfo.thumb ? '<img src="' + esc(targetInfo.thumb) + '"' + (targetInfo.altThumb ? ' data-alt-src="' + esc(targetInfo.altThumb) + '"' : '') + ' class="op4-av-cur-thumb" alt="" />' : '<div class="op4-av-cur-thumb op4-av-cur-empty">?</div>') +
                   '<select id="op4_av_select" class="op4-select">' +
                   personas.map(p => '<option value="' + esc(p.id) + '" ' + (p.id === selectedPersonaId ? 'selected' : '') + '>' + esc(personaLabel(p)) + '</option>').join('') +
                   '</select></div>'
@@ -4306,7 +4409,7 @@
                 : '<div class="op4-hint">Aucun personnage d’histoire pour ce bot — passe sur « Nouveau » pour en créer un.</div>')
             : (bots.length
                 ? '<div class="op4-av-target-row">' +
-                  (targetInfo.thumb ? '<img src="' + esc(targetInfo.thumb) + '" class="op4-av-cur-thumb" alt="" />' : '<div class="op4-av-cur-thumb op4-av-cur-empty">?</div>') +
+                  (targetInfo.thumb ? '<img src="' + esc(targetInfo.thumb) + '"' + (targetInfo.altThumb ? ' data-alt-src="' + esc(targetInfo.altThumb) + '"' : '') + ' class="op4-av-cur-thumb" alt="" />' : '<div class="op4-av-cur-thumb op4-av-cur-empty">?</div>') +
                   '<select id="op4_av_select" class="op4-select">' +
                   bots.map(b => '<option value="' + esc(b.avatar) + '" ' + (b.avatar === selectedBotAvatar ? 'selected' : '') + '>' + esc(b.name) + '</option>').join('') +
                   '</select></div>'
@@ -4436,12 +4539,23 @@
         pres[1].textContent = live.meta.mainNegative || '(vide)';
       };
 
+      modal.querySelectorAll('.op4-av-cur-thumb').forEach(img => {
+        img.onerror = () => {
+          const alt = img.getAttribute('data-alt-src') || '';
+          if (alt && img.getAttribute('src') !== alt) {
+            img.removeAttribute('data-alt-src');
+            img.setAttribute('src', alt);
+          }
+        };
+      });
+
       modal.querySelectorAll('[data-av-type]').forEach(btn => {
         btn.onclick = () => {
           syncInputsToVars();
           const nextType = btn.getAttribute('data-av-type');
           if (nextType === targetType) return;
           targetType = nextType;
+          loadPromptForCurrentTarget();
           statusObj = null;
           renderAvatarModal();
         };
@@ -4452,6 +4566,7 @@
           const nextMode = btn.getAttribute('data-av-mode');
           if (nextMode === mode) return;
           mode = nextMode;
+          loadPromptForCurrentTarget();
           statusObj = null;
           renderAvatarModal();
         };
@@ -4461,6 +4576,7 @@
         if (targetType === 'persona') selectedPersonaId = ev.target.value;
         else if (targetType === 'npc') selectedNpcId = ev.target.value;
         else selectedBotAvatar = ev.target.value;
+        loadPromptForCurrentTarget();
         statusObj = null;
         renderAvatarModal();
       });
@@ -7903,6 +8019,7 @@
       ).join(', ');
 
       const fanfic = isFanficMode();
+      const autoNpcInRp = !fanfic && state.settings.autoDetectNpc !== false;
       const fanficRules = fanfic
         ? '\n\nFANFICTION MODE:\n' +
           '- The chat is a story written by a narrator bot. The user messages are writing requests, and the user and the bot are NOT characters: never put them in "cast".\n' +
@@ -7910,6 +8027,12 @@
           '- Use the EXACT name from ACTIVE CHARACTERS when a character already has a sheet.\n' +
           '- For every character in "cast" who has no sheet yet, add an entry to "new_characters". Base it on the story, and for characters from a known work on their canonical design and Danbooru tag. appearanceTags describes the body only (hair, eyes, skin, build, apparent age): no clothes, no expression.\n' +
           '- Add to the JSON object: "new_characters":[{"name":"","origin":"known_anime_game|live_action|oc","series":"","canonicalTag":"","genderTag":"1boy","appearanceTags":"","hairstyle":"","outfitTags":""}]'
+        : autoNpcInRp
+        ? '\n\nAUTO NPC SHEET CREATION:\n' +
+          '- Whenever a living named character or secondary NPC appears visibly in "cast" (even if the main bot just left the room!) and does NOT already have a sheet in ACTIVE CHARACTERS, you MUST add an entry for them in "new_characters".\n' +
+          '- Never put the active user persona or main bot in "new_characters".\n' +
+          '- Base it on the story text, and if they are from a known anime/manga/game use their canonical design and Danbooru tag. appearanceTags describes the body only (hair, eyes, skin, build, apparent age, glasses if permanent): no clothes, no expression.\n' +
+          '- Include in the JSON object: "new_characters":[{"name":"","origin":"known_anime_game|live_action|oc","series":"","canonicalTag":"","genderTag":"1girl|1boy","appearanceTags":"","hairstyle":"","outfitTags":""}]'
         : '';
 
       const systemPrompt =
@@ -7927,7 +8050,7 @@
         buildAspectRatioPromptInstruction(state.settings.defaultRatio) +
         '\n\nACTIVE CHARACTERS:\n' + roster + fanficRules +
         '\n\nReturn ONLY one valid JSON object (no markdown fences):\n' +
-        '{"prompt":"framing, camera angle, character count, setting, lighting, mood, shared interaction or act","aspect_ratio":"' + (state.settings.defaultRatio && state.settings.defaultRatio !== 'auto' && NOVEL_SIZES[state.settings.defaultRatio] ? state.settings.defaultRatio : '3:4|2:3|9:16|1:1|4:3|3:2|16:9') + '","pov":false,"nsfw":false,"close_contact":false,"cast":[{"name":"ExactName","form":"","x":0.32,"y":0.5,"pose":"body pose, limb/hand actions, gaze","expression":"exact expression matching scene tone (+ optional manpu if comedic/flustered)","outfit":"exact current clothing or partial-undress tags worn right now","outfit_changed":true,"hair":"","hair_changed":false,"undressed":false,"ref_section":"","undesired":"character-specific negatives (removed default clothes if changed)"}],"bg_reuse":"","bg_name":"","bg_prompt":""}';
+        '{"prompt":"framing, camera angle, character count, setting, lighting, mood, shared interaction or act","aspect_ratio":"' + (state.settings.defaultRatio && state.settings.defaultRatio !== 'auto' && NOVEL_SIZES[state.settings.defaultRatio] ? state.settings.defaultRatio : '3:4|2:3|9:16|1:1|4:3|3:2|16:9') + '","pov":false,"nsfw":false,"close_contact":false,"cast":[{"name":"ExactName","form":"","x":0.32,"y":0.5,"pose":"body pose, limb/hand actions, gaze","expression":"exact expression matching scene tone (+ optional manpu if comedic/flustered)","outfit":"exact current clothing or partial-undress tags worn right now","outfit_changed":true,"hair":"","hair_changed":false,"undressed":false,"ref_section":"","undesired":"character-specific negatives (removed default clothes if changed)"}],"new_characters":[],"bg_reuse":"","bg_name":"","bg_prompt":""}';
 
       const imageCount = fanfic ? (Number(state.settings.fanficImageCount) || 1) : 1;
       const sceneRules = fanfic
@@ -7986,6 +8109,9 @@
           }
         }
         return { bgHandled: true };
+      }
+      if (autoNpcInRp && Array.isArray(parsed.new_characters) && parsed.new_characters.length) {
+        addAutoNpcSheets(parsed.new_characters);
       }
       loader.setPhase('Génération NovelAI…', 'Envoi de la composition et des fiches personnages');
       setPanelBusyPhase('Génération NovelAI…');
@@ -8222,13 +8348,18 @@
         ? 'Film / Série · visuel'
         : 'Personnage original';
       const initials = esc((ch.name || '?').slice(0, 2).toUpperCase());
-      const safeAvatar = ch.role === 'user'
+      const activeBotFile = ch.role === 'bot' ? getActiveBotAvatarFile() : '';
+      let safeAvatar = ch.role === 'user'
         ? (isBotCharAvatarUrl(ch.avatarUrl) ? '' : ch.avatarUrl)
         : ch.role === 'bot'
         ? (isUserAvatarUrl(ch.avatarUrl) ? '' : ch.avatarUrl)
         : ch.avatarUrl;
+      if (ch.role === 'bot' && !safeAvatar && activeBotFile) {
+        safeAvatar = appendAvatarCacheBust('/thumbnail?type=avatar&file=' + encodeURIComponent(activeBotFile), 'bot', activeBotFile);
+      }
+      const altAvatar = ch.role === 'bot' && safeAvatar ? getBotAvatarFallbackUrl(safeAvatar, activeBotFile) : '';
       const av = safeAvatar
-        ? '<img src="' + esc(safeAvatar) + '" alt="" data-fallback="' + initials + '" />'
+        ? '<img src="' + esc(safeAvatar) + '"' + (altAvatar ? ' data-alt-src="' + esc(altAvatar) + '"' : '') + ' alt="" data-fallback="' + initials + '" />'
         : initials;
       const refCfg = getCharRefConfigSync(ch);
       const refCount = countCharRefImages(refCfg);
@@ -8256,7 +8387,7 @@
     const libraryNpcs = curBotCtx.isInChat ? getLibraryNpcsForImport(curBotCtx, curChatKey) : [];
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.17.4 ===',
+        '=== Rapport Opus Pro 4.17.5 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -8291,7 +8422,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.4</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.5</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -8336,23 +8467,28 @@
             [1, 2, 3, 4, 5, 6].map(n => '<option value="' + n + '" ' + ((Number(s.fanficImageCount) || 1) === n ? 'selected' : '') + '>' + n + '</option>').join('') +
             '</select></label>'
           : '') +
-        '<label class="op4-check"><input type="checkbox" id="op4_auto_npc" ' + (s.autoDetectNpc ? 'checked' : '') + ' /><span>Proposer de créer les nouveaux NPC</span></label>' +
+        '<label class="op4-check"><input type="checkbox" id="op4_auto_npc" ' + (s.autoDetectNpc ? 'checked' : '') + ' /><span>Créer auto les fiches des nouveaux NPC</span></label>' +
         '<button type="button" id="op4_save_gen" class="op4-btn op4-btn-full">Enregistrer</button>' +
         '</div>'
       ) : '') +
 
       (activeTab === 'fanfic' ? (
         '<div class="op4-section">' +
-        '<div class="op4-section-head"><span class="op4-section-title">Studio Fanfiction</span>' + (curBotCtx.isInChat ? '<span class="op4-sub">' + esc(curBotCtx.botName) + '</span>' : '') + '</div>' +
+        '<div class="op4-section-head"><span class="op4-section-title">Studio Fanfiction</span>' + (curBotCtx.isInChat && isFanficMode() ? '<span class="op4-sub">' + esc(curBotCtx.botName) + '</span>' : '') + '</div>' +
         (!curBotCtx.isInChat
           ? '<div class="op4-status info">Ouvre d’abord le chat de ton bot narrateur pour activer le mode fanfiction et gérer le casting de cette histoire.</div>'
+          : !isFanficMode()
+          ? (
+            '<label class="op4-check"><input type="checkbox" id="op4_ff_toggle" /><span>Activer le mode fanfiction pour ce bot</span></label>' +
+            '<div class="op4-status info">Mode fanfiction désactivé : ce chat est en <b>RP normal</b>. Ton décor, ton bot et tes NPC se gèrent dans les onglets <b>Persos</b> et <b>Décor</b>.</div>'
+          )
           : (
             '<div class="op4-ff-stats">' +
             '<div class="op4-ff-stat"><div class="op4-ff-stat-v">' + npcs.length + '</div><div class="op4-ff-stat-k">Persos</div></div>' +
             '<div class="op4-ff-stat"><div class="op4-ff-stat-v">' + npcs.filter(c => Boolean(c.avatarUrl)).length + '</div><div class="op4-ff-stat-k">Portraits</div></div>' +
             '<div class="op4-ff-stat"><div class="op4-ff-stat-v">' + botSavedBgsCache.length + '</div><div class="op4-ff-stat-k">Décors</div></div>' +
             '</div>' +
-            '<label class="op4-check"><input type="checkbox" id="op4_ff_toggle" ' + (isFanficMode() ? 'checked' : '') + ' /><span>Activer le mode fanfiction pour ce bot</span></label>' +
+            '<label class="op4-check"><input type="checkbox" id="op4_ff_toggle" checked /><span>Activer le mode fanfiction pour ce bot</span></label>' +
             '<div class="op4-grid2">' +
             '<label class="op4-field"><span>Images / chapitre</span><select id="op4_ff_count" class="op4-select">' +
             [1, 2, 3, 4, 5, 6].map(n => '<option value="' + n + '" ' + ((Number(s.fanficImageCount) || 1) === n ? 'selected' : '') + '>' + n + ' image' + (n > 1 ? 's' : '') + '</option>').join('') +
@@ -8367,7 +8503,7 @@
             '<button type="button" id="op4_ff_illustrate" class="op4-btn op4-btn-primary op4-btn-full" ' + (isBusy ? 'disabled' : '') + '>' + (isBusy ? 'Création en cours…' : 'Illustrer le dernier chapitre') + '</button>'
           )) +
         '</div>' +
-        (curBotCtx.isInChat ? (
+        (curBotCtx.isInChat && isFanficMode() ? (
           '<div class="op4-ff-story-row">' +
           '<div class="op4-ff-story-name"><span class="op4-ff-story-k">Histoire :</span>' + esc(shortChatLabel(curChatKey)) + '</div>' +
           '<button type="button" id="op4_ff_rename_chat" class="op4-btn op4-btn-sm op4-btn-quiet">Renommer</button>' +
@@ -8644,9 +8780,15 @@
         '</div>'
       ) : '');
 
-    // Graceful fallback if an avatar image fails to load
+    // Graceful fallback if an avatar image fails to load (try alternate ST endpoint once before initials)
     root.querySelectorAll('.op4-avatar img').forEach(img => {
       img.onerror = () => {
+        const alt = img.getAttribute('data-alt-src') || '';
+        if (alt && img.getAttribute('src') !== alt) {
+          img.removeAttribute('data-alt-src');
+          img.setAttribute('src', alt);
+          return;
+        }
         const fb = img.getAttribute('data-fallback') || '?';
         const parent = img.parentNode;
         if (parent) parent.textContent = fb;
@@ -9786,12 +9928,8 @@
           return;
         }
 
-        if (state.settings.autoDetectNpc && !isFanficMode()) {
-          const unknowns = detectUnknownNpcs(msg);
-          if (unknowns.length > 0 && !document.querySelector('.op4-modal')) {
-            openCharacterEditor(null, unknowns[0]);
-          }
-        }
+        // La détection et création automatique de fiches NPC passe désormais par addAutoNpcSheets()
+        // pendant illustrateTextMessage() (comme en mode fanfiction, sans faux positifs regex).
 
         // 1. Handle inline <img data-iig-instruction> tags first (wait before deciding autoIllustrate!)
         const handledInline = await processInlineTagsInMessage(mesId);
@@ -9943,7 +10081,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.17.4',
+    version: '4.17.5',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
