@@ -7989,46 +7989,202 @@
 
   // --- Fanfiction : chaque image est posée dans le texte, au moment qu'elle montre ---
   function normalizeAnchorText(text) {
-    return String(text || '').toLowerCase().replace(/[*_~`#>"“”«»‘’']/g, '').replace(/\s+/g, ' ');
+    return String(text || '')
+      .toLowerCase()
+      .replace(/[*_~`#>"“”«»‘’']/g, '')
+      .replace(/[—–]/g, '-')
+      .replace(/…/g, '...')
+      .replace(/\s+/g, ' ');
   }
 
-  // Insère node après la ligne ou le paragraphe contenant la phrase repère.
+  function normalizeAnchorLoose(text) {
+    return normalizeAnchorText(text)
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function isAnchorBlockEl(n) {
+    return Boolean(n && /^(P|LI|BLOCKQUOTE|DIV|H[1-6]|PRE|UL|OL)$/.test(n.nodeName || ''));
+  }
+
+  function closestAnchorBlock(node, mesText) {
+    let cur = node?.nodeType === 1 ? node : node?.parentNode;
+    while (cur && cur !== mesText) {
+      if (isAnchorBlockEl(cur)) return cur;
+      cur = cur.parentNode;
+    }
+    return mesText;
+  }
+
+  function buildMesTextIndex(mesText, normalizer) {
+    const walker = document.createTreeWalker(
+      mesText,
+      NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT
+    );
+    let flat = '';
+    const entries = [];
+    let prevBlock = null;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (n.nodeType === 1) {
+        if (n.matches?.('.op4-inline-wrap, .op4-inline-loading, .op4-inline-error')) continue;
+        if (n.nodeName === 'BR' && flat && !flat.endsWith(' ')) {
+          flat += ' ';
+        }
+        continue;
+      }
+      if (n.parentElement?.closest('.op4-inline-wrap, .op4-inline-loading, .op4-inline-error')) continue;
+      let chunk = normalizer(n.nodeValue);
+      if (!chunk || !chunk.trim()) continue;
+      const curBlock = closestAnchorBlock(n, mesText);
+      if (prevBlock && curBlock !== prevBlock && flat && !flat.endsWith(' ')) {
+        flat += ' ';
+      }
+      if (flat.endsWith(' ')) chunk = chunk.replace(/^ +/, '');
+      if (!chunk) continue;
+      const start = flat.length;
+      flat += chunk;
+      entries.push({ node: n, block: curBlock, start, end: flat.length });
+      prevBlock = curBlock;
+    }
+    return { flat, entries };
+  }
+
+  function insertNodeAfterTextNode(mesText, targetTextNode, node) {
+    let block = targetTextNode?.nodeType === 1 ? targetTextNode : targetTextNode?.parentNode;
+    while (block && block !== mesText && !isAnchorBlockEl(block)) {
+      block = block.parentNode;
+    }
+
+    let after = null;
+    if (block && block !== mesText) {
+      // Bloc standard (<p>, <li>, <div>, etc.) : ne JAMAIS chercher un <br> hors du paragraphe !
+      after = block;
+      if (after.parentNode && /^(BLOCKQUOTE|UL|OL)$/.test(after.parentNode.nodeName || '')) {
+        after = after.parentNode;
+      }
+    } else {
+      // Ligne directe dans mesText séparée par des <br>
+      after = targetTextNode;
+      while (after.parentNode && after.parentNode !== mesText) after = after.parentNode;
+      let cur = after.nextSibling;
+      while (cur) {
+        if (cur.nodeName === 'BR') {
+          after = cur;
+          while (after.nextSibling && after.nextSibling.nodeName === 'BR') after = after.nextSibling;
+          break;
+        }
+        if (isAnchorBlockEl(cur)) break;
+        if (cur.classList?.contains('op4-inline-wrap') || cur.classList?.contains('op4-inline-loading')) break;
+        after = cur;
+        cur = cur.nextSibling;
+      }
+    }
+
+    while (after.nextSibling?.classList?.contains('op4-inline-wrap') || after.nextSibling?.classList?.contains('op4-inline-loading')) {
+      after = after.nextSibling;
+    }
+    after.parentNode.insertBefore(node, after.nextSibling);
+  }
+
+  function findMatchEndEntry(index, matchStart, matchLen) {
+    const stop = matchStart + matchLen;
+    return index.entries.find(e => e.end >= stop) ||
+      index.entries.find(e => e.start >= matchStart) ||
+      index.entries[index.entries.length - 1] ||
+      null;
+  }
+
+  // Insère node après la ligne ou le paragraphe exact contenant la phrase repère.
   function placeAtAnchor(mesText, node, anchor) {
     const needle = normalizeAnchorText(anchor).trim();
-    if (!mesText || !needle) return false;
-    const walker = document.createTreeWalker(mesText, NodeFilter.SHOW_TEXT);
-    let flat = '';
-    const ends = [];
-    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
-      if (t.parentElement?.closest('.op4-inline-wrap, .op4-inline-loading, .op4-inline-error')) continue;
-      flat = (flat + normalizeAnchorText(t.nodeValue)).replace(/ {2,}/g, ' ');
-      ends.push({ node: t, end: flat.length });
+    const needleLoose = normalizeAnchorLoose(anchor);
+    if (!mesText || (!needle && !needleLoose)) return false;
+
+    // 1. Correspondance exacte (ponctuation incluse, espaces/guillemets/markdown normalisés)
+    const strictIdx = buildMesTextIndex(mesText, normalizeAnchorText);
+    if (needle && strictIdx.flat.includes(needle)) {
+      const pos = strictIdx.flat.indexOf(needle);
+      const entry = findMatchEndEntry(strictIdx, pos, needle.length);
+      if (entry) {
+        insertNodeAfterTextNode(mesText, entry.node, node);
+        return true;
+      }
     }
-    let found = '';
-    for (const part of [needle, needle.slice(-45), needle.slice(0, 45)]) {
-      if (part && flat.includes(part)) { found = part; break; }
+
+    // 2. Correspondance souple (sans ponctuation, gère … / ... / — / - / virgules / italiques)
+    const looseIdx = buildMesTextIndex(mesText, normalizeAnchorLoose);
+    if (needleLoose && looseIdx.flat.includes(needleLoose)) {
+      const pos = looseIdx.flat.indexOf(needleLoose);
+      const entry = findMatchEndEntry(looseIdx, pos, needleLoose.length);
+      if (entry) {
+        insertNodeAfterTextNode(mesText, entry.node, node);
+        return true;
+      }
     }
-    if (!found) return false;
-    const stop = flat.indexOf(found) + found.length;
-    let el = (ends.find(e => e.end >= stop) || ends[ends.length - 1]).node;
-    const isBlock = n => /^(P|LI|BLOCKQUOTE|DIV|H[1-6]|PRE|UL|OL)$/.test(n?.nodeName || '');
-    while (el.parentNode !== mesText && !isBlock(el.parentNode)) el = el.parentNode;
-    let br = el.nextSibling;
-    while (br && br.nodeName !== 'BR') br = br.nextSibling;
-    let after = br || el;
-    if (!br) {
-      while (after.parentNode !== mesText) after = after.parentNode;
+
+    // 3. Sous-phrase contiguë la plus longue (si le proxy a légèrement changé le début ou la fin)
+    const words = needleLoose ? needleLoose.split(' ').filter(Boolean) : [];
+    const maxWin = Math.min(10, words.length);
+    for (let win = maxWin; win >= 4; win--) {
+      for (let i = 0; i <= words.length - win; i++) {
+        const sub = words.slice(i, i + win).join(' ');
+        const pos = looseIdx.flat.indexOf(sub);
+        if (pos !== -1) {
+          const entry = findMatchEndEntry(looseIdx, pos, sub.length);
+          if (entry) {
+            insertNodeAfterTextNode(mesText, entry.node, node);
+            return true;
+          }
+        }
+      }
     }
-    // Plusieurs images au même endroit restent dans l'ordre.
-    while (after.nextSibling?.classList?.contains('op4-inline-wrap') || after.nextSibling?.classList?.contains('op4-inline-loading')) after = after.nextSibling;
-    after.parentNode.insertBefore(node, after.nextSibling);
-    return true;
+
+    // 4. Meilleur recouvrement de mots significatifs dans un même bloc/paragraphe
+    const STOP = new Set(['the','and','for','that','this','with','from','into','was','were','are','had','have','has','not','but','his','her','she','him','they','them','their','you','your','its','out','off','over','down','upon','then','just','only','like','very','les','des','une','dans','pour','avec','sur','par','est','sont','pas','plus','son','ses','elle','ils','elles','leur','lui','qui','que','mais','tout','tous','comme']);
+    const targetWords = [...new Set(words.filter(w => w.length >= 3 && !STOP.has(w)))];
+    if (targetWords.length >= 3 && looseIdx.entries.length > 0) {
+      const groups = new Map();
+      for (const e of looseIdx.entries) {
+        const key = e.block === mesText ? e.node : e.block;
+        if (!groups.has(key)) groups.set(key, { lastNode: e.node, text: '' });
+        const g = groups.get(key);
+        g.text += (g.text ? ' ' : '') + looseIdx.flat.slice(e.start, e.end);
+        g.lastNode = e.node;
+      }
+      let best = null;
+      let bestScore = 0;
+      for (const g of groups.values()) {
+        const blockWords = new Set(g.text.split(' ').filter(Boolean));
+        let hits = 0;
+        for (const w of targetWords) if (blockWords.has(w)) hits++;
+        const ratio = hits / targetWords.length;
+        if (hits >= 3 && ratio >= 0.5 && hits > bestScore) {
+          bestScore = hits;
+          best = g.lastNode;
+        }
+      }
+      if (best) {
+        insertNodeAfterTextNode(mesText, best, node);
+        return true;
+      }
+    }
+
+    return false;
   }
 
   function placeSceneNode(mesText, node, anchor, index, total) {
     if (!mesText || placeAtAnchor(mesText, node, anchor)) return;
-    // Phrase introuvable : les images sont réparties régulièrement dans le texte.
-    const blocks = Array.from(mesText.children).filter(c => !String(c.className).startsWith('op4-'));
+    if (anchor) {
+      addDiag('Fanfiction', 'info', 'Ancrage introuvable, placement réparti : « ' + String(anchor).slice(0, 60) + ' »');
+    }
+    // Phrase introuvable : répartir sur les vrais blocs de texte (sans compter les <br> / éléments vides).
+    const blocks = Array.from(mesText.children).filter(c => {
+      const cls = String(c.className || '');
+      if (cls.startsWith('op4-')) return false;
+      if (c.nodeName === 'BR' || c.nodeName === 'HR') return false;
+      return Boolean(String(c.textContent || '').trim());
+    });
     const at = blocks[Math.max(0, Math.ceil(blocks.length * (index + 1) / (total + 1)) - 1)];
     mesText.insertBefore(node, at ? at.nextSibling : null);
   }
@@ -8400,7 +8556,7 @@
       const sceneRules = fanfic
         ? '\n\nSCENES (this replaces the single-object format above): return {"scenes":[...],"new_characters":[...]} with exactly ' + imageCount + ' scene(s), in the order of the story, ' +
           'each showing a DIFFERENT key moment spread across the latest message (fewer only if it is too short). Each scene has all the fields above (prompt, aspect_ratio, pov, nsfw, close_contact, cast, bg_reuse, bg_name, bg_prompt) plus "anchor": ' +
-          'one sentence or part of a sentence (6 to 20 words) copied EXACTLY, character for character, from the latest message, at the point where that moment happens. ' +
+          'one exact verbatim sentence or clause (8 to 18 words) copied CHARACTER FOR CHARACTER from the single paragraph in the latest message where that exact visual moment happens (never paraphrase, never combine two paragraphs, never reuse an earlier or ending sentence!). ' +
           'CRITICAL BACKGROUND RULE FOR MULTI-SCENE FANFICTION: The SillyTavern background MUST match the FINAL scene (where the message ENDS, e.g. scenes[last])—NOT an opening flashback or earlier room! ALWAYS fill "bg_reuse" or "bg_name" + "bg_prompt" on the LAST scene to match the ending location/time/weather (e.g. living room if they end in a living room, even if scene 1 started in a hospital room). The age rule applies to each scene separately.'
         : '';
 
@@ -8731,7 +8887,7 @@
     const libraryNpcs = curBotCtx.isInChat ? getLibraryNpcsForImport(curBotCtx, curChatKey) : [];
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.17.15 ===',
+        '=== Rapport Opus Pro 4.17.16 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -8766,7 +8922,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.15</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.16</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -10445,7 +10601,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.17.15',
+    version: '4.17.16',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
