@@ -2265,13 +2265,13 @@
       (!hasHumanoidTag && hasAnimalSignal)
     );
 
-    const hasExplicitPartialGarment = /\b(bath towel|towel only|wrapped in towel|towel|underwear|boxers|briefs|panties|panties aside|bra|lingerie|stockings|thighhighs|swimsuit|bikini|bathrobe|robe|pajamas|pyjamas|shirt lift|skirt lift|unbuttoned|open shirt|open jacket|open fly|partially undressed|shirtless|topless|bottomless)\b/i.test(String(castItem?.outfit || ''));
+    const hasExplicitPartialGarment = /\b(bath towel|towel only|wrapped in towel|towel|underwear|boxers|briefs|panties|panties aside|bra|lingerie|stockings|thighhighs|swimsuit|bikini|bathrobe|robe|pajamas|pyjamas|shirt lift|lifted shirt|lifting shirt|skirt lift|unbuttoned|unbuttoning shirt|open shirt|shirt open|shirt pulled open|pulling shirt open|open front shirt|open jacket|unzipped jacket|jacket pulled open|open coat|unbuttoned coat|unzipped coat|open blazer|open cardigan|open fly|partially undressed|shirtless|topless|bottomless|bare chest|exposed chest|chest exposed)\b/i.test(combinedDynamic);
     const isFullyNude = !isFeralForm && (
       /\b(completely nude|naked|full nudity|butt naked|fully nude)\b/i.test(combinedDynamic) ||
       Boolean(castItem?.undressed && !hasExplicitPartialGarment)
     );
 
-    const hasAlternateGarmentHint = /\b(shirtless|topless|bottomless|bath towel|towel only|wrapped in towel|towel|underwear|boxers|briefs|panties|panties aside|bra|lingerie|stockings|thighhighs|pajamas|pyjamas|sleepwear|nightgown|bathrobe|robe|swimsuit|bikini|apron|nude|naked|undressed|unbuttoned|open shirt|shirt lift|skirt lift|open fly|pulled down pants|pants around ankles|no shirt|bare chest|tank top|t-shirt|hoodie|sweater|oversized shirt|cardigan|shorts|jeans|pants|skirt|dress|uniform|suit|blazer|trench coat|coat|jacket|kimono|yukata|maid|nurse|wearing)\b/i.test(combinedDynamic);
+    const hasAlternateGarmentHint = /\b(shirtless|topless|bottomless|bath towel|towel only|wrapped in towel|towel|underwear|boxers|briefs|panties|panties aside|bra|lingerie|stockings|thighhighs|pajamas|pyjamas|sleepwear|nightgown|bathrobe|robe|swimsuit|bikini|apron|nude|naked|undressed|unbuttoned|unbuttoning shirt|open shirt|shirt open|shirt pulled open|pulling shirt open|open front shirt|open jacket|unzipped jacket|open coat|open blazer|open cardigan|shirt lift|lifted shirt|lifting shirt|skirt lift|open fly|pulled down pants|pants around ankles|no shirt|bare chest|exposed chest|chest exposed|chainsaw starter pull-cord on chest|starter pull-cord on chest|pull-cord on chest|tank top|t-shirt|hoodie|sweater|oversized shirt|cardigan|shorts|jeans|pants|skirt|dress|uniform|suit|blazer|trench coat|coat|jacket|kimono|yukata|maid|nurse|wearing)\b/i.test(combinedDynamic);
 
     const outfitChanged = Boolean(
       isFullyNude ||
@@ -2366,9 +2366,43 @@
     return INANIMATE_PROP_RE.test(combined);
   }
 
+  function getOpenGarmentSignals(sheet, castItem, currentPosText = '') {
+    const dynText = [
+      castItem?.outfit || '',
+      castItem?.pose || '',
+      castItem?.tags || '',
+    ].filter(Boolean).join(', ');
+    const fullText = [dynText, currentPosText].filter(Boolean).join(', ');
+    const hasShirtTag = /\b(shirt|dress shirt|collared shirt|button-up|button-down|blouse)\b/i.test(fullText);
+    const isShirtless = /\b(shirtless|topless|no shirt)\b/i.test(dynText);
+    const isChestExposed = /\b(bare chest|exposed chest|chest exposed|showing chest|revealing chest|bared chest|pectorals|chainsaw starter pull-cord on chest|starter pull-cord on chest|pull-cord on chest|starter cord on chest|pulling starter cord|pulling cord on chest)\b/i.test(dynText);
+    const isShirtOpened = /\b(open shirt|shirt open|unbuttoned shirt|unbuttoned dress shirt|unbuttoned collared shirt|unbuttoning shirt|shirt pulled open|pulling shirt open|open front shirt|open white shirt|open collared shirt|partially unbuttoned shirt|half-unbuttoned shirt)\b/i.test(dynText) ||
+      (isChestExposed && hasShirtTag && !isShirtless);
+    const isShirtLifted = /\b(shirt lift|lifted shirt|lifting shirt|pulled up shirt|pulling up shirt|shirt pulled up)\b/i.test(dynText);
+    const isJacketOpened = /\b(open jacket|unbuttoned jacket|unzipped jacket|jacket pulled open|pulling jacket open|jacket open)\b/i.test(dynText);
+    const isCoatOpened = /\b(open coat|unbuttoned coat|unzipped coat|coat pulled open|pulling coat open|coat open)\b/i.test(dynText);
+    const isBlazerOpened = /\b(open blazer|unbuttoned blazer|blazer pulled open|blazer open)\b/i.test(dynText);
+    const isCardiganOpened = /\b(open cardigan|unbuttoned cardigan|cardigan open)\b/i.test(dynText);
+    const hasInnerLayer = /\b(undershirt|t-shirt|tee|tank top|camisole|tube top|sports bra|bra|bikini top|bikini|swimsuit|inner shirt|vest|waistcoat)\b/i.test(fullText);
+    const isFemale = /\b(1girl|girl|woman|female|breasts|massive breasts|large breasts|medium breasts|small breasts)\b/i.test(fullText) ||
+      String(sheet?.genderTag || '').toLowerCase() === '1girl';
+    return {
+      isShirtless,
+      isChestExposed,
+      isShirtOpened,
+      isShirtLifted,
+      isJacketOpened,
+      isCoatOpened,
+      isBlazerOpened,
+      isCardiganOpened,
+      hasInnerLayer,
+      isFemale,
+    };
+  }
+
   function buildCharPositive(sheet, castItem, activeForm = null, removedNouns = []) {
     const parts = [];
-    const { isFullyNude, outfitChanged, hairChanged } = computeCastOutfitState(castItem, activeForm);
+    const { isFullyNude, outfitChanged, hairChanged, isFeralForm } = computeCastOutfitState(castItem, activeForm);
     const replaceBase = activeForm ? (activeForm.replaceBase !== false) : false;
 
     if (activeForm && replaceBase) {
@@ -2426,6 +2460,19 @@
     if (castItem?.expression) parts.push(...splitTags(castItem.expression));
     if (castItem?.tags) parts.push(...splitTags(castItem.tags));
 
+    if (!isFullyNude && !isFeralForm) {
+      const openSig = getOpenGarmentSignals(sheet, castItem, parts.join(', '));
+      if (!openSig.isShirtless && (openSig.isShirtOpened || openSig.isChestExposed)) {
+        parts.push('open shirt');
+        if (!openSig.hasInnerLayer && !openSig.isFemale) {
+          parts.push('bare chest');
+        }
+      }
+      if (openSig.isShirtLifted && !openSig.hasInnerLayer && !openSig.isShirtless) {
+        parts.push('shirt lift');
+      }
+    }
+
     let deduped = dedupeTags(parts);
     if (Array.isArray(removedNouns) && removedNouns.length > 0) {
       deduped = deduped.filter(tag => !removedNouns.some(noun => hasWholeTagOrWord(tag, noun)));
@@ -2475,6 +2522,28 @@
 
     if (isFullyNude || /\b(completely nude|naked)\b/i.test(posLower)) {
       negs.push('clothed', 'fully clothed', 'shirt', 't-shirt', 'crop top', 'top', 'jacket', 'coat', 'pants', 'shorts', 'belt', 'waist belt', 'shoes', 'boots', 'underwear');
+    } else {
+      const openSig = getOpenGarmentSignals(sheet, castItem, posLower);
+      if (openSig.isShirtless) {
+        negs.push('shirt', 'collared shirt', 'dress shirt');
+      } else if (openSig.isShirtOpened || openSig.isChestExposed) {
+        negs.push('closed shirt', 'buttoned shirt', 'buttoned up');
+      }
+      if (openSig.isShirtLifted) {
+        negs.push('pulled down shirt');
+      }
+      if (openSig.isJacketOpened) {
+        negs.push('closed jacket', 'buttoned jacket', 'zipped jacket');
+      }
+      if (openSig.isCoatOpened) {
+        negs.push('closed coat', 'buttoned coat', 'zipped coat');
+      }
+      if (openSig.isBlazerOpened) {
+        negs.push('closed blazer', 'buttoned blazer');
+      }
+      if (openSig.isCardiganOpened) {
+        negs.push('closed cardigan', 'buttoned cardigan');
+      }
     }
 
     if (isClose) {
@@ -8189,6 +8258,7 @@
         '    - VERY far apart (extreme distance across a hall/street/room) → use cinematic "depth of field" with ONE character sharp & complete in frame and the other softly out of focus ("blurry foreground" or "blurry background", or "over-the-shoulder") so the distant character never looks tiny or deformed!\n' +
         '- OFF-FRAME OBJECTS & NO PROPS IN CAST: "cast" holds ONLY living characters or animals—NEVER add a dropped hat/garment/prop as a "cast" entry! Never write "... removed" or "without ..." in positive fields (omit it and add it to "undesired" instead). Omit any off-frame floor/ground surface ("wooden floor") or dropped item completely from "prompt" during upper-body/cowboy/counter/table/bed shots!\n' +
         '- CHECK NUDITY & OUTFITS FOR EVERY CHARACTER SEPARATELY (NEVER FORGET THE BOT!): Read ALL 12 recent messages + latest message. Once a character takes off their clothes, they stay nude until dressed again. In shower/bath/onsen scenes, treat characters in the shower/water as fully nude ("undressed": true, "outfit": "") unless the text explicitly says they kept clothes/towel/swimwear on—NEVER paste defaultOutfit items onto a naked character!\n' +
+        '- OPENED, UNBUTTONED, LIFTED OR PULLED-ASIDE GARMENTS (EVEN IN SFW SCENES!): Whenever a character opens/unbuttons/pulls open/lifts their shirt, jacket, coat, or dress (for example to reveal a scar, tattoo, wound, chest, or a chainsaw pull-cord!), NEVER rely on weak tags like "open collar" or leave the default closed garment alone—write explicit Danbooru visual exposure tags in "outfit"/"pose" (e.g. "open shirt, unbuttoned shirt, bare chest, exposed chest" or "shirt lift, bare stomach", keeping the shirt color/type if still worn) AND put the closed state in "undesired" (e.g. "closed shirt, buttoned shirt, buttoned up" or "closed jacket, zipped jacket") to override canonical/default outfit priors!\n' +
         '- NSFW OCCLUSION, COUNT & NATURAL EXPRESSIONS: Use exact count tags ("2boys", "2girls", "1girl, 1boy"—never "1boy" for 2 men). During penetrative sex, set "close_contact": true, NEVER tag occluded genital piercings ("prince albert piercing", "penis piercing", "cock ring") when buried inside the partner, NEVER put a partner\'s hair/eye/skin colors, tattoos, or piercings in the other character\'s "undesired", and avoid slang like "bouncing on cock". Keep each partner\'s expression distinct, natural, and strictly proportional to the intensity in the latest message—do NOT force exaggerated tags ("torogao", "rolling eyes", "glazed eyes", "drooling", "saliva trail", "tongue out", "bared teeth", "gritted teeth", "neck vein", "ecstasy", "teary eyes", "heavy blush") unless the text explicitly describes crying out, tears, snarling, drooling, or losing control!\n' +
         '- Check active "versions/transformations" ("form" = exact version name, or "" for base) and hairstyles.\n' +
         '- If a character has \"refSections\" listed, set \"ref_section\" to the best matching section name (\"\" if unsure, \"none\" if text-only is better).\n' +
@@ -8535,7 +8605,7 @@
     const libraryNpcs = curBotCtx.isInChat ? getLibraryNpcsForImport(curBotCtx, curChatKey) : [];
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.17.7 ===',
+        '=== Rapport Opus Pro 4.17.8 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -8570,7 +8640,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.7</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.8</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -10249,7 +10319,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.17.7',
+    version: '4.17.8',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
