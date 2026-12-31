@@ -720,19 +720,217 @@
     });
   }
 
+  async function makeDisplayImageDataUrl(dataUrl, maxSize = 720, quality = 0.78) {
+    const src = String(dataUrl || '');
+    if (!src.startsWith('data:image/')) return src;
+    try {
+      if (typeof Image !== 'function' || typeof document?.createElement !== 'function') return src;
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Image load failed'));
+        el.src = src;
+      });
+      const w = img.naturalWidth || img.width || maxSize;
+      const h = img.naturalHeight || img.height || maxSize;
+      if (!w || !h) return src;
+      const scale = Math.min(1, maxSize / Math.max(w, h));
+      const tw = Math.max(1, Math.round(w * scale));
+      const th = Math.max(1, Math.round(h * scale));
+      const canvas = document.createElement('canvas');
+      if (!canvas || typeof canvas.getContext !== 'function') return src;
+      canvas.width = tw;
+      canvas.height = th;
+      const ctx2d = canvas.getContext('2d');
+      if (!ctx2d) return src;
+      ctx2d.drawImage(img, 0, 0, tw, th);
+      let compact = '';
+      try { compact = canvas.toDataURL('image/webp', quality); } catch (_) {}
+      if (!compact || !compact.startsWith('data:image/webp')) {
+        compact = canvas.toDataURL('image/jpeg', quality);
+      }
+      // Libère immédiatement le canvas pour ne pas retenir de pixels en RAM mobile.
+      canvas.width = 0;
+      canvas.height = 0;
+      return (compact && compact.length < src.length * 0.9) ? compact : src;
+    } catch (_) {
+      return src;
+    }
+  }
+
+  function isLightweightImagesEnabled() {
+    return state.settings?.lightweightImages !== false;
+  }
+
+  const thumbBackfillQueue = [];
+  const thumbBackfillSeen = new Set();
+  let thumbBackfillRunning = false;
+
+  async function processThumbBackfillQueue() {
+    if (thumbBackfillRunning) return;
+    thumbBackfillRunning = true;
+    try {
+      while (thumbBackfillQueue.length > 0) {
+        const job = thumbBackfillQueue.shift();
+        if (!job?.chatId || !job?.mesId || !job?.itemId || !job?.dataUrl) continue;
+        const maxSize = job.chatId === BG_CHAT_ID ? 1280 : 720;
+        const quality = job.chatId === BG_CHAT_ID ? 0.80 : 0.78;
+        const compact = await makeDisplayImageDataUrl(job.dataUrl, maxSize, quality);
+        if (compact && compact !== job.dataUrl) {
+          try {
+            const rec = await galleryGetRecord(job.chatId, job.mesId);
+            if (rec && Array.isArray(rec.items)) {
+              const target = rec.items.find(it => String(it?.id || it?.meta?.id || '') === String(job.itemId));
+              if (target && !target.thumbUrl) {
+                target.thumbUrl = compact;
+                await galleryPutRecord(rec);
+              }
+            }
+          } catch (_) {}
+          try { job.onReady?.(compact); } catch (_) {}
+        }
+        await new Promise(r => setTimeout(r, 40));
+      }
+    } finally {
+      thumbBackfillRunning = false;
+    }
+  }
+
+  function queueThumbBackfill(chatId, mesId, item, onReady) {
+    if (!isLightweightImagesEnabled()) return;
+    if (!item || item.thumbUrl || !item.dataUrl || item.dataUrl.length < 180000) return;
+    if (chatId === AVATAR_CHAT_ID) return;
+    const itemId = String(item.id || item.meta?.id || '');
+    if (!itemId) return;
+    const sig = chatId + '|' + mesId + '|' + itemId;
+    if (thumbBackfillSeen.has(sig)) return;
+    thumbBackfillSeen.add(sig);
+    thumbBackfillQueue.push({ chatId, mesId, itemId, dataUrl: item.dataUrl, onReady });
+    processThumbBackfillQueue().catch(() => {});
+  }
+
+  async function optimizeAllStoredImages(onProgress) {
+    const db = await openGalleryDB();
+    if (!db) return { totalItems: 0, generated: 0, savedBytes: 0 };
+    const keys = await new Promise((resolve) => {
+      try {
+        const tx = db.transaction(GALLERY_STORE, 'readonly');
+        const store = tx.objectStore(GALLERY_STORE);
+        const req = typeof store.getAllKeys === 'function' ? store.getAllKeys() : store.openCursor();
+        if (typeof store.getAllKeys === 'function') {
+          req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+          req.onerror = () => resolve([]);
+        } else {
+          const out = [];
+          req.onsuccess = (ev) => {
+            const c = ev.target.result;
+            if (c) { out.push(c.primaryKey); c.continue(); }
+            else resolve(out);
+          };
+          req.onerror = () => resolve(out);
+        }
+      } catch (_) {
+        resolve([]);
+      }
+    });
+
+    let totalItems = 0;
+    let generated = 0;
+    let savedBytes = 0;
+
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const rec = await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(GALLERY_STORE, 'readonly');
+          const req = tx.objectStore(GALLERY_STORE).get(k);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        } catch (_) {
+          resolve(null);
+        }
+      });
+      if (!rec || !Array.isArray(rec.items) || rec.chatId === AVATAR_CHAT_ID) continue;
+      let changed = false;
+      const maxSize = rec.chatId === BG_CHAT_ID ? 1280 : 720;
+      const quality = rec.chatId === BG_CHAT_ID ? 0.80 : 0.78;
+      for (const it of rec.items) {
+        if (!it || !it.dataUrl) continue;
+        totalItems++;
+        if (it.thumbUrl || it.dataUrl.length < 180000) continue;
+        const compact = await makeDisplayImageDataUrl(it.dataUrl, maxSize, quality);
+        if (compact && compact !== it.dataUrl && compact.length < it.dataUrl.length) {
+          it.thumbUrl = compact;
+          savedBytes += Math.round((it.dataUrl.length - compact.length) * 0.75);
+          generated++;
+          changed = true;
+        }
+      }
+      if (changed) {
+        await galleryPutRecord(rec);
+      }
+      if (typeof onProgress === 'function') {
+        try { onProgress({ done: i + 1, total: keys.length, generated, savedBytes }); } catch (_) {}
+      }
+      await new Promise(r => setTimeout(r, 10));
+    }
+    return { totalItems, generated, savedBytes };
+  }
+
+  async function galleryGetRecordsForMessage(chatId, baseId) {
+    const db = await openGalleryDB();
+    if (!db) return [];
+    const targetChat = String(chatId);
+    const targetBase = String(baseId);
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(GALLERY_STORE, 'readonly');
+        const store = tx.objectStore(GALLERY_STORE);
+        const source = store.indexNames.contains('chatId') ? store.index('chatId') : store;
+        const range = store.indexNames.contains('chatId') && typeof IDBKeyRange !== 'undefined'
+          ? IDBKeyRange.only(targetChat)
+          : undefined;
+        const req = source.openCursor(range);
+        const out = [];
+        req.onsuccess = (ev) => {
+          const cursor = ev.target.result;
+          if (!cursor) {
+            resolve(out);
+            return;
+          }
+          const r = cursor.value;
+          if (r && r.chatId === targetChat && Array.isArray(r.items) && r.items.length > 0 && parseGalleryMesKey(r.mesId).baseId === targetBase) {
+            out.push(r);
+          }
+          cursor.continue();
+        };
+        req.onerror = () => resolve(out);
+      } catch (_) {
+        resolve([]);
+      }
+    });
+  }
+
   async function refreshGalleryStats() {
     const db = await openGalleryDB();
     if (!db) return galleryStats;
     return new Promise((resolve) => {
       try {
         const tx = db.transaction(GALLERY_STORE, 'readonly');
-        const req = tx.objectStore(GALLERY_STORE).getAll();
-        req.onsuccess = () => {
-          const rows = Array.isArray(req.result) ? req.result : [];
-          let imgs = 0;
-          rows.forEach(r => { if (Array.isArray(r.items)) imgs += r.items.length; });
-          galleryStats = { messages: rows.length, images: imgs };
-          resolve(galleryStats);
+        const req = tx.objectStore(GALLERY_STORE).openCursor();
+        let messages = 0;
+        let images = 0;
+        req.onsuccess = (ev) => {
+          const cursor = ev.target.result;
+          if (!cursor) {
+            galleryStats = { messages, images };
+            resolve(galleryStats);
+            return;
+          }
+          const r = cursor.value;
+          messages++;
+          if (r && Array.isArray(r.items)) images += r.items.length;
+          cursor.continue();
         };
         req.onerror = () => resolve(galleryStats);
       } catch (_) {
@@ -769,9 +967,20 @@
       meta.owner = items.find(x => x.meta?.owner)?.meta.owner || getCurrentBotContext().botName || '';
     }
     if (!meta.anchor) meta.anchor = items.find(x => x.meta?.anchor)?.meta.anchor || '';
+    const isSpecialBucketForThumb = cid === BG_CHAT_ID || cid === AVATAR_CHAT_ID;
+    let thumbUrl = '';
+    if (cid !== AVATAR_CHAT_ID && dataUrl && dataUrl.length >= 180000) {
+      const compact = await makeDisplayImageDataUrl(
+        dataUrl,
+        isSpecialBucketForThumb ? 1280 : 720,
+        isSpecialBucketForThumb ? 0.80 : 0.78
+      );
+      if (compact && compact !== dataUrl) thumbUrl = compact;
+    }
     items.push({
       id: meta.id,
       dataUrl,
+      ...(thumbUrl ? { thumbUrl } : {}),
       meta,
       createdAt: meta.createdAt || new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
     });
@@ -844,12 +1053,19 @@
     return new Promise((resolve) => {
       try {
         const tx = db.transaction(GALLERY_STORE, 'readonly');
-        const req = tx.objectStore(GALLERY_STORE).getAll();
-        req.onsuccess = () => {
-          const rows = Array.isArray(req.result) ? req.result : [];
-          const flat = [];
-          rows.forEach(rec => {
-            if (!rec || !Array.isArray(rec.items)) return;
+        const req = tx.objectStore(GALLERY_STORE).openCursor();
+        const flat = [];
+        req.onsuccess = (ev) => {
+          const cursor = ev.target.result;
+          if (!cursor) {
+            flat.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+            galleryItemsCache = flat;
+            galleryLoaded = true;
+            resolve(flat);
+            return;
+          }
+          const rec = cursor.value;
+          if (rec && Array.isArray(rec.items)) {
             rec.items.forEach((item, idx) => {
               if (!item || !item.dataUrl) return;
               const ts = extractTimestampFromMeta(item.meta, item.createdAt);
@@ -859,6 +1075,7 @@
                 mesId: rec.mesId,
                 itemId: item.id || item.meta?.id || String(idx),
                 dataUrl: item.dataUrl,
+                thumbUrl: item.thumbUrl || '',
                 meta: item.meta || {},
                 createdAt: item.meta?.dateLabel || item.createdAt || item.meta?.createdAt || '',
                 timestamp: ts,
@@ -866,11 +1083,8 @@
                 versionTotal: rec.items.length,
               });
             });
-          });
-          flat.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-          galleryItemsCache = flat;
-          galleryLoaded = true;
-          resolve(flat);
+          }
+          cursor.continue();
         };
         req.onerror = () => resolve(galleryItemsCache);
       } catch (_) {
@@ -1039,7 +1253,7 @@
     const msgEl = document.querySelector('#chat .mes[mesid="' + baseId + '"]');
     if (!msgEl) return 0;
     const chatId = getCurrentChatId();
-    const records = await galleryGetAllForChat(chatId);
+    const records = await galleryGetRecordsForMessage(chatId, baseId);
     const pendingErrors = getPendingInlineErrorsForChat(chatId);
     const curSwipeId = getMessageSwipeId(baseId);
     const { restored, restoredErrs } = restoreRecordsIntoMsgEl(msgEl, chatId, baseId, curSwipeId, records, pendingErrors);
@@ -1375,6 +1589,7 @@
         avatarProfileNegative: s.avatarProfileNegative || 'full body, lower body, legs, feet, shoes, wide shot, distant view, multiple people, 2boys, 2girls, cropped head, out of frame head, text, watermark',
         fanficBgMode: 'last',
         fanficAutoCreateSheets: true,
+        lightweightImages: true,
         customPromptRules: s.customPromptRules || '',
         customPromptRulesUserEdited: false,
         previousPromptRules: '',
@@ -2863,6 +3078,9 @@
     }
   }
 
+  let currentAppliedBgSig = '';
+  const bgCompactCache = new Map();
+
   function installBgDomGuard() {
     if (bgDomObserver || typeof MutationObserver !== 'function') return;
     const bg1 = document.getElementById('bg1');
@@ -2873,7 +3091,7 @@
       if (!lastBgPreview?.dataUrl || !lastBgPreview?.botKey) return;
       const botCtx = getCurrentBotContext();
       if (!botCtx.isInChat || botCtx.botKey !== lastBgPreview.botKey) return;
-      const sig = lastBgPreview.dataUrl.slice(0, 64);
+      const sig = currentAppliedBgSig || lastBgPreview.dataUrl.slice(0, 64);
       const curBg1 = String(bg1?.style?.backgroundImage || '');
       const curBgCustom = String(bgCustom?.style?.backgroundImage || '');
       if ((bg1 && !curBg1.includes(sig)) || (bgCustom && !curBgCustom.includes(sig))) {
@@ -2887,12 +3105,15 @@
 
   function applyChatBackgroundCss(dataUrl) {
     if (!dataUrl || !getCurrentBotContext().isInChat) return;
+    const srcKey = dataUrl.slice(0, 80) + ':' + dataUrl.length;
+    const effectiveUrl = bgCompactCache.get(srcKey) || dataUrl;
+    currentAppliedBgSig = effectiveUrl.slice(0, 64);
     isApplyingBgCss = true;
     try {
       const applyToEl = (el) => {
         if (!el) return;
         el.dataset.op4BgApplied = '1';
-        setImportantStyle(el, 'background-image', 'url("' + dataUrl + '")');
+        setImportantStyle(el, 'background-image', 'url("' + effectiveUrl + '")');
         setImportantStyle(el, 'background-size', 'cover');
         setImportantStyle(el, 'background-position', 'center');
         setImportantStyle(el, 'background-repeat', 'no-repeat');
@@ -2904,6 +3125,16 @@
       installBgDomGuard();
     } finally {
       isApplyingBgCss = false;
+    }
+    if (isLightweightImagesEnabled() && !bgCompactCache.has(srcKey) && dataUrl.length > 220000) {
+      makeDisplayImageDataUrl(dataUrl, 1280, 0.80).then(compact => {
+        if (!compact || compact === dataUrl) return;
+        if (bgCompactCache.size >= 2) bgCompactCache.delete(bgCompactCache.keys().next().value);
+        bgCompactCache.set(srcKey, compact);
+        if (lastBgPreview?.dataUrl === dataUrl) {
+          applyChatBackgroundCss(dataUrl);
+        }
+      }).catch(() => {});
     }
   }
 
@@ -3016,6 +3247,7 @@
           mesId: rec.mesId,
           itemId: item.id || m.id || String(idx),
           dataUrl: item.dataUrl,
+          thumbUrl: item.thumbUrl || '',
           meta: m,
           createdAt: m.dateLabel || item.createdAt || m.createdAt || '',
           timestamp: extractTimestampFromMeta(m, item.createdAt),
@@ -3182,13 +3414,13 @@
     if (!botCtx.isInChat || !botCtx.botKey || !item?.dataUrl) return false;
     if (item.meta?.botKey && item.meta.botKey !== botCtx.botKey) return false;
 
-    applyChatBackgroundCss(item.dataUrl);
+    applyChatBackgroundCss(item.thumbUrl || item.dataUrl);
     saveChatBgPointer(chatKey, botCtx.botKey, item.meta || { id: item.itemId, name: 'Décor' });
     lastBgPreview = {
       id: item.itemId,
       botKey: botCtx.botKey,
       name: item.meta?.name || 'Décor actuel',
-      dataUrl: item.dataUrl,
+      dataUrl: item.thumbUrl || item.dataUrl,
       prompt: item.meta?.mainPrompt || '',
       summary: item.meta?.weather || '',
       meta: item.meta || {},
@@ -4652,6 +4884,8 @@
     const img = document.createElement('img');
     img.className = 'op4-inline-img';
     img.alt = 'Illustration générée';
+    img.loading = 'lazy';
+    img.decoding = 'async';
 
     const bar = document.createElement('div');
     bar.className = 'op4-inline-bar';
@@ -4722,7 +4956,17 @@
       const cur = getCurrentItem();
       if (!cur) return;
       wrap.dataset.op4Id = cur.meta.id;
-      img.src = cur.dataUrl;
+      const useLite = isLightweightImagesEnabled();
+      img.src = (useLite && cur.thumbUrl) ? cur.thumbUrl : cur.dataUrl;
+      if (useLite && !cur.thumbUrl && cur.dataUrl) {
+        const expectedId = cur.id || cur.meta?.id;
+        queueThumbBackfill(chatId, mesId, cur, (compact) => {
+          cur.thumbUrl = compact;
+          if (wrap.dataset.op4Id === expectedId && isLightweightImagesEnabled()) {
+            img.src = compact;
+          }
+        });
+      }
       const total = rec.items.length;
       const idx = rec.activeIndex;
       countEl.textContent = (idx + 1) + ' / ' + total;
@@ -5319,10 +5563,24 @@
       return { dataUrl: singleUrl, meta: singleMeta };
     };
 
+    let lightboxLoadToken = 0;
     const syncBox = () => {
       const cur = getCur();
       if (!cur) return;
-      img.src = cur.dataUrl;
+      const token = ++lightboxLoadToken;
+      const fastSrc = cur.thumbUrl || cur.dataUrl;
+      img.src = fastSrc;
+      if (cur.dataUrl && cur.dataUrl !== fastSrc) {
+        if (typeof Image === 'function') {
+          const hd = new Image();
+          hd.onload = () => {
+            if (lightboxLoadToken === token) img.src = cur.dataUrl;
+          };
+          hd.src = cur.dataUrl;
+        } else {
+          img.src = cur.dataUrl;
+        }
+      }
       resetZoom(false);
       promptBtn.onclick = () => {
         const curRec = isRecordMode ? getCurrentRec() : null;
@@ -5492,6 +5750,9 @@
       else if (e.key === 'ArrowRight') { e.preventDefault(); goSlideStep(1); }
     };
     const closeBox = () => {
+      lightboxLoadToken++;
+      if (typeof img.removeAttribute === 'function') img.removeAttribute('src');
+      else img.src = '';
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('mousemove', onWinMouseMove);
       window.removeEventListener('mouseup', onWinMouseUp);
@@ -7982,7 +8243,7 @@
     const libraryNpcs = curBotCtx.isInChat ? getLibraryNpcsForImport(curBotCtx, curChatKey) : [];
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.17.0 ===',
+        '=== Rapport Opus Pro 4.17.1 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -8017,7 +8278,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.0</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.1</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -8152,6 +8413,13 @@
       (activeTab === 'gallery' ? (
         '<div class="op4-section">' +
         '<div class="op4-section-head"><span class="op4-section-title">Images générées (' + galleryItemsCache.length + ')</span><button type="button" id="op4_gal_refresh" class="op4-btn op4-btn-sm op4-btn-quiet">Actualiser</button></div>' +
+        '<div class="op4-gal-lite-box">' +
+        '<div class="op4-gal-lite-row">' +
+        '<label class="op4-check" style="margin:0;"><input id="op4_lightweight_images" type="checkbox" ' + (isLightweightImagesEnabled() ? 'checked' : '') + ' /><span>Images légères dans le chat (recommandé mobile)</span></label>' +
+        '</div>' +
+        '<div class="op4-gal-lite-hint">Affiche des aperçus légers dans le chat et la galerie pour éviter que Termux/Chrome ne saturent la RAM. L’image HD reste intacte quand tu zoomes ou télécharges.</div>' +
+        '<button type="button" id="op4_gal_optimize" class="op4-btn op4-btn-sm op4-btn-soft op4-btn-full">Alléger les anciennes images</button>' +
+        '</div>' +
         '<div class="op4-gal-filters">' +
         '<button type="button" class="op4-gal-filter ' + (galleryFilter === 'all' ? 'active' : '') + '" data-gal-filter="all">Toutes</button>' +
         '<button type="button" class="op4-gal-filter ' + (galleryFilter === 'scene' ? 'active' : '') + '" data-gal-filter="scene">Scènes</button>' +
@@ -8164,7 +8432,7 @@
         (filteredGallery.length
           ? '<div class="op4-gal-grid">' + filteredGallery.map((it, idx) =>
               '<button type="button" class="op4-gal-tile" data-gal-idx="' + idx + '">' +
-              '<img src="' + esc(it.dataUrl) + '" loading="lazy" alt="" />' +
+              '<img src="' + esc(isLightweightImagesEnabled() && it.thumbUrl ? it.thumbUrl : it.dataUrl) + '" loading="lazy" decoding="async" alt="" />' +
               (it.meta?.kind === 'background'
                 ? '<span class="op4-gal-badge">Décor' + (it.meta?.botName ? ' · ' + esc(it.meta.botName) : '') + '</span>'
                 : it.meta?.kind === 'avatar'
@@ -8447,6 +8715,49 @@
     root.querySelector('#op4_gal_refresh')?.addEventListener('click', async () => {
       await galleryGetAllImages();
       renderPanel();
+    });
+    root.querySelector('#op4_lightweight_images')?.addEventListener('change', (ev) => {
+      state.settings.lightweightImages = Boolean(ev.target.checked);
+      saveState();
+      // Recharge les cartes visibles dans le chat avec le nouveau mode d'affichage.
+      document.querySelectorAll('#chat .op4-inline-wrap').forEach(el => {
+        const api = el._op4CardApi;
+        if (api?.applyRecord && api?.getRecord) api.applyRecord(api.getRecord());
+      });
+      renderPanel();
+      if (globalThis.toastr) {
+        globalThis.toastr.info(
+          state.settings.lightweightImages
+            ? 'Images légères activées dans le chat (HD conservée au zoom).'
+            : 'Affichage HD direct réactivé dans le chat.',
+          'Opus Pro'
+        );
+      }
+    });
+    root.querySelector('#op4_gal_optimize')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      btn.textContent = 'Allègement en cours…';
+      try {
+        const res = await optimizeAllStoredImages(({ done, total }) => {
+          btn.textContent = 'Allègement… ' + done + ' / ' + total;
+        });
+        await galleryGetAllImages();
+        document.querySelectorAll('#chat .op4-inline-wrap').forEach(el => el.remove());
+        await restoreImagesForVisibleChat().catch(() => {});
+        const savedMb = (res.savedBytes / (1024 * 1024)).toFixed(1);
+        const msg = res.generated > 0
+          ? res.generated + ' image(s) allégée(s) (~' + savedMb + ' Mo libérés à l’affichage).'
+          : 'Toutes tes images sont déjà allégées !';
+        addDiag('Galerie', 'ok', msg);
+        if (globalThis.toastr) globalThis.toastr.success(msg, 'Opus Pro');
+      } catch (e) {
+        if (globalThis.toastr) globalThis.toastr.error(e?.message || 'Erreur lors de l’allègement.', 'Opus Pro');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Alléger les anciennes images';
+        renderPanel();
+      }
     });
     root.querySelectorAll('[data-gal-filter]').forEach(btn => {
       btn.onclick = () => {
@@ -9619,7 +9930,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.17.0',
+    version: '4.17.1',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,

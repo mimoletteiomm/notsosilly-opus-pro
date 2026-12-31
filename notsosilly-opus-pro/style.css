@@ -2011,4 +2011,26 @@
   color: var(--op4-muted);
 }
 
+.op4-gal-lite-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--op4-line-soft);
+  background: rgba(255, 255, 255, 0.025);
+}
 
+.op4-gal-lite-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.op4-gal-lite-hint {
+  font-size: 11px;
+  line-height: 1.38;
+  color: var(--op4-muted);
+}
