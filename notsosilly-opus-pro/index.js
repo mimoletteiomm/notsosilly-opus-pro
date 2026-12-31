@@ -9943,7 +9943,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.17.2',
+    version: '4.17.3',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
