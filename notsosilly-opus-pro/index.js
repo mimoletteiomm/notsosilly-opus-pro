@@ -2494,6 +2494,14 @@
     }
 
     let deduped = dedupeTags(parts);
+    const joinedForApron = deduped.join(', ');
+    if (/\b(?:fitted|tight|kitchen|bib|waist|cooking|white|black|striped|long|short)\s+apron\b/i.test(joinedForApron)) {
+      if (!deduped.some(t => /^apron$/i.test(t.trim()))) deduped.push('apron');
+      if (/\b(?:fitted|tight|cinched)\b/i.test(joinedForApron) && !deduped.some(t => /^form-fitting$/i.test(t.trim()))) {
+        deduped.push('form-fitting');
+      }
+      deduped = dedupeTags(deduped);
+    }
     if (isFullyNude || getOpenGarmentSignals(sheet, castItem, parts.join(', ')).isShirtless) {
       deduped = deduped.filter(tag => !/\b(?:black |dark |military |combat |heavy )?tactical (?:gear|vest|jacket|armor|top|harness|shirt)\b/i.test(tag));
     }
@@ -2544,7 +2552,6 @@
     { re: /\b(?:surgical mask|face mask|gas mask)\b/i, own: /\b(?:mask)\b/i, negs: ['surgical mask', 'face mask', 'mask'], always: false },
     { re: /\b(?:headphones)\b/i, own: /\b(?:headphones|earphones|headset)\b/i, negs: ['headphones'], always: false },
     { re: /\b(?:hairnet)\b/i, own: /\b(?:hairnet)\b/i, negs: ['hairnet'], always: false },
-    { re: /\b(?:apron)\b/i, own: /\b(?:apron)\b/i, negs: ['apron'], always: false },
     { re: /\b(?:heterochromia|heterochromatic eyes)\b/i, own: /\b(?:heterochromia|heterochromatic)\b/i, negs: ['heterochromia', 'heterochromatic eyes'], always: false },
     { re: /\b(?:burn scar|facial scar|scar over (?:left |right )?eye)\b/i, own: /\b(?:scar|scars|scarred)\b/i, negs: ['burn scar', 'facial scar'], always: false },
     { re: /\b(?:split (?:white and red|red and white) hair|two-tone hair|multicolored hair)\b/i, own: /\b(?:split|two-tone|multicolored|streaked|streak|tips)\b/i, negs: ['split hair', 'two-tone hair', 'red and white hair'], always: false },
@@ -2925,14 +2932,31 @@
         const rawNoun = (behindIdx === 0 ? m0[1] : m1[1]).toLowerCase();
         const dividerNoun = rawNoun === 'island' ? 'kitchen island' : rawNoun === 'counter' ? (/kitchen/i.test(allSceneSignal) ? 'kitchen counter' : 'counter') : rawNoun;
         const baseCheck = baseTags.join(', ').toLowerCase();
-        if (!new RegExp('\\b' + dividerNoun.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(baseCheck)) {
-          baseTags.push(dividerNoun);
+        // En NovelAI 5, un comptoir sépare réellement gauche/droite en vue de profil (side view), pas en trois-quarts serré.
+        const hasExplicitOts = /\b(over[- ]the[- ]shoulder|from behind)\b/i.test(baseCheck);
+        if (!hasExplicitOts) {
+          baseTags = baseTags.map(t => /^three-quarter view$/i.test(t.trim()) ? 'side view' : t);
+          if (!baseTags.some(t => /\b(side view|from side|profile)\b/i.test(t))) {
+            baseTags.push('side view');
+          }
+          const [leftEntry, rightEntry] = charEntries[0].x <= charEntries[1].x
+            ? [charEntries[0], charEntries[1]]
+            : [charEntries[1], charEntries[0]];
+          if (!/\bfacing (?:right|left|away|viewer)\b/i.test(leftEntry.pos)) {
+            leftEntry.pos = leftEntry.pos + ', facing right';
+          }
+          if (!/\bfacing (?:right|left|away|viewer)\b/i.test(rightEntry.pos)) {
+            rightEntry.pos = rightEntry.pos + ', facing left';
+          }
         }
-        if (!/\b(?:between them|separated by|across (?:the )?(?:counter|island|bar)|opposite sides)\b/i.test(baseCheck)) {
+        // Garder un cadrage assez large (cowboy shot) pour voir la taille/tablier au-dessus du comptoir.
+        if (/\b(?:apron|waist|cinched|skirt)\b/i.test(charEntries.map(e => e.pos).join(', '))) {
+          baseTags = baseTags.map(t => /^medium shot$/i.test(t.trim()) ? 'cowboy shot' : t);
+        }
+        // Éviter le doublon ("kitchen counter between them" + "kitchen counter").
+        baseTags = baseTags.filter(t => t.trim().toLowerCase() !== dividerNoun);
+        if (!/\b(?:between them|separated by|across (?:the )?(?:counter|island|bar)|opposite sides)\b/i.test(baseTags.join(', ').toLowerCase())) {
           baseTags.push(dividerNoun + ' between them');
-        }
-        if (!/\bacross from each other\b/i.test(baseCheck)) {
-          baseTags.push('across from each other');
         }
         baseTags = dedupeTags(baseTags);
       }
@@ -8057,18 +8081,14 @@
   function buildRecentSceneContext(latestText) {
     const ctx = getCtx();
     const chat = Array.isArray(ctx?.chat) ? ctx.chat.filter(m => !m.is_system && m.mes) : [];
-    const recent = chat.slice(-13, -1);
     const openingParts = [];
-    if (chat.length > 13) {
+    const includeOpening = chat.length > 1;
+    if (includeOpening && chat[0]) {
       const m0 = chat[0];
-      if (m0) {
-        openingParts.push((m0.is_user ? 'User' : (m0.name || 'Bot')) + ': ' + clipHeadAndTail(String(m0.mes || '').replace(/<img[^>]*>/gi, ''), 1500));
-      }
-      const m1 = chat[1];
-      if (m1 && m1.is_user) {
-        openingParts.push('User: ' + clipHeadAndTail(String(m1.mes || '').replace(/<img[^>]*>/gi, ''), 900));
-      }
+      openingParts.push((m0.is_user ? 'User' : (m0.name || 'Bot')) + ': ' + clipHeadAndTail(String(m0.mes || '').replace(/<img[^>]*>/gi, ''), 3500));
     }
+    const recentRaw = chat.slice(-13, -1);
+    const recent = includeOpening ? recentRaw.filter(m => m !== chat[0]) : recentRaw;
     const history = recent.map((m, i) => {
       const limit = i >= recent.length - 4 ? 1400 : 800;
       const body = clipHeadAndTail(String(m.mes || '').replace(/<img[^>]*>/gi, ''), limit);
@@ -8077,9 +8097,9 @@
     const cleanLatest = String(latestText || '').replace(/<img[^>]*>/gi, '').slice(0, isFanficMode() ? 24000 : 3500);
     const parts = [];
     if (openingParts.length > 0) {
-      parts.push('[OUVERTURE DU RP — MESSAGE 1 (RÉFÉRENCE TENUES/APPARENCE INITIALES UNIQUEMENT SI NON CHANGÉES DEPUIS)]\n' + openingParts.join('\n---\n'));
+      parts.push('[MESSAGE 1 DU CHAT (OUVERTURE) — UTILISER LA TENUE DU BOT ICI UNIQUEMENT SI defaultOutfit EST VIDE ET QUE SES VÊTEMENTS NE SONT DÉCRITS/CHANGÉS NULLE PART DANS L\'HISTORIQUE RÉCENT OU LE DERNIER MESSAGE]\n' + openingParts.join('\n---\n'));
     }
-    if (history) parts.push('[HISTORIQUE DU RP (12 DERNIERS MESSAGES) — UNIQUEMENT POUR TENUES/NUDITÉ, COIFFURES, FORMES ET LIEUX (NE PAS REPRENDRE D’ANCIENNES POSES OU DISTANCES)]\n' + history);
+    if (history) parts.push('[HISTORIQUE DU RP (MESSAGES RÉCENTS) — UNIQUEMENT POUR TENUES/NUDITÉ, COIFFURES, FORMES ET LIEUX (NE PAS REPRENDRE D’ANCIENNES POSES OU DISTANCES)]\n' + history);
     parts.push('[DERNIER MESSAGE À ILLUSTRER — SEUL RÉFÉRENT POUR POSITIONS, DISTANCE (SÉPARÉS VS COLLÉS), ACTIONS ET EXPRESSIONS]\n' + cleanLatest);
     return parts.join('\n\n');
   }
@@ -8647,9 +8667,9 @@
         '    - VERY far apart (extreme distance across a hall/street/room) → wide x (0.18 & 0.82) + cinematic "depth of field" with ONE character sharp & complete in frame and the other softly out of focus ("blurry foreground" or "blurry background", or "over-the-shoulder") so the distant character never looks tiny or deformed!\n' +
         '  • FACING & POSTURE (y): Only write "facing right" (smaller x) / "facing left" (larger x) when actually using a side/profile angle! Otherwise keep natural gaze/direction ("looking at another", "turned toward partner", "back to viewer", "looking away"). Match y to posture (standing ~0.50, sitting ~0.56–0.62, lying ~0.62–0.72).\n' +
         '- OFF-FRAME OBJECTS & NO PROPS IN CAST: "cast" holds ONLY living characters or animals—NEVER add a dropped hat/garment/prop as a "cast" entry! Never write "... removed" or "without ..." in positive fields (omit it and add it to "undesired" instead). Omit any off-frame floor/ground surface ("wooden floor") or dropped item completely from "prompt" during upper-body/cowboy/counter/table/bed shots!\n' +
-        '- SPATIAL DIVIDERS & FITTED GARMENTS: When a kitchen counter, kitchen island, bar, or table separates two characters (e.g. one standing behind the counter, the other sitting on a stool in front), ALWAYS put "<surface> between them, across from each other" in base "prompt" and mention opposite sides in their poses so the furniture visually divides them. When the RP explicitly says a garment accentuates/hugs the waist, chest, or pectorals (e.g. an apron), write explicit fit tags (e.g. "fitted apron, cinched waist, tied apron waist, tight over chest") instead of bare "apron".\n' +
-        '- ANTI-BLEED (PROPS, STAINS & UNIQUE ACCESSORIES): When one character holds/offers/hands over an item that the other character has NOT received yet (e.g. water bottle, cup, phone, umbrella, flowers, keys, knife), put that item ONLY on the holder, add "empty hands" on the receiver if their hands are free, and put "holding <item>, <item>" in the receiver\'s "undesired"! Whenever one character has stains, blood, mud, dirt, wetness, sweat, tears, bandages, bruises, or torn clothes that another character does NOT have, put those exact tags (e.g. "blood, bloodstained, blood on clothes", "dirty clothes, mud", "wet clothes", "torn clothes", "bandages", "crying, tears") in the clean character\'s "undesired". Do the same for unique accessories (glasses, sunglasses, eyepatch, mask, headphones, apron).\n' +
-        '- CHECK NUDITY & OUTFITS FOR EVERY CHARACTER SEPARATELY (NEVER FORGET THE BOT!): Read the opening message + ALL 12 recent messages + latest message. When a character has an empty defaultOutfit (""), preserve the EXACT outfit established in the opening message or most recent outfit mention—NEVER invent generic replacement clothes (e.g. random tactical jacket/boots) unless the text actually changes or removes their outfit! Once a character takes off their clothes, they stay nude until dressed again. In shower/bath/onsen scenes, treat characters in the shower/water as fully nude ("undressed": true, "outfit": "") unless the text explicitly says they kept clothes/towel/swimwear on—NEVER paste defaultOutfit items onto a naked character!\n' +
+        '- SPATIAL DIVIDERS & FITTED GARMENTS: When a kitchen counter, kitchen island, bar, or table separates two characters (e.g. one standing behind the counter, the other sitting on a stool in front), use "side view" (or "over-the-shoulder") with "<surface> between them" and clear left/right facing ("facing right" on smaller x, "facing left" on larger x) and a wide enough framing ("cowboy shot") so aprons/waists stay visible. When the RP says a garment accentuates/hugs the waist, chest, or pectorals (e.g. an apron), ALWAYS keep the exact canonical Danbooru tag ("apron") and pair it with Danbooru fit tags ("form-fitting, tight clothes, cinched waist")—NEVER replace "apron" with invented phrases!\n' +
+        '- ANTI-BLEED (PROPS, STAINS & UNIQUE ACCESSORIES): When one character holds/offers/hands over an item that the other character has NOT received yet (e.g. water bottle, cup, phone, umbrella, flowers, keys, knife), put that item ONLY on the holder, add "empty hands" on the receiver if their hands are free, and put "holding <item>, <item>" in the receiver\'s "undesired"! Whenever one character has stains, blood, mud, dirt, wetness, sweat, tears, bandages, bruises, or torn clothes that another character does NOT have, put those exact tags (e.g. "blood, bloodstained, blood on clothes", "dirty clothes, mud", "wet clothes", "torn clothes", "bandages", "crying, tears") in the clean character\'s "undesired". Do the same for unique accessories (glasses, sunglasses, eyepatch, mask, headphones).\n' +
+        '- CHECK NUDITY & OUTFITS FOR EVERY CHARACTER SEPARATELY (STRICT PRIORITY ORDER!): (1) First, any outfit explicitly described, changed, or removed in the recent chat messages or latest message always wins. (2) Otherwise, use defaultOutfit if filled. (3) ONLY if a bot has an empty defaultOutfit ("") AND their clothes are NOT described or changed anywhere in the recent chat messages or latest message, reuse the EXACT outfit written in [MESSAGE 1 DU CHAT (OUVERTURE)]—NEVER invent generic replacement clothes! Once a character takes off their clothes, they stay nude until dressed again. In shower/bath/onsen scenes, treat characters in the shower/water as fully nude ("undressed": true, "outfit": "") unless the text explicitly says they kept clothes/towel/swimwear on—NEVER paste defaultOutfit items onto a naked character!\n' +
         '- OPENED, UNBUTTONED OR LIFTED GARMENTS: When a character opens/unbuttons/pulls open/lifts a shirt, jacket, coat, or dress in a normal non-sexual moment (e.g. showing a scar, wound, tattoo, necklace, or chainsaw pull-cord), keep "nsfw": false, write clear clothing-state tags in "outfit"/"pose" (e.g. "open shirt, unbuttoned shirt" or "open jacket" or "lifted shirt", keeping the garment color/type if still worn) AND put the closed state in "undesired" (e.g. "closed shirt, buttoned shirt, buttoned up" or "closed jacket, zipped jacket") so the default closed outfit is overridden.\n' +
         '- NSFW OCCLUSION, COUNT & NATURAL EXPRESSIONS: Use exact count tags ("2boys", "2girls", "1girl, 1boy"—never "1boy" for 2 men). During penetrative sex, set "close_contact": true, NEVER tag occluded genital piercings ("prince albert piercing", "penis piercing", "cock ring") when buried inside the partner, NEVER put a partner\'s hair/eye/skin colors, tattoos, or piercings in the other character\'s "undesired", and avoid slang like "bouncing on cock". Keep each partner\'s expression distinct, natural, and strictly proportional to the intensity in the latest message—do NOT force exaggerated tags ("torogao", "rolling eyes", "glazed eyes", "drooling", "saliva trail", "tongue out", "bared teeth", "gritted teeth", "neck vein", "ecstasy", "teary eyes", "heavy blush") unless the text explicitly describes crying out, tears, snarling, drooling, or losing control!\n' +
         '- Check active "versions/transformations" ("form" = exact version name, or "" for base) and hairstyles.\n' +
@@ -8997,7 +9017,7 @@
     const libraryNpcs = curBotCtx.isInChat ? getLibraryNpcsForImport(curBotCtx, curChatKey) : [];
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.17.18 ===',
+        '=== Rapport Opus Pro 4.17.19 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -9032,7 +9052,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.18</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.19</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -10711,7 +10731,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.17.18',
+    version: '4.17.19',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
