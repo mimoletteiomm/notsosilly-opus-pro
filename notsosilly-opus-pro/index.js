@@ -195,10 +195,15 @@
     const chosen = normalizeAspectRatioValue(
       instruction?.aspect_ratio || instruction?.aspectRatio || instruction?.ratio
     );
-    if (chosen) return chosen;
-
     const caption = String(baseCaption || '').toLowerCase();
     const count = Number(charCount) || 0;
+    if (chosen) {
+      if (count >= 2 && (chosen === '2:3' || chosen === '9:16')) {
+        const verticalCouple = /\b(embracing upright|kabedon|wall pin|against wall|carrying|piggyback|princess carry|staircase|falling|rooftop|tall architecture|tall building|skyscraper|stacked)\b/.test(caption);
+        if (!verticalCouple) return count >= 3 ? '3:2' : '4:3';
+      }
+      return chosen;
+    }
     if (/\b(wide shot|establishing shot|cityscape|landscape|scenery|panorama|distant view|crowd)\b/.test(caption)) return '16:9';
     if (count <= 1 && /\b(full body|standing|staircase|rooftop|low angle|from below|skyscraper)\b/.test(caption)) return '9:16';
     if (count >= 3 || /\b(lying|on bed|on couch|on sofa|on floor|side view|from side|over the shoulder)\b/.test(caption)) return '3:2';
@@ -2474,6 +2479,9 @@
     }
 
     let deduped = dedupeTags(parts);
+    if (isFullyNude || getOpenGarmentSignals(sheet, castItem, parts.join(', ')).isShirtless) {
+      deduped = deduped.filter(tag => !/\b(?:black |dark |military |combat |heavy )?tactical (?:gear|vest|jacket|armor|top|harness|shirt)\b/i.test(tag));
+    }
     if (Array.isArray(removedNouns) && removedNouns.length > 0) {
       deduped = deduped.filter(tag => !removedNouns.some(noun => hasWholeTagOrWord(tag, noun)));
     }
@@ -2624,7 +2632,9 @@
         ...(Array.isArray(otherPosTexts) ? otherPosTexts : []),
         ...otherSheets.map(o => [o?.appearanceTags, o?.defaultHairstyle].filter(Boolean).join(', ')),
       ].join(', ').toLowerCase();
-      const BLEEDABLE_TRAIT_RE = /\b(hair|eyes|eye|skin|fur|tattoo|tattoos|piercing|piercings|earring|earrings|septum|snakebite|sclera|ears|tail|wings|horns|freckles|scar|scars)\b/i;
+      const BLEEDABLE_TRAIT_RE = /\b(hair|eyes|eye|skin|fur|pectoral|pectorals|chest|muscular|tattoo|tattoos|piercing|piercings|earring|earrings|septum|snakebite|sclera|ears|tail|wings|horns|freckles|scar|scars)\b/i;
+      const partnerHasDarkSkin = /\b(dark skin|dark-skinned|dark brown skin|brown skin|tan skin|tanned skin|black skin)\b/i.test(partnerPosJoined);
+      const partnerHasLightSkin = /\b(pale skin|light skin|fair skin|very pale skin|white skin)\b/i.test(partnerPosJoined);
       negs = negs.filter(t => {
         const tl = t.toLowerCase().trim();
         if (!tl) return false;
@@ -2638,12 +2648,21 @@
               return false;
             }
           }
+          if (noun && /^(pectoral|pectorals|chest)$/i.test(noun) && /\b(pectorals?|large chest|muscular chest)\b/i.test(partnerPosJoined)) {
+            return false;
+          }
+          if (noun === 'skin') {
+            if (partnerHasDarkSkin && /\b(dark|brown|tan|tanned|black)\b/i.test(tl)) return false;
+            if (partnerHasLightSkin && /\b(pale|light|fair|white)\b/i.test(tl)) return false;
+          }
           // Stop color-word bleed on hair/eyes/skin (e.g. neg "yellow eyes" vs partner "bright golden-yellow eyes")
           if (noun && /^(hair|eyes|eye|skin|fur)$/i.test(noun)) {
-            const colorWord = tl.replace(/\b(very|light|dark|pale|deep|bright|soft|warm|cool|hair|eyes|eye|skin|fur)\b/gi, '').trim();
+            const colorWord = tl.replace(/\b(very|light|dark|pale|deep|bright|soft|warm|cool|short|long|medium|curly|wavy|straight|messy|spiky|tangled|greasy|hair|eyes|eye|skin|fur)\b/gi, '').trim();
             if (colorWord && colorWord.length >= 3 && hasWholeTagOrWord(partnerPosJoined, colorWord)) {
               return false;
             }
+            if (noun === 'hair' && /\bshort hair\b/i.test(tl) && /\bshort\b[^,]*\bhair\b/i.test(partnerPosJoined)) return false;
+            if (noun === 'hair' && /\blong hair\b/i.test(tl) && /\b(?:long|shoulder-length)\b[^,]*\bhair\b/i.test(partnerPosJoined)) return false;
           }
         }
         return true;
@@ -2767,6 +2786,10 @@
        !/\b(catgirl|catboy)\b/i.test(allSceneSignal));
     if (charEntries.length >= 2 || hasAnimalInScene) {
       baseTags = baseTags.filter(t => !/^solo$/i.test(t.trim()));
+      const hasMultiBoys = baseTags.some(t => /^(?:[2-9]boys|multiple boys)$/i.test(t.trim()));
+      const hasMultiGirls = baseTags.some(t => /^(?:[2-9]girls|multiple girls)$/i.test(t.trim()));
+      if (hasMultiBoys) baseTags = baseTags.filter(t => !/^1boy$/i.test(t.trim()));
+      if (hasMultiGirls) baseTags = baseTags.filter(t => !/^1girl$/i.test(t.trim()));
       // Fix wrong solo count tag (e.g. "1boy" emitted for 2 male characters in yaoi/sex scene)
       if (!isPov && charEntries.length === 2) {
         const maleCount = charEntries.filter(e =>
@@ -2892,7 +2915,28 @@
       }
     }
 
-    const isTightOrUpperFraming = /\b(extreme close-up|close-up|portrait|upper body|cowboy shot|waist up|on table|on bar counter|bar counter|on desk|on bed)\b/i.test(allSceneSignal) && !/\b(full body|wide shot)\b/i.test(rawPrompt);
+    const isHoldingHandsOnly = charEntries.length === 2 &&
+      /\b(?:holding hands|holding another'?s hand)\b/i.test(allSceneSignal) &&
+      !/\b(embrace|hugging|kissing|cuddling|sex|straddling|missionary|cowgirl|doggy style|spooning|carrying|baby|infant|toddler)\b/i.test(allSceneSignal);
+    if (isHoldingHandsOnly) {
+      const [first, second] = charEntries[0].x <= charEntries[1].x
+        ? [charEntries[0], charEntries[1]]
+        : [charEntries[1], charEntries[0]];
+      if (second.x - first.x < 0.28) {
+        const mid = Math.min(0.64, Math.max(0.36, (first.x + second.x) / 2));
+        first.x = Number(Math.max(0.18, mid - 0.16).toFixed(2));
+        second.x = Number(Math.min(0.82, mid + 0.16).toFixed(2));
+      }
+    }
+
+    const needsFloorInFrame = charEntries.some(e => /\b(?:kneeling on (?:the )?floor|crouched on (?:the )?floor|sitting on (?:the )?floor|lying on (?:the )?floor)\b/i.test([e.item?.pose, e.item?.tags].filter(Boolean).join(', ')));
+    if (needsFloorInFrame && !baseTags.some(t => /\b(full body|wide shot)\b/i.test(t))) {
+      baseTags = baseTags.map(t => /^(?:cowboy shot|upper body|waist up)$/i.test(t.trim()) ? 'full body' : t);
+      if (!baseTags.some(t => /\b(full body|wide shot)\b/i.test(t))) baseTags.push('full body');
+      baseTags = dedupeTags(baseTags);
+    }
+
+    const isTightOrUpperFraming = !needsFloorInFrame && /\b(extreme close-up|close-up|portrait|upper body|cowboy shot|waist up|on table|on bar counter|bar counter|on desk|on bed)\b/i.test(allSceneSignal) && !/\b(full body|wide shot)\b/i.test(rawPrompt);
     if (isTightOrUpperFraming && !showsFloorFraming) {
       baseTags = baseTags.filter(t => {
         const clean = t.trim();
@@ -8887,7 +8931,7 @@
     const libraryNpcs = curBotCtx.isInChat ? getLibraryNpcsForImport(curBotCtx, curChatKey) : [];
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.17.16 ===',
+        '=== Rapport Opus Pro 4.17.17 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -8922,7 +8966,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.16</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.17</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -10601,7 +10645,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.17.16',
+    version: '4.17.17',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
