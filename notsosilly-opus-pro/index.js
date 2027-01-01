@@ -250,6 +250,48 @@
   let busyStartedAt = 0;
   let busyTimerHandle = null;
   let lastBgPreview = null; // { id, botKey, name, dataUrl, prompt, summary, meta }
+  const lastSceneContinuityByChat = new Map(); // chatId -> { chars: [{ name, key, x, outfit }] }
+
+  function recordSceneContinuity(chatId, entries) {
+    if (!chatId || !Array.isArray(entries) || entries.length === 0) return;
+    lastSceneContinuityByChat.set(String(chatId), {
+      chars: entries.map(e => ({
+        name: String(e?.name || '').trim(),
+        key: String(e?.name || '').trim().toLowerCase(),
+        x: Number.isFinite(Number(e?.x)) ? Number(e.x) : 0.5,
+        outfit: String(e?.item?.outfit || '').trim(),
+      })).filter(c => c.key),
+    });
+  }
+
+  function restoreGarmentColorsFromPrev(outfitText, prevOutfitText) {
+    if (!outfitText || !prevOutfitText) return outfitText;
+    const COLOR_RE = '(?:dark|light|faded|pale|deep|bright|worn|old|dirty|clean)?\\s*(?:black|white|grey|gray|charcoal|red|crimson|maroon|burgundy|blue|navy|teal|cyan|green|olive|sage|khaki|yellow|gold|orange|brown|tan|beige|cream|pink|purple|violet|lavender|silver|plaid|striped)';
+    const GARMENT_NOUNS = ['sweatpants', 'joggers', 'jeans', 'pants', 'trousers', 'shorts', 't-shirt', 'tee', 'shirt', 'henley', 'hoodie', 'sweater', 'cardigan', 'jacket', 'coat', 'blazer', 'vest', 'apron', 'dress', 'skirt', 'boots', 'shoes', 'sneakers'];
+    const prevTags = splitTags(prevOutfitText);
+    const prevColorByNoun = new Map();
+    for (const pt of prevTags) {
+      for (const noun of GARMENT_NOUNS) {
+        const m = pt.match(new RegExp('\\b(' + COLOR_RE + '\\s+' + noun + ')\\b', 'i'));
+        if (m && !prevColorByNoun.has(noun)) {
+          prevColorByNoun.set(noun, m[1].replace(/\s+/g, ' ').trim());
+        }
+      }
+    }
+    if (prevColorByNoun.size === 0) return outfitText;
+    const outTags = splitTags(outfitText).map(tag => {
+      const clean = tag.trim();
+      for (const [noun, coloredPhrase] of prevColorByNoun.entries()) {
+        if (new RegExp('^(?:old|worn|faded|plain|fitted|tight|loose|kitchen)?\\s*' + noun + '$', 'i').test(clean)) {
+          if (!new RegExp('\\b' + COLOR_RE + '\\b', 'i').test(clean)) {
+            return coloredPhrase;
+          }
+        }
+      }
+      return clean;
+    });
+    return outTags.join(', ');
+  }
   let botSavedBgsCache = []; // saved backgrounds belonging strictly to current botKey
   let legacyOrphanBgsCache = []; // pre-4.8.3 untagged/global backgrounds available to claim
   let totalBgInDbCount = 0;
@@ -2697,10 +2739,12 @@
       negs.push(...antiBleedNegs);
     }
 
+    const partnerWearsApron = Array.isArray(otherPosTexts) && otherPosTexts.some(t => /\bapron\b/i.test(String(t || '')));
     negs = negs.filter(t => {
       if (hasWholeTagOrWord(posLower, t)) return false;
       const tl = String(t || '').toLowerCase().trim();
       if (/\bpajamas?\b/i.test(tl) && /\bpajama(?:s|\s+shirt|\s+pants|\s+top)?\b/i.test(posLower)) return false;
+      if (partnerWearsApron && /^apron$/i.test(tl)) return false;
       return true;
     });
     return dedupeTags(negs).join(', ');
@@ -2781,21 +2825,28 @@
       }
     }
 
+    const curChatIdForCont = typeof getCurrentChatId === 'function' ? String(getCurrentChatId() || '') : '';
+    const prevCont = curChatIdForCont ? lastSceneContinuityByChat.get(curChatIdForCont) : null;
     const xs = spacedX(matched.length);
     const charEntries = matched.map(({ item, sheet, removedNouns }, idx) => {
       const requestedFormName = item.form || item.version || item.ref_section || '';
       const activeForm = findCharacterForm(sheet, requestedFormName);
-      const pos = buildCharPositive(sheet, item, activeForm, removedNouns, isNsfw);
-      const x = Number.isFinite(Number(item.x))
-        ? Number(item.x)
+      const charName = sheet?.name || item.name || ('Perso ' + (idx + 1));
+      const prevChar = prevCont?.chars?.find(c => c.key === charName.toLowerCase());
+      const patchedItem = (prevChar && prevChar.outfit && item?.outfit)
+        ? { ...item, outfit: restoreGarmentColorsFromPrev(item.outfit, prevChar.outfit) }
+        : item;
+      const pos = buildCharPositive(sheet, patchedItem, activeForm, removedNouns, isNsfw);
+      const x = Number.isFinite(Number(patchedItem.x))
+        ? Number(patchedItem.x)
         : Number.isFinite(Number(sheet?.customX)) && sheet?.customX !== null && sheet?.customX !== ''
         ? Number(sheet.customX)
         : (xs[idx] ?? 0.5);
-      const y = Number.isFinite(Number(item.y)) ? Number(item.y) : 0.5;
+      const y = Number.isFinite(Number(patchedItem.y)) ? Number(patchedItem.y) : 0.5;
       return {
-        name: sheet?.name || item.name || ('Perso ' + (idx + 1)),
+        name: charName,
         sheet,
-        item,
+        item: patchedItem,
         activeForm,
         removedNouns: removedNouns || [],
         pos,
@@ -2921,6 +2972,25 @@
       }
     }
 
+    // Continuité gauche/droite entre images consécutives du même chat (évite que Sam & Bucky s'inversent sans raison).
+    if (charEntries.length === 2 && prevCont?.chars?.length >= 2) {
+      const explicitlySwapped = /\b(swap|switch|trade places|walk(?:ed|s)? past|move(?:d|s)? past|circle(?:d|s)? around|step(?:ped|s)? behind|behind him|behind her|behind them)\b/i.test(allSceneSignal);
+      const pA = prevCont.chars.find(c => c.key === charEntries[0].name.toLowerCase());
+      const pB = prevCont.chars.find(c => c.key === charEntries[1].name.toLowerCase());
+      if (!explicitlySwapped && pA && pB && Math.abs(pA.x - pB.x) >= 0.12 && Math.abs(charEntries[0].x - charEntries[1].x) >= 0.12) {
+        const prevOrder = pA.x < pB.x;
+        const curOrder = charEntries[0].x < charEntries[1].x;
+        if (prevOrder !== curOrder) {
+          const tmpX = charEntries[0].x;
+          charEntries[0].x = charEntries[1].x;
+          charEntries[1].x = tmpX;
+          charEntries.forEach(e => {
+            e.pos = e.pos.replace(/\bfacing (left|right)\b/gi, (_, dir) => 'facing ' + (dir.toLowerCase() === 'left' ? 'right' : 'left'));
+          });
+        }
+      }
+    }
+
     // Séparation visuelle explicite si un comptoir, îlot ou bar se trouve entre deux personnages.
     if (charEntries.length === 2) {
       const DIVIDER_BEHIND_RE = /\bbehind (?:a |an |the )?(?:(kitchen island|kitchen counter|bar counter|island|counter|bar))\b/i;
@@ -2932,6 +3002,14 @@
         const rawNoun = (behindIdx === 0 ? m0[1] : m1[1]).toLowerCase();
         const dividerNoun = rawNoun === 'island' ? 'kitchen island' : rawNoun === 'counter' ? (/kitchen/i.test(allSceneSignal) ? 'kitchen counter' : 'counter') : rawNoun;
         const baseCheck = baseTags.join(', ').toLowerCase();
+        const [leftEntry, rightEntry] = charEntries[0].x <= charEntries[1].x
+          ? [charEntries[0], charEntries[1]]
+          : [charEntries[1], charEntries[0]];
+        // Laisser assez d'espace au centre (écart >= 0.48) pour que le comptoir tienne réellement entre les deux.
+        if (rightEntry.x - leftEntry.x < 0.48) {
+          leftEntry.x = Number(Math.min(leftEntry.x, 0.24).toFixed(2));
+          rightEntry.x = Number(Math.max(rightEntry.x, 0.76).toFixed(2));
+        }
         // En NovelAI 5, un comptoir sépare réellement gauche/droite en vue de profil (side view), pas en trois-quarts serré.
         const hasExplicitOts = /\b(over[- ]the[- ]shoulder|from behind)\b/i.test(baseCheck);
         if (!hasExplicitOts) {
@@ -2939,9 +3017,6 @@
           if (!baseTags.some(t => /\b(side view|from side|profile)\b/i.test(t))) {
             baseTags.push('side view');
           }
-          const [leftEntry, rightEntry] = charEntries[0].x <= charEntries[1].x
-            ? [charEntries[0], charEntries[1]]
-            : [charEntries[1], charEntries[0]];
           if (!/\bfacing (?:right|left|away|viewer)\b/i.test(leftEntry.pos)) {
             leftEntry.pos = leftEntry.pos + ', facing right';
           }
@@ -8100,6 +8175,15 @@
       parts.push('[MESSAGE 1 DU CHAT (OUVERTURE) — UTILISER LA TENUE DU BOT ICI UNIQUEMENT SI defaultOutfit EST VIDE ET QUE SES VÊTEMENTS NE SONT DÉCRITS/CHANGÉS NULLE PART DANS L\'HISTORIQUE RÉCENT OU LE DERNIER MESSAGE]\n' + openingParts.join('\n---\n'));
     }
     if (history) parts.push('[HISTORIQUE DU RP (MESSAGES RÉCENTS) — UNIQUEMENT POUR TENUES/NUDITÉ, COIFFURES, FORMES ET LIEUX (NE PAS REPRENDRE D’ANCIENNES POSES OU DISTANCES)]\n' + history);
+    const curChatIdCtx = typeof getCurrentChatId === 'function' ? String(getCurrentChatId() || '') : '';
+    const contSnap = curChatIdCtx ? lastSceneContinuityByChat.get(curChatIdCtx) : null;
+    if (contSnap?.chars?.length) {
+      const contLines = contSnap.chars.map(c =>
+        '- ' + c.name + ': côté ' + (c.x < 0.45 ? 'GAUCHE' : c.x > 0.55 ? 'DROITE' : 'CENTRE') + ' (x=' + c.x.toFixed(2) + ')' +
+        (c.outfit ? ', tenue précédente: "' + c.outfit + '"' : '')
+      ).join('\n');
+      parts.push('[CONTINUITÉ IMAGE PRÉCÉDENTE — GARDER LE MÊME CÔTÉ (GAUCHE/DROITE) ET LES COULEURS EXACTES DES VÊTEMENTS SI NON CHANGÉS]\n' + contLines);
+    }
     parts.push('[DERNIER MESSAGE À ILLUSTRER — SEUL RÉFÉRENT POUR POSITIONS, DISTANCE (SÉPARÉS VS COLLÉS), ACTIONS ET EXPRESSIONS]\n' + cleanLatest);
     return parts.join('\n\n');
   }
@@ -8657,21 +8741,12 @@
       const systemPrompt =
         (state.settings.customPromptRules || '') +
         '\n\nSCENE RUNTIME CHECKLIST:\n' +
-        '- POSES, ANGLES & REALISTIC DISTANCE STRICTLY FROM LATEST MESSAGE: Determine BOTH the real distance between characters AND the most logical camera angle from the latest message ONLY—never carry over old touching/sitting-next-to poses from the history!\n' +
-        '  • CAMERA ANGLE (NATURAL VARIETY — NO REPETITIVE SIDE VIEW!): Never lock onto one angle! Do NOT spam "side view" / "from side" / "profile" on every scene, and do NOT force everyone to stare at the camera. Choose the most cinematic angle for the beat: "three-quarter view" (great for readable expressions while using "looking at another" so they still engage each other), "over-the-shoulder" (natural for dialogue or reactions), "front view" / "straight-on" (side-by-side or walking forward), "from behind" (leaving or looking at scenery), "from above"/"from below" (mood/drama), and use "side view"/"profile" only occasionally when a true sideways view fits best.\n' +
-        '  • DISTANCE, POSITION & COORDINATES (x, y): Match the real spacing accurately (keep x within 0.16–0.84; never stack both near 0.5):\n' +
-        '    - Physical contact / touching (hugging, kissing, holding hands, leaning into each other, holding a baby/child/toddler, sex) → set "close_contact": true, x ~ 0.38 & 0.62 (gap ~0.20–0.28; or overlapping close to the adult\'s chest/arms if carried).\n' +
-        '    - Close / shoulder-to-shoulder / small room (NOT touching) → "close_contact": false, x ~ 0.31 & 0.69 (gap ~0.34–0.42).\n' +
-        '    - Normal conversation / slightly apart → x ~ 0.27 & 0.73 (gap ~0.42–0.52).\n' +
-        '    - Far apart / opposite sides → x ~ 0.20 & 0.80 (gap ~0.56–0.64).\n' +
-        '    - VERY far apart (extreme distance across a hall/street/room) → wide x (0.18 & 0.82) + cinematic "depth of field" with ONE character sharp & complete in frame and the other softly out of focus ("blurry foreground" or "blurry background", or "over-the-shoulder") so the distant character never looks tiny or deformed!\n' +
-        '  • FACING & POSTURE (y): Only write "facing right" (smaller x) / "facing left" (larger x) when actually using a side/profile angle! Otherwise keep natural gaze/direction ("looking at another", "turned toward partner", "back to viewer", "looking away"). Match y to posture (standing ~0.50, sitting ~0.56–0.62, lying ~0.62–0.72).\n' +
-        '- OFF-FRAME OBJECTS & NO PROPS IN CAST: "cast" holds ONLY living characters or animals—NEVER add a dropped hat/garment/prop as a "cast" entry! Never write "... removed" or "without ..." in positive fields (omit it and add it to "undesired" instead). Omit any off-frame floor/ground surface ("wooden floor") or dropped item completely from "prompt" during upper-body/cowboy/counter/table/bed shots!\n' +
-        '- SPATIAL DIVIDERS & FITTED GARMENTS: When a kitchen counter, kitchen island, bar, or table separates two characters (e.g. one standing behind the counter, the other sitting on a stool in front), use "side view" (or "over-the-shoulder") with "<surface> between them" and clear left/right facing ("facing right" on smaller x, "facing left" on larger x) and a wide enough framing ("cowboy shot") so aprons/waists stay visible. When the RP says a garment accentuates/hugs the waist, chest, or pectorals (e.g. an apron), ALWAYS keep the exact canonical Danbooru tag ("apron") and pair it with Danbooru fit tags ("form-fitting, tight clothes, cinched waist")—NEVER replace "apron" with invented phrases!\n' +
-        '- ANTI-BLEED (PROPS, STAINS & UNIQUE ACCESSORIES): When one character holds/offers/hands over an item that the other character has NOT received yet (e.g. water bottle, cup, phone, umbrella, flowers, keys, knife), put that item ONLY on the holder, add "empty hands" on the receiver if their hands are free, and put "holding <item>, <item>" in the receiver\'s "undesired"! Whenever one character has stains, blood, mud, dirt, wetness, sweat, tears, bandages, bruises, or torn clothes that another character does NOT have, put those exact tags (e.g. "blood, bloodstained, blood on clothes", "dirty clothes, mud", "wet clothes", "torn clothes", "bandages", "crying, tears") in the clean character\'s "undesired". Do the same for unique accessories (glasses, sunglasses, eyepatch, mask, headphones).\n' +
-        '- CHECK NUDITY & OUTFITS FOR EVERY CHARACTER SEPARATELY (STRICT PRIORITY ORDER!): (1) First, any outfit explicitly described, changed, or removed in the recent chat messages or latest message always wins. (2) Otherwise, use defaultOutfit if filled. (3) ONLY if a bot has an empty defaultOutfit ("") AND their clothes are NOT described or changed anywhere in the recent chat messages or latest message, reuse the EXACT outfit written in [MESSAGE 1 DU CHAT (OUVERTURE)]—NEVER invent generic replacement clothes! Once a character takes off their clothes, they stay nude until dressed again. In shower/bath/onsen scenes, treat characters in the shower/water as fully nude ("undressed": true, "outfit": "") unless the text explicitly says they kept clothes/towel/swimwear on—NEVER paste defaultOutfit items onto a naked character!\n' +
-        '- OPENED, UNBUTTONED OR LIFTED GARMENTS: When a character opens/unbuttons/pulls open/lifts a shirt, jacket, coat, or dress in a normal non-sexual moment (e.g. showing a scar, wound, tattoo, necklace, or chainsaw pull-cord), keep "nsfw": false, write clear clothing-state tags in "outfit"/"pose" (e.g. "open shirt, unbuttoned shirt" or "open jacket" or "lifted shirt", keeping the garment color/type if still worn) AND put the closed state in "undesired" (e.g. "closed shirt, buttoned shirt, buttoned up" or "closed jacket, zipped jacket") so the default closed outfit is overridden.\n' +
-        '- NSFW OCCLUSION, COUNT & NATURAL EXPRESSIONS: Use exact count tags ("2boys", "2girls", "1girl, 1boy"—never "1boy" for 2 men). During penetrative sex, set "close_contact": true, NEVER tag occluded genital piercings ("prince albert piercing", "penis piercing", "cock ring") when buried inside the partner, NEVER put a partner\'s hair/eye/skin colors, tattoos, or piercings in the other character\'s "undesired", and avoid slang like "bouncing on cock". Keep each partner\'s expression distinct, natural, and strictly proportional to the intensity in the latest message—do NOT force exaggerated tags ("torogao", "rolling eyes", "glazed eyes", "drooling", "saliva trail", "tongue out", "bared teeth", "gritted teeth", "neck vein", "ecstasy", "teary eyes", "heavy blush") unless the text explicitly describes crying out, tears, snarling, drooling, or losing control!\n' +
+        '- ONE SIMPLE MOMENT (NO CLUTTER): Pick ONE clear action per character—never combine cooking at a stovetop + reaching into a drawer + facing someone across a counter in one shot. Keep only 2–3 key room props in "prompt".\n' +
+        '- CAMERA, SIDES & SPATIAL DIVIDERS: Vary camera angles naturally ("three-quarter view", "over-the-shoulder", "front view", "from behind", "side view"). Keep each character on the SAME left/right side as [CONTINUITÉ IMAGE PRÉCÉDENTE] unless the story explicitly says they swapped places. When a counter/island/bar separates two characters, use "side view" with "<surface> between them", x ~ 0.24 & 0.76, "facing right" (left) / "facing left" (right), and "cowboy shot" so waists/aprons stay visible. Otherwise match x to real distance (touching/holding: close_contact true, 0.36 & 0.64; near: 0.31 & 0.69; normal: 0.26 & 0.74; far: 0.19 & 0.81) and y to posture (standing ~0.50, sitting ~0.56–0.62, lying ~0.62–0.72).\n' +
+        '- OFF-FRAME OBJECTS & NO PROPS IN CAST: "cast" holds ONLY living characters or animals—never a prop. Omit off-frame floor/dropped items from "prompt" during upper-body/cowboy/counter shots.\n' +
+        '- OUTFITS & COLORS (STRICT PRIORITY!): (1) Always keep COLOR adjectives on EVERY garment ("grey sweatpants", "faded dark t-shirt", "white apron"—NEVER bare "sweatpants" or "t-shirt" if a color was mentioned!). (2) Priority: recent chat/latest message > defaultOutfit > [MESSAGE 1 DU CHAT (OUVERTURE)] ONLY if defaultOutfit is empty and clothes aren\'t described in recent messages. Never invent generic replacement clothes. Keep canonical "apron" (+ "form-fitting, cinched waist" if tight) and NEVER put "apron" in the other character\'s "undesired". In showers/baths, treat characters as nude unless stated otherwise. For opened/lifted garments in non-sexual scenes, keep "nsfw": false and add "closed shirt"/"closed jacket" to "undesired".\n' +
+        '- ANTI-BLEED: Put held/offered unreceived items (bottle, cup, phone, pan, knife) ONLY on the holder + "holding <item>, <item>" in the receiver\'s "undesired". Put unique stains/blood/dirt/mud/wetness/torn clothes/bandages/tears/glasses/eyepatch/mask/headphones in the other character\'s "undesired".\n' +
+        '- NSFW & EXPRESSIONS: Use exact count tags ("2boys", "2girls", "1girl, 1boy"). Hide occluded genital piercings during penetration. Never put a partner\'s hair/eye/skin colors, tattoos, or piercings in the other\'s "undesired". Match expressions strictly to the intensity in the latest message (avoid unrequested "drooling", "torogao", "rolling eyes", "heavy blush").\n' +
         '- Check active "versions/transformations" ("form" = exact version name, or "" for base) and hairstyles.\n' +
         '- If a character has \"refSections\" listed, set \"ref_section\" to the best matching section name (\"\" if unsure, \"none\" if text-only is better).\n' +
         '- Current background: \"' + (lastBgPreview?.botKey === curBotCtx.botKey ? (lastBgPreview?.name || 'none yet') : 'none yet') + '\"' +
@@ -8755,6 +8830,11 @@
       const targetMesKey = mesKey || (lastDomId ? makeSwipeMesKey(lastDomId, getMessageSwipeId(lastDomId)) : built.meta.id);
       const targetParsed = parseGalleryMesKey(targetMesKey);
       const rec = await galleryAddImage(chatId, targetMesKey, dataUrl, built.meta);
+      recordSceneContinuity(chatId, (built.meta?.characters || []).map((c, idx) => ({
+        name: c.name,
+        x: c.x,
+        item: Array.isArray(parsed?.cast) ? (parsed.cast.find(ci => String(ci?.name || '').toLowerCase() === String(c.name || '').toLowerCase()) || parsed.cast[idx]) : null,
+      })));
       loader.stop();
       clearMessageInlineErrors(messageEl || targetHost);
 
@@ -9017,7 +9097,7 @@
     const libraryNpcs = curBotCtx.isInChat ? getLibraryNpcsForImport(curBotCtx, curChatKey) : [];
     const buildDiagReportText = () => {
       const lines = [
-        '=== Rapport Opus Pro 4.17.19 ===',
+        '=== Rapport Opus Pro 4.17.20 ===',
         'État: ' + (state.enabled ? 'Actif' : 'Pause'),
         'Token NovelAI: ' + (state.novelToken ? 'Configuré' : 'MANQUANT'),
         'Proxy séparé: ' + (state.proxyUrl && state.proxyKey && state.proxyModel ? state.proxyModel + ' (' + state.proxyProtocol + ')' : 'INCOMPLET'),
@@ -9052,7 +9132,7 @@
 
     root.innerHTML =
       '<div class="op4-head">' +
-      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.19</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
+      '<div><div class="op4-brand-row"><span class="op4-brand">Opus Pro</span><span class="op4-ver">4.17.20</span></div><div class="op4-sub">' + esc(refLabel) + ' · ' + activeChars.length + ' fiche(s)</div></div>' +
       '<button type="button" id="op4_toggle_on" class="op4-toggle-btn ' + (state.enabled ? 'is-on' : '') + '">' + (state.enabled ? 'Actif' : 'Pause') + '</button>' +
       '</div>' +
 
@@ -10731,7 +10811,7 @@
   connectPhone();
 
   globalThis[MODULE_KEY] = {
-    version: '4.17.19',
+    version: '4.17.20',
     getState: () => state,
     getDiagLogs: () => diagLogs,
     getCurrentBotContext,
